@@ -1,0 +1,168 @@
+import java.util.Properties
+import java.io.FileInputStream
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Securely load release signing properties from local-only keystore.properties
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    FileInputStream(keystorePropertiesFile).use { stream ->
+        keystoreProperties.load(stream)
+    }
+}
+
+android {
+    namespace = "com.ninemoonsmusic.dbmeter"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "com.ninemoonsmusic.dbmeter"
+        minSdk = 24
+        targetSdk = 37
+        versionCode = 11
+        versionName = "1.2.6"
+
+        buildConfigField("String", "RELEASE_CHANNEL", "\"Beta\"")
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables {
+            useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                val storeFilePath = keystoreProperties.getProperty("storeFile", "release-keystore.jks")
+                storeFile = rootProject.file(storeFilePath)
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            buildConfigField("String", "DEFAULT_UPDATE_METADATA_URL", "\"https://raw.githubusercontent.com/ninemoonsmusic/db-meter/main/release/update_info.json\"")
+            isMinifyEnabled = false
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        debug {
+            buildConfigField("String", "DEFAULT_UPDATE_METADATA_URL", "\"http://127.0.0.1:8888/update_info.json\"")
+            applicationIdSuffix = ".debug"
+            isDebuggable = true
+        }
+        create("benchmark") {
+            initWith(buildTypes.getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            buildConfigField("String", "DEFAULT_UPDATE_METADATA_URL", "\"https://raw.githubusercontent.com/ninemoonsmusic/db-meter/main/release/update_info.json\"")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        unitTests.all {
+            it.jvmArgs("-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8")
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(composeBom)
+    androidTestImplementation(composeBom)
+
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.3")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
+    implementation("androidx.activity:activity-compose:1.9.0")
+
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+
+    implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+tasks.register<JavaExec>("runUnitTests") {
+    dependsOn("compileDebugUnitTestKotlin", "compileDebugKotlin")
+    mainClass.set("org.junit.runner.JUnitCore")
+    args(
+        "com.ninemoonsmusic.dbmeter.AudioProcessingEngineTest",
+        "com.ninemoonsmusic.dbmeter.AlertDetectorTest",
+        "com.ninemoonsmusic.dbmeter.SoundHistoryRepositoryTest",
+        "com.ninemoonsmusic.dbmeter.SavedSessionSerializationTest",
+        "com.ninemoonsmusic.dbmeter.AppUpdateInfoTest",
+        "com.ninemoonsmusic.dbmeter.VersionTrackingTest",
+        "com.ninemoonsmusic.dbmeter.GlassRenderingTest",
+        "com.ninemoonsmusic.dbmeter.SecurityAndUpdateServiceTest"
+    )
+    classpath = files(
+        project.configurations.getByName("debugUnitTestRuntimeClasspath").incoming.artifactView {
+            attributes {
+                attribute(org.gradle.api.attributes.Attribute.of("artifactType", String::class.java), "android-classes-jar")
+            }
+        }.files,
+        android.bootClasspath,
+        project.layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes"),
+        project.layout.buildDirectory.dir("tmp/kotlin-classes/debug"),
+        project.layout.buildDirectory.dir("tmp/kotlin-classes/debugUnitTest")
+    )
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn("runUnitTests")
+    // Due to Windows non-ASCII en-dash in directory path, Gradle test worker argfiles fail with ClassNotFoundException
+    // We delegate unit test execution to runUnitTests which executes cleanly via JavaExec
+    enabled = false
+}
+

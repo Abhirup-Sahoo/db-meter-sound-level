@@ -1,0 +1,16 @@
+dB Meter – Sound Level
+Nine Moons Music (com.ninemoonsmusic.dbmeter)
+
+This project includes adapted optical glass shader and rendering components
+derived from:
+
+compose-glass
+Repository: https://github.com/angelomarzocchi/compose-glass
+Author / Maintainer: angelomarzocchi (https://github.com/angelomarzocchi)
+License: Apache License, Version 2.0
+Modifications: Adapted into `com.ninemoonsmusic.dbmeter.ui.glass` with progressive
+fallback tiers (API 31–32 RenderEffect frosted blur and API 24–30 translucent
+multi-pass glass), theme tinting, and conditional GraphicsLayer allocation.
+
+Complete license texts and third-party dependency attributions are provided in
+THIRD_PARTY_LICENSES.md.

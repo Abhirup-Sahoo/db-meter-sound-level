@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">dB Meter – Sound Level</string>
+    <string name="app_description" tools:ignore="UnusedResources">Real-time acoustic decibel measurement and sound level meter.</string>
+    <string name="perm_mic_rationale_title">Microphone Access Required</string>
+    <string name="perm_mic_rationale_msg">dB Meter needs microphone access to measure ambient sound pressure levels in real time. Audio data is processed strictly in volatile memory on your device to calculate decibel values. Audio is never recorded, saved, or uploaded anywhere.</string>
+    <string name="perm_mic_denied_title">Microphone Permission Denied</string>
+    <string name="perm_mic_denied_msg">Sound measurement cannot function without microphone access. Please enable Microphone permissions in App Settings to use the sound level meter.</string>
+    <string name="perm_open_settings">Open Settings</string>
+    <string name="perm_cancel">Cancel</string>
+    <string name="perm_grant">Grant Permission</string>
+</resources>

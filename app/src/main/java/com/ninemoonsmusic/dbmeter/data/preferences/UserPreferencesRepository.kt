@@ -1,0 +1,188 @@
+package com.ninemoonsmusic.dbmeter.data.preferences
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.*
+import androidx.datastore.preferences.preferencesDataStore
+import com.ninemoonsmusic.dbmeter.BuildConfig
+import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
+import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
+import com.ninemoonsmusic.dbmeter.domain.model.UserPreferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+
+val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "sound_db_meter_prefs")
+
+class UserPreferencesRepository(private val context: Context) {
+
+    private object PreferenceKeys {
+        val CALIBRATION_OFFSET = floatPreferencesKey("calibration_offset")
+        val RESPONSE_SPEED = stringPreferencesKey("response_speed")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val SHOW_GRAPH_GRID = booleanPreferencesKey("show_graph_grid")
+        val ALERT_ENABLED = booleanPreferencesKey("alert_enabled")
+        val ALERT_THRESHOLD_DB = floatPreferencesKey("alert_threshold_db")
+        val ALERT_VIBRATION_ENABLED = booleanPreferencesKey("alert_vibration_enabled")
+        val ALERT_COOLDOWN_SECONDS = intPreferencesKey("alert_cooldown_seconds")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val LAST_UPDATE_CHECK_TIMESTAMP = longPreferencesKey("last_update_check_timestamp")
+        val LAST_UPDATE_CHECK_STATUS = stringPreferencesKey("last_update_check_status")
+        val LAST_ACKNOWLEDGED_VERSION_CODE = intPreferencesKey("last_acknowledged_version_code")
+        val UPDATE_SOURCE_URL = stringPreferencesKey("update_source_url")
+        val UPDATE_CHANNEL = stringPreferencesKey("update_channel")
+    }
+
+    val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            val calibrationOffset = preferences[PreferenceKeys.CALIBRATION_OFFSET] ?: 0.0f
+            val responseSpeedName = preferences[PreferenceKeys.RESPONSE_SPEED] ?: ResponseSpeed.FAST.name
+            val responseSpeed = try {
+                ResponseSpeed.valueOf(responseSpeedName)
+            } catch (_: Exception) {
+                ResponseSpeed.FAST
+            }
+            val themeModeName = preferences[PreferenceKeys.THEME_MODE] ?: ThemeMode.DARK.name
+            val themeMode = try {
+                ThemeMode.valueOf(themeModeName)
+            } catch (_: Exception) {
+                ThemeMode.DARK
+            }
+            val keepScreenOn = preferences[PreferenceKeys.KEEP_SCREEN_ON] ?: true
+            val showGraphGrid = preferences[PreferenceKeys.SHOW_GRAPH_GRID] ?: true
+            val alertEnabled = preferences[PreferenceKeys.ALERT_ENABLED] ?: false
+            val alertThresholdDb = preferences[PreferenceKeys.ALERT_THRESHOLD_DB] ?: 80.0f
+            val alertVibrationEnabled = preferences[PreferenceKeys.ALERT_VIBRATION_ENABLED] ?: true
+            val alertCooldownSeconds = preferences[PreferenceKeys.ALERT_COOLDOWN_SECONDS] ?: 5
+            val autoCheckUpdates = preferences[PreferenceKeys.AUTO_CHECK_UPDATES] ?: true
+            val lastUpdateCheckTimestamp = preferences[PreferenceKeys.LAST_UPDATE_CHECK_TIMESTAMP] ?: 0L
+            val lastUpdateCheckStatus = preferences[PreferenceKeys.LAST_UPDATE_CHECK_STATUS] ?: "Not checked yet"
+            val lastAcknowledgedVersionCode = preferences[PreferenceKeys.LAST_ACKNOWLEDGED_VERSION_CODE] ?: 0
+            val updateSourceUrl = preferences[PreferenceKeys.UPDATE_SOURCE_URL]?.ifBlank { null }
+                ?: BuildConfig.DEFAULT_UPDATE_METADATA_URL
+            val updateChannel = preferences[PreferenceKeys.UPDATE_CHANNEL]
+                ?: BuildConfig.RELEASE_CHANNEL
+
+            UserPreferences(
+                calibrationOffset = calibrationOffset,
+                responseSpeed = responseSpeed,
+                themeMode = themeMode,
+                keepScreenOn = keepScreenOn,
+                showGraphGrid = showGraphGrid,
+                alertEnabled = alertEnabled,
+                alertThresholdDb = alertThresholdDb,
+                alertVibrationEnabled = alertVibrationEnabled,
+                alertCooldownSeconds = alertCooldownSeconds,
+                autoCheckUpdates = autoCheckUpdates,
+                lastUpdateCheckTimestamp = lastUpdateCheckTimestamp,
+                lastUpdateCheckStatus = lastUpdateCheckStatus,
+                lastAcknowledgedVersionCode = lastAcknowledgedVersionCode,
+                updateSourceUrl = updateSourceUrl,
+                updateChannel = updateChannel
+            )
+        }
+
+    suspend fun updateCalibrationOffset(offset: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.CALIBRATION_OFFSET] = offset
+        }
+    }
+
+    suspend fun updateResponseSpeed(speed: ResponseSpeed) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.RESPONSE_SPEED] = speed.name
+        }
+    }
+
+    suspend fun updateThemeMode(theme: ThemeMode) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.THEME_MODE] = theme.name
+        }
+    }
+
+    suspend fun updateKeepScreenOn(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.KEEP_SCREEN_ON] = enabled
+        }
+    }
+
+    suspend fun updateShowGraphGrid(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.SHOW_GRAPH_GRID] = enabled
+        }
+    }
+
+    suspend fun updateAlertEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.ALERT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateAlertThresholdDb(threshold: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.ALERT_THRESHOLD_DB] = threshold
+        }
+    }
+
+    suspend fun updateAlertVibrationEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.ALERT_VIBRATION_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateAlertCooldownSeconds(seconds: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.ALERT_COOLDOWN_SECONDS] = seconds
+        }
+    }
+
+    suspend fun updateAutoCheckUpdates(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.AUTO_CHECK_UPDATES] = enabled
+        }
+    }
+
+    suspend fun updateLastUpdateCheck(timestamp: Long, status: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.LAST_UPDATE_CHECK_TIMESTAMP] = timestamp
+            preferences[PreferenceKeys.LAST_UPDATE_CHECK_STATUS] = status
+        }
+    }
+
+    suspend fun updateLastAcknowledgedVersionCode(code: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.LAST_ACKNOWLEDGED_VERSION_CODE] = code
+        }
+    }
+
+    suspend fun updateUpdateSourceUrl(url: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.UPDATE_SOURCE_URL] = url
+        }
+    }
+
+    suspend fun updateUpdateChannel(channel: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.UPDATE_CHANNEL] = channel
+        }
+    }
+
+    suspend fun resetToDefaults() {
+        context.dataStore.edit { preferences ->
+            val acknowledgedVersion = preferences[PreferenceKeys.LAST_ACKNOWLEDGED_VERSION_CODE] ?: 0
+            preferences.clear()
+            if (acknowledgedVersion > 0) {
+                preferences[PreferenceKeys.LAST_ACKNOWLEDGED_VERSION_CODE] = acknowledgedVersion
+            }
+        }
+    }
+}
