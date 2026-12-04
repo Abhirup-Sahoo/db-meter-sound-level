@@ -1,6 +1,10 @@
 package com.ninemoonsmusic.dbmeter.ui.screens
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,11 +12,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness4
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -30,12 +35,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
 import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
+import com.ninemoonsmusic.dbmeter.domain.model.WeightingMode
 import com.ninemoonsmusic.dbmeter.ui.components.*
 import com.ninemoonsmusic.dbmeter.ui.glass.activeGlassTierName
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.WarmAmber
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SettingsViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
+import com.ninemoonsmusic.dbmeter.widget.SoundWidgetReceiver
+import com.ninemoonsmusic.dbmeter.widget.SoundWidgetRepository
+import com.ninemoonsmusic.dbmeter.widget.SoundWidgetState
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -44,11 +54,13 @@ fun SettingsScreen(
     updateViewModel: UpdateViewModel = viewModel(),
     bottomClearance: Dp = 120.dp
 ) {
+    val context = LocalContext.current
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val widgetRepository = remember(context) { SoundWidgetRepository(context) }
+    val widgetState by widgetRepository.stateFlow.collectAsStateWithLifecycle(initialValue = SoundWidgetState())
+    var widgetPinStatus by remember { mutableStateOf<String?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
-    var showUrlEditDialog by remember { mutableStateOf(false) }
-    var tempSourceUrl by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -56,9 +68,9 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        // Card 1: Acoustic Response Speed
+        // Card 1: Acoustic Response & Weighting
         LiquidSettingsGroupCard(
-            title = "Acoustic Response Speed",
+            title = "Acoustic Response & Weighting",
             icon = Icons.Default.Speed
         ) {
             Column {
@@ -77,6 +89,30 @@ fun SettingsScreen(
                     when (speed) {
                         ResponseSpeed.FAST -> "Fast (125 ms)"
                         ResponseSpeed.SLOW -> "Slow (1000 ms)"
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Frequency Weighting Filter",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "A-Weighting (dBA) approximates human ear sensitivity; Z-Weighting (dBZ) uses a flat un-attenuated response.",
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                GlassSegmentedControl(
+                    items = listOf(WeightingMode.Z_WEIGHTED, WeightingMode.A_WEIGHTED),
+                    selectedItem = preferences.weightingMode,
+                    onItemSelected = { viewModel.setWeightingMode(it) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { mode ->
+                    when (mode) {
+                        WeightingMode.Z_WEIGHTED -> "Z-Weighted (Flat)"
+                        WeightingMode.A_WEIGHTED -> "A-Weighted (dBA)"
                     }
                 }
             }
@@ -254,6 +290,130 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        // Card 3b: Home Screen Widget & Privacy
+        LiquidSettingsGroupCard(
+            title = "Home Screen Widget",
+            icon = Icons.Default.Widgets
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Hide Widget Measurements",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Mask live dB figures on your home screen widget until opened",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    GlassSwitch(
+                        checked = preferences.hideWidgetMeasurements,
+                        onCheckedChange = { viewModel.setHideWidgetMeasurements(it) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                val previewMasked = preferences.hideWidgetMeasurements || widgetState.hideMeasurements
+                val previewShape = RoundedCornerShape(16.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(previewShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), previewShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), previewShape)
+                        .padding(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Widget Preview (${widgetState.weightingModeCode})",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = ElectricCyan
+                        )
+                        Text(
+                            text = widgetState.meterStatus,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (previewMasked) "--.- dB (Hidden)" else String.format(Locale.US, "%.1f dB • %s", widgetState.latestDb, widgetState.categoryTitle),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (previewMasked) {
+                            "Privacy mode active. Tap widget to open dB Meter."
+                        } else {
+                            String.format(
+                                Locale.US,
+                                "Min %.1f  •  Avg %.1f  •  Max %.1f",
+                                widgetState.minDb,
+                                widgetState.avgDb,
+                                widgetState.maxDb
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                GlassButton(
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val appWidgetManager = AppWidgetManager.getInstance(context)
+                            val provider = ComponentName(context, SoundWidgetReceiver::class.java)
+                            if (appWidgetManager.isRequestPinAppWidgetSupported) {
+                                val launched = appWidgetManager.requestPinAppWidget(provider, null, null)
+                                widgetPinStatus = if (launched) {
+                                    "Pin prompt requested from your launcher."
+                                } else {
+                                    "Use your launcher widget picker to add dB Meter."
+                                }
+                            } else {
+                                widgetPinStatus = "Launcher does not support in-app pinning. Add from home screen widgets."
+                            }
+                        } else {
+                            widgetPinStatus = "Long-press your home screen and choose Widgets -> dB Meter."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Add Widget to Home Screen",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+
+                widgetPinStatus?.let { status ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
         // Card 4: App Updates
         LiquidSettingsGroupCard(
             title = "App Updates",
@@ -348,59 +508,19 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        val displayedStatus = updateUiState.statusMessage ?: preferences.lastUpdateCheckStatus
                         Text(
-                            text = updateUiState.statusMessage ?: preferences.lastUpdateCheckStatus,
+                            text = displayedStatus,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (updateUiState.statusMessage?.contains("fail", ignoreCase = true) == true ||
-                                updateUiState.statusMessage?.contains("error", ignoreCase = true) == true
+                            color = if (displayedStatus.contains("fail", ignoreCase = true) ||
+                                displayedStatus.contains("error", ignoreCase = true) ||
+                                displayedStatus.contains("404", ignoreCase = true) ||
+                                displayedStatus.contains("rate limit", ignoreCase = true)
                             ) {
                                 MaterialTheme.colorScheme.error
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                tempSourceUrl = preferences.updateSourceUrl.ifBlank { BuildConfig.DEFAULT_UPDATE_METADATA_URL }
-                                showUrlEditDialog = true
-                            }
-                    ) {
-                        Text(
-                            text = "Update Source URL",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = preferences.updateSourceUrl.ifBlank { BuildConfig.DEFAULT_UPDATE_METADATA_URL },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            tempSourceUrl = preferences.updateSourceUrl.ifBlank { BuildConfig.DEFAULT_UPDATE_METADATA_URL }
-                            showUrlEditDialog = true
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "Edit Update URL",
-                            tint = ElectricCyan,
-                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -534,67 +654,6 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(
                     onClick = { showResetDialog = false },
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    if (showUrlEditDialog) {
-        AlertDialog(
-            onDismissRequest = { showUrlEditDialog = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = {
-                Text(
-                    text = "Update Metadata Source",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Column {
-                    Text(
-                        text = "Enter the remote URL for version checking metadata (update_info.json):",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = tempSourceUrl,
-                        onValueChange = { tempSourceUrl = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodySmall,
-                        placeholder = {
-                            Text(
-                                text = BuildConfig.DEFAULT_UPDATE_METADATA_URL,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setUpdateSourceUrl(tempSourceUrl.trim())
-                        showUrlEditDialog = false
-                    },
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(
-                        text = "Save",
-                        color = ElectricCyan,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showUrlEditDialog = false },
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Text("Cancel")

@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.0] - 2026-12-04 - NOISE ANALYTICS, LIVE FFT, PDF/CSV EXPORT, WIDGET & HARDENED UPDATER
+
+### Added
+- **Advanced Noise Analytics (`AnalyticsScreen.kt`, `LeqCalculator.kt`, `PercentileCalculator.kt`):**
+  - Real logarithmic energy-averaged `LAeq` (`10 * log10(sum(dt * 10^(L/10)) / sum(dt))`), `Lmin`, `Lmax`, duration-weighted exceedance percentiles (`L10`, `L50`, `L90`), peak level, sample count, elapsed exposure chart, and side-by-side session comparison.
+  - Clear handling of legacy `v1.2.6` summary sessions without fabricating `LAeq` or percentiles when historical time-series samples are absent.
+- **Live FFT Frequency Analyzer (`FrequencyAnalyzerScreen.kt`, `FftProcessor.kt`, `FrequencyAnalyzer.kt`):**
+  - Preallocated circular PCM ring buffer, Hann window, iterative Radix-2 Cooley-Tukey FFT (`1024`, `2048`, `4096` bins), Relative `dBFS`, Nyquist-clamped logarithmic frequency curve (`20 Hz – min(20 kHz, Nyquist)`), peak frequency cursor with parabolic bin interpolation, Bass/Mid/Treble band indicators, and Freeze/Resume controls.
+- **PDF & CSV Document Export (`PdfReportGenerator.kt`, `CsvExportManager.kt`, `ExportScreen.kt`):**
+  - Storage Access Framework (`ACTION_CREATE_DOCUMENT`) export with zero broad storage permissions and zero raw PCM export.
+  - Multi-page A4 `PdfDocument` reports with summary metadata, exposure curve, paginated timeline tables, and acoustic reference disclaimer.
+  - Streaming UTF-8 RFC-4180 CSV exports for Current Session, Historical Session, and All Sessions Summary.
+- **Jetpack Glance Home Screen Widget (`SoundMeterWidget.kt`, `SoundWidgetUpdater.kt`):**
+  - Responsive `Small`, `Medium`, and `Large` layouts with 30-minute WorkManager periodic refresh (15-minute initial delay to avoid cold-launch contention), privacy masking (`Hide Widget Measurements`), live Settings preview, and API 26+ launcher pin request button.
+- **Selectable A-Weighting (`WeightingFilter.kt`):**
+  - Three-biquad IEC 61672-1 A-weighting IIR filter cascade normalized to `0.0 dB` at `1000 Hz`, switchable with `Z-Weighting (Unweighted RMS)` in Settings.
+- **Pre-Install Verified In-App Updater (`AppUpdateService.kt`, `ApkDownloadAndVerifier.kt`, `file_paths.xml`):**
+  - Authoritative GitHub Releases API discovery (`https://api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level/releases`) with prerelease channel filtering, `403`/`404`/`429`/`5xx` handling, approved host validation, and `FileProvider`-backed package installation after verifying package name, monotonic `versionCode`, signing certificate SHA-256 match, and optional release checksum.
+
+### Improved
+- **Single-Stream Microphone Coordination (`AudioCaptureManager.kt`):** Coordinates Meter measurement and Live FFT analysis over one shared `AudioRecord` session, activating FFT computation only when the Live FFT workspace is open.
+- **Simplified App Updates UI & Migration (`SettingsScreen.kt`, `UserPreferencesRepository.kt`):** Removed user-editable update URL controls and migrated legacy custom URL preferences cleanly without touching calibration, alerts, themes, or saved sessions.
+- **Cold-Start Frame Pacing (`UpdateViewModel.kt`, `SoundMeterApp.kt`, `WhatsNewScreen.kt`):** Added `isPrefsLoaded` gate preventing double composition/teardown before DataStore resolves, deferred WorkManager scheduling off the main thread, and used lightweight glass rendering on `What's New` cards.
+
+### Fixed
+- **HTTP 404 Update Check Root Cause:** Replaced obsolete `raw.githubusercontent.com/ninemoonsmusic/db-meter/...` endpoint and stale persisted custom URL overrides with the fixed GitHub Releases API endpoint for `Abhirup-Sahoo/db-meter-sound-level`.
+
+---
+
 ## [1.2.6-Beta] - 2026-11-27 - AUDIT REMEDIATION, PERFORMANCE & SECURITY HARDENING
 
 ### Added

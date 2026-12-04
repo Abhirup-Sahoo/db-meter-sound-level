@@ -1,7 +1,7 @@
 # Third-Party Licenses and Attributions
 
 **Application:** dB Meter – Sound Level (`com.ninemoonsmusic.dbmeter`)  
-**Version:** `1.2.6` (Build `11`, `Beta`)
+**Version:** `1.3.0` (Build `13`, `Release`)
 
 ---
 
@@ -32,6 +32,9 @@
 | `androidx.activity:activity-compose:1.9.0` | `ComponentActivity.setContent`, edge-to-edge & permission launcher | Apache License 2.0 |
 | `androidx.navigation:navigation-compose:2.7.7` | Navigation graph & route transitions | Apache License 2.0 |
 | `androidx.datastore:datastore-preferences:1.1.1` | Local preferences & saved sessions persistence | Apache License 2.0 |
+| `androidx.glance:glance-appwidget:1.1.1` | Jetpack Glance home screen AppWidget runtime | Apache License 2.0 |
+| `androidx.glance:glance-material3:1.1.1` | Material 3 theming support for Jetpack Glance widgets | Apache License 2.0 |
+| `androidx.work:work-runtime-ktx:2.10.0` | Background periodic widget snapshot scheduling | Apache License 2.0 |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1` | Kotlin Coroutines Android dispatcher & Flows | Apache License 2.0 |
 | `junit:junit:4.13.2` (test) | JVM unit testing framework | Eclipse Public License 1.0 |
 | `org.json:json:20240303` (test) | JVM JSON test parser | JSON License |

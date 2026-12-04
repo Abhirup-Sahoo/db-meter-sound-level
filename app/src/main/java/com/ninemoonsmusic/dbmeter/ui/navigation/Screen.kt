@@ -10,6 +10,9 @@ sealed class Screen(
     val icon: ImageVector
 ) {
     data object Meter : Screen("meter", "Meter", Icons.Default.GraphicEq)
+    data object Analytics : Screen("analytics", "Analytics", Icons.Default.Assessment)
+    data object FrequencyAnalyzer : Screen("fft_analyzer", "Frequency Analyzer", Icons.Default.Equalizer)
+    data object Export : Screen("export", "Export Reports", Icons.Default.FileDownload)
     data object History : Screen("history", "History", Icons.Default.Timeline)
     data object Calibration : Screen("calibration", "Calibration", Icons.Default.Tune)
     data object Settings : Screen("settings", "Settings", Icons.Default.Settings)

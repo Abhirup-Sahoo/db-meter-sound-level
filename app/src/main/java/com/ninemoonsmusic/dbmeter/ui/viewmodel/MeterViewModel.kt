@@ -4,17 +4,22 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.ninemoonsmusic.dbmeter.data.audio.AudioCaptureService
+import com.ninemoonsmusic.dbmeter.data.audio.AudioCaptureManager
+import com.ninemoonsmusic.dbmeter.data.audio.AudioMeasurementPacket
 import com.ninemoonsmusic.dbmeter.data.audio.AudioMeterState
 import com.ninemoonsmusic.dbmeter.data.preferences.UserPreferencesRepository
+import com.ninemoonsmusic.dbmeter.data.repository.NoiseAnalyticsRepository
 import com.ninemoonsmusic.dbmeter.data.repository.SavedSessionRepository
 import com.ninemoonsmusic.dbmeter.data.repository.SoundHistoryRepository
 import com.ninemoonsmusic.dbmeter.domain.alert.AlertDetector
+import com.ninemoonsmusic.dbmeter.domain.model.MeasurementSample
 import com.ninemoonsmusic.dbmeter.domain.model.NoiseCategory
 import com.ninemoonsmusic.dbmeter.domain.model.SavedSession
 import com.ninemoonsmusic.dbmeter.domain.model.SoundReading
 import com.ninemoonsmusic.dbmeter.domain.model.UserPreferences
 import com.ninemoonsmusic.dbmeter.util.VibrationHelper
+import com.ninemoonsmusic.dbmeter.widget.SoundWidgetState
+import com.ninemoonsmusic.dbmeter.widget.SoundWidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,15 +35,17 @@ data class MeterUiState(
     val isAlertActive: Boolean = false,
     val alertMessage: String? = null,
     val elapsedSeconds: Long = 0L,
-    val sessionSavedMessage: String? = null
+    val sessionSavedMessage: String? = null,
+    val sampleRateHz: Int = 44100
 )
 
 class MeterViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val audioService = AudioCaptureService()
+    private val audioManager = AudioCaptureManager.getInstance()
     private val preferencesRepository = UserPreferencesRepository(application)
     val savedSessionRepository = SavedSessionRepository(application)
     val soundHistoryRepository = SoundHistoryRepository.getInstance()
+    val analyticsRepository = NoiseAnalyticsRepository.getInstance()
     private val alertDetector = AlertDetector(debouncePeriodMs = 500L)
 
     private val _uiState = MutableStateFlow(MeterUiState())
@@ -58,36 +65,48 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     private var cachedGraphHistory: List<Float> = emptyList()
     private var lastGraphSampleTimeMs: Long = 0L
     private var lastHistory1HzSampleTimeMs: Long = 0L
+    private var lastAnalyticsSampleTimeMs: Long = 0L
+    private var accumulatedAnalyticsIntervalMs: Long = 0L
 
     init {
         viewModelScope.launch {
             preferencesRepository.userPreferencesFlow.collect { prefs ->
-                audioService.setCalibrationOffset(prefs.calibrationOffset)
-                audioService.setResponseSpeed(prefs.responseSpeed)
+                audioManager.setCalibrationOffset(prefs.calibrationOffset)
+                audioManager.setResponseSpeed(prefs.responseSpeed)
+                audioManager.setWeightingMode(prefs.weightingMode)
                 _uiState.update { it.copy(userPreferences = prefs) }
             }
         }
 
         viewModelScope.launch {
-            audioService.meterState.collect { state ->
+            audioManager.meterState.collect { state ->
                 _uiState.update { it.copy(meterState = state) }
+                publishWidgetSnapshot(forceImmediate = true)
             }
         }
 
         viewModelScope.launch {
-            audioService.errorFlow.collect { error ->
+            audioManager.sampleRateHz.collect { rate ->
+                _uiState.update { it.copy(sampleRateHz = rate) }
+            }
+        }
+
+        viewModelScope.launch {
+            audioManager.errorFlow.collect { error ->
                 _uiState.update { it.copy(errorMessage = error.message) }
+                publishWidgetSnapshot(forceImmediate = true)
             }
         }
 
         viewModelScope.launch {
-            audioService.dbFlow.collect { db ->
-                updateMetrics(db)
+            audioManager.measurementFlow.collect { packet ->
+                updateMetrics(packet)
             }
         }
     }
 
-    private fun updateMetrics(currentDb: Float) {
+    private fun updateMetrics(packet: AudioMeasurementPacket) {
+        val currentDb = packet.smoothedDb
         val now = SystemClock.elapsedRealtime()
 
         if (sessionStartTimeMs == 0L) {
@@ -107,7 +126,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
             minDb = if (minDbSession == Float.MAX_VALUE) 0.0f else minDbSession,
             maxDb = maxDbSession,
             avgDb = avgDb,
-            timestampMs = System.currentTimeMillis(),
+            timestampMs = packet.timestampMs,
             category = category
         )
 
@@ -121,10 +140,33 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
             cachedGraphHistory = historyPoints.toList()
         }
 
-        // 1 Hz sound history repository (~1000ms)
+        // 1 Hz rolling history repository
         if (now - lastHistory1HzSampleTimeMs >= 1000L) {
             lastHistory1HzSampleTimeMs = now
             soundHistoryRepository.addSample(currentDb)
+        }
+
+        val currentSessionDurationMs =
+            (accumulatedDurationSeconds * 1000L) + (now - lastResumeTimeMs).coerceAtLeast(0L)
+
+        // ~4 Hz energy-weighted sample capture for Analytics & PDF/CSV exports
+        accumulatedAnalyticsIntervalMs += packet.intervalMs
+        if (now - lastAnalyticsSampleTimeMs >= 250L || lastAnalyticsSampleTimeMs == 0L) {
+            lastAnalyticsSampleTimeMs = now
+            val interval = accumulatedAnalyticsIntervalMs.coerceAtLeast(10L)
+            accumulatedAnalyticsIntervalMs = 0L
+            analyticsRepository.recordSample(
+                sample = MeasurementSample(
+                    timestampMs = packet.timestampMs,
+                    elapsedTimeMs = currentSessionDurationMs,
+                    db = currentDb,
+                    sampleIntervalMs = interval,
+                    calibrationOffset = packet.calibrationOffset,
+                    responseSpeedName = packet.responseSpeed.displayName,
+                    weightingModeCode = packet.weightingMode.code
+                ),
+                instantaneousPeakDb = packet.instantaneousDb
+            )
         }
 
         val prefs = _uiState.value.userPreferences
@@ -140,7 +182,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
             VibrationHelper.vibrateAlert(getApplication())
         }
 
-        val currentSessionDuration = accumulatedDurationSeconds + (now - lastResumeTimeMs) / 1000L
+        val currentSessionDuration = currentSessionDurationMs / 1000L
 
         _uiState.update { current ->
             current.copy(
@@ -153,23 +195,29 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
                 elapsedSeconds = currentSessionDuration
             )
         }
+
+        publishWidgetSnapshot(forceImmediate = false)
     }
 
     fun startMeasuring() {
         if (_uiState.value.meterState == AudioMeterState.RUNNING) return
         lastResumeTimeMs = SystemClock.elapsedRealtime()
-        audioService.start(viewModelScope)
+        lastAnalyticsSampleTimeMs = 0L
+        accumulatedAnalyticsIntervalMs = 0L
+        audioManager.start(viewModelScope)
     }
 
     fun pauseMeasuring() {
         if (_uiState.value.meterState != AudioMeterState.RUNNING) return
         val now = SystemClock.elapsedRealtime()
-        accumulatedDurationSeconds += (now - lastResumeTimeMs) / 1000L
-        audioService.pause()
+        accumulatedDurationSeconds += (now - lastResumeTimeMs).coerceAtLeast(0L) / 1000L
+        audioManager.pause()
+        analyticsRepository.publishLatestSummary()
+        publishWidgetSnapshot(forceImmediate = true)
     }
 
     fun resetStatistics() {
-        audioService.stop()
+        audioManager.stop()
         minDbSession = Float.MAX_VALUE
         maxDbSession = 0.0f
         sumDbSession = 0.0
@@ -177,9 +225,12 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         sessionStartTimeMs = 0L
         accumulatedDurationSeconds = 0L
         lastResumeTimeMs = 0L
+        lastAnalyticsSampleTimeMs = 0L
+        accumulatedAnalyticsIntervalMs = 0L
         historyPoints.clear()
         cachedGraphHistory = emptyList()
         alertDetector.reset()
+        analyticsRepository.resetSession()
 
         _uiState.update {
             it.copy(
@@ -191,26 +242,37 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
                 errorMessage = null
             )
         }
+        publishWidgetSnapshot(forceImmediate = true)
     }
 
     fun saveCurrentSession(sessionName: String, notes: String) {
         viewModelScope.launch {
             val state = _uiState.value
-            val duration = state.elapsedSeconds
-            val minDb = state.reading.minDb
-            val avgDb = state.reading.avgDb
-            val maxDb = state.reading.maxDb
+            val summary = analyticsRepository.getCurrentSummary()
+            val samples = analyticsRepository.getCurrentSamplesSnapshot()
+            val duration = maxOf(state.elapsedSeconds, summary.durationMs / 1000L)
 
             val session = SavedSession(
                 name = sessionName.ifBlank { "Session" },
                 durationSeconds = duration,
-                minDb = minDb,
-                avgDb = avgDb,
-                maxDb = maxDb,
-                notes = notes
+                minDb = if (summary.validSampleCount > 0) summary.lminDb else state.reading.minDb,
+                avgDb = if (summary.validSampleCount > 0) summary.averageDb else state.reading.avgDb,
+                maxDb = if (summary.validSampleCount > 0) summary.lmaxDb else state.reading.maxDb,
+                notes = notes,
+                laeqDb = summary.laeqDb,
+                l10Db = summary.l10Db,
+                l50Db = summary.l50Db,
+                l90Db = summary.l90Db,
+                peakDb = summary.peakDb.takeIf { it > 0f },
+                sampleCount = samples.size,
+                calibrationOffsetDb = state.userPreferences.calibrationOffset,
+                responseSpeedName = state.userPreferences.responseSpeed.displayName,
+                weightingModeCode = state.userPreferences.weightingMode.code,
+                hasTimeSeries = samples.isNotEmpty()
             )
-            savedSessionRepository.saveSession(session)
+            savedSessionRepository.saveSession(session, samples)
             _uiState.update { it.copy(sessionSavedMessage = "Session saved successfully") }
+            publishWidgetSnapshot(forceImmediate = true)
         }
     }
 
@@ -222,12 +284,59 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+    fun notifyMicPermissionMissingForWidget() {
+        viewModelScope.launch {
+            val state = _uiState.value
+            SoundWidgetUpdater.publishSnapshot(
+                context = getApplication(),
+                state = SoundWidgetState(
+                    latestDb = state.reading.currentDb,
+                    minDb = state.reading.minDb,
+                    avgDb = state.reading.avgDb,
+                    maxDb = state.reading.maxDb,
+                    laeqDb = analyticsRepository.liveSummary.value.laeqDb,
+                    categoryTitle = state.reading.category.title,
+                    meterStatus = "PERMISSION_REQUIRED",
+                    lastUpdatedMs = System.currentTimeMillis(),
+                    trendPoints = state.graphHistory.takeLast(18),
+                    hideMeasurements = state.userPreferences.hideWidgetMeasurements,
+                    weightingModeCode = state.userPreferences.weightingMode.code
+                ),
+                forceImmediate = true
+            )
+        }
+    }
+
+    private fun publishWidgetSnapshot(forceImmediate: Boolean) {
+        val state = _uiState.value
+        val summary = analyticsRepository.liveSummary.value
+        viewModelScope.launch {
+            SoundWidgetUpdater.publishSnapshot(
+                context = getApplication(),
+                state = SoundWidgetState(
+                    latestDb = state.reading.currentDb,
+                    minDb = state.reading.minDb,
+                    avgDb = state.reading.avgDb,
+                    maxDb = state.reading.maxDb,
+                    laeqDb = summary.laeqDb,
+                    categoryTitle = state.reading.category.title,
+                    meterStatus = state.meterState.name,
+                    lastUpdatedMs = if (state.reading.timestampMs > 0L) state.reading.timestampMs else System.currentTimeMillis(),
+                    trendPoints = state.graphHistory.takeLast(18),
+                    hideMeasurements = state.userPreferences.hideWidgetMeasurements,
+                    weightingModeCode = state.userPreferences.weightingMode.code
+                ),
+                forceImmediate = forceImmediate
+            )
+        }
+    }
+
     fun onAppPaused() {
         pauseMeasuring()
     }
 
     override fun onCleared() {
         super.onCleared()
-        audioService.stop()
+        audioManager.stop()
     }
 }

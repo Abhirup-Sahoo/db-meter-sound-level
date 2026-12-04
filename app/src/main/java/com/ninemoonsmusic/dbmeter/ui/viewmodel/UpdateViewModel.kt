@@ -2,23 +2,33 @@ package com.ninemoonsmusic.dbmeter.ui.viewmodel
 
 import android.app.Application
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.data.preferences.UserPreferencesRepository
+import com.ninemoonsmusic.dbmeter.data.update.ApkDownloadAndVerifier
+import com.ninemoonsmusic.dbmeter.data.update.ApkPrepareResult
 import com.ninemoonsmusic.dbmeter.data.update.AppUpdateInfo
 import com.ninemoonsmusic.dbmeter.data.update.AppUpdateService
 import com.ninemoonsmusic.dbmeter.data.update.UpdateCheckResult
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 data class UpdateUiState(
+    val isPrefsLoaded: Boolean = false,
     val isChecking: Boolean = false,
+    val isDownloading: Boolean = false,
+    val downloadProgressPercent: Int = 0,
     val updateAvailable: AppUpdateInfo? = null,
     val showUpdateDialog: Boolean = false,
     val statusMessage: String? = null,
@@ -28,7 +38,10 @@ data class UpdateUiState(
 class UpdateViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferencesRepository = UserPreferencesRepository(application)
-    private val updateService = AppUpdateService(allowLocalhostHttp = BuildConfig.DEBUG)
+    private val updateService = AppUpdateService(allowLocalhostHttp = false)
+    private val apkVerifier = ApkDownloadAndVerifier(allowLocalhostHttp = false)
+    private val checkMutex = Mutex()
+    private val downloadMutex = Mutex()
 
     private val _uiState = MutableStateFlow(UpdateUiState())
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
@@ -37,89 +50,189 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private var hasAutoChecked = false
+    private var hasMigratedLegacyUrl = false
 
     init {
         viewModelScope.launch {
+            if (!hasMigratedLegacyUrl) {
+                hasMigratedLegacyUrl = true
+                preferencesRepository.clearLegacyUpdateSourceUrl()
+            }
             preferencesRepository.userPreferencesFlow.collect { prefs ->
-                // First-launch after update detection
                 val isNewVersion = prefs.lastAcknowledgedVersionCode < BuildConfig.VERSION_CODE
-                if (isNewVersion && !_uiState.value.shouldShowWhatsNew) {
-                    _uiState.update { it.copy(shouldShowWhatsNew = true) }
+                _uiState.update { state ->
+                    state.copy(
+                        isPrefsLoaded = true,
+                        shouldShowWhatsNew = if (!state.isPrefsLoaded) isNewVersion else (state.shouldShowWhatsNew || isNewVersion)
+                    )
                 }
 
-                // Automatic background update check on app launch if enabled
                 if (prefs.autoCheckUpdates && !hasAutoChecked) {
                     hasAutoChecked = true
-                    checkForUpdates(manual = false, customUrl = prefs.updateSourceUrl)
+                    checkForUpdates(manual = false)
                 }
             }
         }
     }
 
     /**
-     * Checks remote release source for updates.
+     * Checks the fixed authoritative GitHub Releases API for newer compatible releases.
      */
-    fun checkForUpdates(manual: Boolean = true, customUrl: String? = null) {
-        val url = if (!customUrl.isNullOrBlank()) {
-            customUrl
-        } else {
-            preferences.value?.updateSourceUrl?.ifBlank { BuildConfig.DEFAULT_UPDATE_METADATA_URL }
-                ?: BuildConfig.DEFAULT_UPDATE_METADATA_URL
+    fun checkForUpdates(manual: Boolean = true) {
+        if (_uiState.value.isChecking || _uiState.value.isDownloading) return
+
+        viewModelScope.launch {
+            if (!checkMutex.tryLock()) return@launch
+            try {
+                _uiState.update {
+                    it.copy(
+                        isChecking = true,
+                        statusMessage = if (manual) "Checking GitHub releases..." else it.statusMessage
+                    )
+                }
+
+                val result = updateService.checkForUpdates(
+                    urlStr = AppUpdateService.AUTHORITATIVE_RELEASES_URL,
+                    currentVersionCode = BuildConfig.VERSION_CODE,
+                    currentVersionName = BuildConfig.VERSION_NAME,
+                    releaseChannel = BuildConfig.RELEASE_CHANNEL
+                )
+
+                val now = System.currentTimeMillis()
+                val dateFormat = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+                val dateStr = dateFormat.format(Date(now))
+
+                when (result) {
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        val statusText = "Update available: v${result.updateInfo.versionName} ($dateStr)"
+                        preferencesRepository.updateLastUpdateCheck(now, statusText)
+                        _uiState.update {
+                            it.copy(
+                                isChecking = false,
+                                updateAvailable = result.updateInfo,
+                                showUpdateDialog = true,
+                                statusMessage = statusText
+                            )
+                        }
+                    }
+                    is UpdateCheckResult.UpToDate -> {
+                        val statusText = "Up to date • v${BuildConfig.VERSION_NAME} ($dateStr)"
+                        preferencesRepository.updateLastUpdateCheck(now, statusText)
+                        _uiState.update {
+                            it.copy(
+                                isChecking = false,
+                                updateAvailable = null,
+                                showUpdateDialog = false,
+                                statusMessage = if (manual) "You're up to date (v${BuildConfig.VERSION_NAME})." else statusText
+                            )
+                        }
+                    }
+                    is UpdateCheckResult.NoUpdateAvailable -> {
+                        val statusText = "No update available ($dateStr)"
+                        preferencesRepository.updateLastUpdateCheck(now, statusText)
+                        _uiState.update {
+                            it.copy(
+                                isChecking = false,
+                                updateAvailable = null,
+                                showUpdateDialog = false,
+                                statusMessage = if (manual) "No update available right now." else statusText
+                            )
+                        }
+                    }
+                    is UpdateCheckResult.Error -> {
+                        val statusText = "Update check: ${result.message} ($dateStr)"
+                        preferencesRepository.updateLastUpdateCheck(now, statusText)
+                        _uiState.update {
+                            it.copy(
+                                isChecking = false,
+                                statusMessage = if (manual) result.message else statusText
+                            )
+                        }
+                    }
+                }
+            } finally {
+                checkMutex.unlock()
+            }
+        }
+    }
+
+    /**
+     * Downloads the release APK from approved HTTPS storage, verifies package name,
+     * upgrade versionCode, signing certificate match, and checksum, and opens the
+     * system package installer via FileProvider.
+     */
+    fun downloadAndInstallUpdate(context: Context, updateInfo: AppUpdateInfo) {
+        if (_uiState.value.isDownloading) return
+        if (updateInfo.downloadUrl.isBlank()) {
+            _uiState.update { it.copy(statusMessage = "No valid APK download available for this release.") }
+            return
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isChecking = true, statusMessage = if (manual) "Checking for updates..." else null) }
+            if (!downloadMutex.tryLock()) return@launch
+            try {
+                _uiState.update {
+                    it.copy(
+                        isDownloading = true,
+                        downloadProgressPercent = 0,
+                        statusMessage = "Downloading verified update..."
+                    )
+                }
 
-            val result = updateService.checkForUpdates(
-                urlStr = url,
-                currentVersionCode = BuildConfig.VERSION_CODE,
-                currentVersionName = BuildConfig.VERSION_NAME
-            )
-
-            val now = System.currentTimeMillis()
-            val dateFormat = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
-            val dateStr = dateFormat.format(Date(now))
-
-            when (result) {
-                is UpdateCheckResult.UpdateAvailable -> {
-                    val statusText = "Update available: v${result.updateInfo.versionName} ($dateStr)"
-                    preferencesRepository.updateLastUpdateCheck(now, statusText)
-                    _uiState.update {
-                        it.copy(
-                            isChecking = false,
-                            updateAvailable = result.updateInfo,
-                            showUpdateDialog = true,
-                            statusMessage = if (manual) "New version available: v${result.updateInfo.versionName}" else null
-                        )
+                when (
+                    val result = apkVerifier.downloadAndPrepareInstall(
+                        context = context,
+                        updateInfo = updateInfo,
+                        onProgress = { pct ->
+                            _uiState.update { it.copy(downloadProgressPercent = pct) }
+                        }
+                    )
+                ) {
+                    is ApkPrepareResult.ReadyToInstall -> {
+                        _uiState.update {
+                            it.copy(
+                                isDownloading = false,
+                                downloadProgressPercent = 100,
+                                statusMessage = "Update verified. Launching installer..."
+                            )
+                        }
+                        runCatching {
+                            context.startActivity(result.installIntent)
+                        }.onFailure { err ->
+                            _uiState.update {
+                                it.copy(statusMessage = "Unable to launch installer: ${err.localizedMessage ?: "Error"}")
+                            }
+                        }
+                    }
+                    is ApkPrepareResult.NeedsInstallPermission -> {
+                        _uiState.update {
+                            it.copy(
+                                isDownloading = false,
+                                statusMessage = "Enable 'Install unknown apps' in Settings, then tap UPDATE NOW again."
+                            )
+                        }
+                        runCatching {
+                            context.startActivity(result.settingsIntent)
+                        }
+                    }
+                    is ApkPrepareResult.Failed -> {
+                        _uiState.update {
+                            it.copy(
+                                isDownloading = false,
+                                downloadProgressPercent = 0,
+                                statusMessage = result.reason
+                            )
+                        }
                     }
                 }
-                is UpdateCheckResult.UpToDate -> {
-                    val statusText = "Up to date (Checked: $dateStr)"
-                    preferencesRepository.updateLastUpdateCheck(now, statusText)
-                    _uiState.update {
-                        it.copy(
-                            isChecking = false,
-                            updateAvailable = null,
-                            showUpdateDialog = false,
-                            statusMessage = if (manual) "You're up to date! Version ${BuildConfig.VERSION_NAME} is the latest version." else null
-                        )
-                    }
-                }
-                is UpdateCheckResult.Error -> {
-                    val statusText = "Check failed: ${result.message} ($dateStr)"
-                    preferencesRepository.updateLastUpdateCheck(now, statusText)
-                    _uiState.update {
-                        it.copy(
-                            isChecking = false,
-                            statusMessage = if (manual) result.message else null
-                        )
-                    }
-                }
+            } finally {
+                downloadMutex.unlock()
             }
         }
     }
 
     fun dismissUpdateDialog() {
+        if (_uiState.value.isDownloading) return
         _uiState.update { it.copy(showUpdateDialog = false) }
     }
 
@@ -127,9 +240,6 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(statusMessage = null) }
     }
 
-    /**
-     * User acknowledged the current version (tapped Continue on What's New screen).
-     */
     fun acknowledgeCurrentVersion() {
         viewModelScope.launch {
             preferencesRepository.updateLastAcknowledgedVersionCode(BuildConfig.VERSION_CODE)
@@ -137,37 +247,8 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /**
-     * Opens What's New screen manually (e.g., from Settings or About).
-     */
     fun openWhatsNewManually() {
         _uiState.update { it.copy(shouldShowWhatsNew = true) }
-    }
-
-    /**
-     * Launches browser / installer intent for the given update URL.
-     */
-    fun openDownloadUrl(context: Context, urlStr: String) {
-        val targetUrl = urlStr.ifBlank {
-            _uiState.value.updateAvailable?.let {
-                if (it.downloadUrl.isNotBlank()) it.downloadUrl else it.releasePageUrl
-            } ?: ""
-        }
-
-        if (targetUrl.isBlank()) return
-        if (!AppUpdateService.isAllowedUrl(targetUrl, allowLocalhostHttp = BuildConfig.DEBUG)) {
-            _uiState.update { it.copy(statusMessage = "Blocked unsafe download URL (HTTPS required).") }
-            return
-        }
-
-        try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            _uiState.update { it.copy(statusMessage = "Unable to open browser for URL: $targetUrl") }
-        }
     }
 
     fun setAutoCheckUpdates(enabled: Boolean) {

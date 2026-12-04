@@ -43,6 +43,7 @@ import com.ninemoonsmusic.dbmeter.ui.components.*
 import com.ninemoonsmusic.dbmeter.ui.glass.GlassMaterial
 import com.ninemoonsmusic.dbmeter.ui.glass.GlassSurface
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
+import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelGreen
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
@@ -56,7 +57,10 @@ import java.util.Locale
 fun MeterScreen(
     viewModel: MeterViewModel,
     modifier: Modifier = Modifier,
-    bottomClearance: Dp = 120.dp
+    bottomClearance: Dp = 120.dp,
+    onNavigate: (Screen) -> Unit = {},
+    pendingStartFromWidget: Boolean = false,
+    onWidgetStartHandled: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -79,6 +83,7 @@ fun MeterScreen(
         if (isGranted) {
             viewModel.startMeasuring()
         } else {
+            viewModel.notifyMicPermissionMissingForWidget()
             val activity = context as? Activity
             if (activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)) {
                 showRationaleDialog = true
@@ -101,6 +106,13 @@ fun MeterScreen(
         }
     }
 
+    LaunchedEffect(pendingStartFromWidget) {
+        if (pendingStartFromWidget) {
+            onStartClick()
+            onWidgetStartHandled()
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -108,6 +120,13 @@ fun MeterScreen(
             .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        WorkspaceToolbar(
+            currentRoute = Screen.Meter.route,
+            onNavigate = onNavigate
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
         // Floating Status Indicator Pills (Clear compose-glass surfaces)
         val pillMaterial = remember(dark) { GlassMaterial.clear(dark) }
         Row(
@@ -123,7 +142,7 @@ fun MeterScreen(
                 modifier = Modifier.wrapContentSize()
             ) {
                 Text(
-                    text = "Response: ${uiState.userPreferences.responseSpeed.displayName}",
+                    text = "${uiState.userPreferences.responseSpeed.displayName} • ${uiState.userPreferences.weightingMode.code}-Wt",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

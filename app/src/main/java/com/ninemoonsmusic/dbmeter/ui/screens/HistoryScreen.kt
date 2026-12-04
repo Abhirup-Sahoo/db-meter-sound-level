@@ -33,7 +33,9 @@ import java.util.Locale
 fun HistoryScreen(
     viewModel: HistoryViewModel,
     modifier: Modifier = Modifier,
-    bottomClearance: Dp = 120.dp
+    bottomClearance: Dp = 120.dp,
+    onAnalyzeSession: (SavedSession) -> Unit = {},
+    onExportSession: (SavedSession) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val savedSessions by viewModel.savedSessions.collectAsStateWithLifecycle()
@@ -161,7 +163,15 @@ fun HistoryScreen(
     selectedSession?.let { session ->
         SessionDetailDialog(
             session = session,
-            onDismiss = { selectedSession = null }
+            onDismiss = { selectedSession = null },
+            onAnalyze = {
+                selectedSession = null
+                onAnalyzeSession(session)
+            },
+            onExport = {
+                selectedSession = null
+                onExportSession(session)
+            }
         )
     }
 }

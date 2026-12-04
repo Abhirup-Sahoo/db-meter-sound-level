@@ -7,12 +7,12 @@ import org.junit.Test
 class VersionTrackingTest {
 
     @Test
-    fun testCurrentChangelog_matchesTargetVersion126Beta() {
+    fun testCurrentChangelog_matchesTargetVersion130Release() {
         val changelog = ChangelogProvider.CURRENT_VERSION_CHANGELOG
 
-        assertEquals("1.2.6", changelog.versionName)
-        assertEquals(11, changelog.versionCode)
-        assertEquals("Beta", changelog.releaseChannel)
+        assertEquals("1.3.0", changelog.versionName)
+        assertEquals(13, changelog.versionCode)
+        assertEquals("Release", changelog.releaseChannel)
         assertTrue(changelog.releaseDate.isNotBlank())
 
         val categoryTitles = changelog.categories.map { it.title }
@@ -21,39 +21,24 @@ class VersionTrackingTest {
         assertTrue(categoryTitles.contains("FIXED"))
 
         val newCategory = changelog.categories.first { it.title == "NEW" }
-        assertTrue(newCategory.items.any { it.contains("Liquid Glass", ignoreCase = true) })
-        assertTrue(newCategory.items.any { it.contains("AGSL", ignoreCase = true) })
-        assertTrue(newCategory.items.any { it.contains("GlassGaugeSurface", ignoreCase = true) })
-
-        val improvedCategory = changelog.categories.first { it.title == "IMPROVED" }
-        assertTrue(improvedCategory.items.any { it.contains("droplet", ignoreCase = true) })
-        assertTrue(improvedCategory.items.any { it.contains("AudioCaptureService", ignoreCase = true) })
-
-        val fixedCategory = changelog.categories.first { it.title == "FIXED" }
-        assertTrue(fixedCategory.items.any { it.contains("BuildConfig", ignoreCase = true) })
-        assertTrue(fixedCategory.items.any { it.contains("HTTPS", ignoreCase = true) })
+        assertTrue(newCategory.items.any { it.contains("LAeq", ignoreCase = true) })
+        assertTrue(newCategory.items.any { it.contains("FFT", ignoreCase = true) })
+        assertTrue(newCategory.items.any { it.contains("PDF", ignoreCase = true) })
+        assertTrue(newCategory.items.any { it.contains("Widget", ignoreCase = true) })
     }
 
     @Test
-    fun testVersionUpgradeDetection_v125ToV126Simulation() {
-        // Installed before update was 1.2.5 (versionCode 10)
-        val installedVersionBefore = 10
-        // New version is 1.2.6 (versionCode 11)
-        val installedVersionAfter = 11
-
+    fun testVersionUpgradeDetection_v126ToV130Simulation() {
+        val installedVersionBefore = 11
+        val installedVersionAfter = 13
         var lastAcknowledgedVersionCode = installedVersionBefore
 
-        // Check if What's New should show on startup
         fun shouldShowWhatsNew(currentCode: Int, lastAckCode: Int): Boolean {
             return lastAckCode < currentCode
         }
 
         assertTrue(shouldShowWhatsNew(installedVersionAfter, lastAcknowledgedVersionCode))
-
-        // User presses Continue, acknowledging the current version
         lastAcknowledgedVersionCode = installedVersionAfter
-
-        // Subsequent launches should not show What's New
         assertFalse(shouldShowWhatsNew(installedVersionAfter, lastAcknowledgedVersionCode))
     }
 }

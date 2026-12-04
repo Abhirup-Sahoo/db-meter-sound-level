@@ -9,6 +9,20 @@ enum class ResponseSpeed(
     SLOW("Slow (1000 ms)", 1000L, "Standard slow time weighting for steady ambient average")
 }
 
+enum class WeightingMode(
+    val code: String,
+    val displayName: String,
+    val unitLabel: String
+) {
+    Z_WEIGHTED("Z", "Z-Weighting (Unweighted)", "dBZ (Est.)"),
+    A_WEIGHTED("A", "A-Weighting (IEC dBA)", "dBA (Est.)");
+
+    companion object {
+        fun fromCode(code: String?): WeightingMode =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: Z_WEIGHTED
+    }
+}
+
 enum class ThemeMode(val displayName: String) {
     SYSTEM("Follow System"),
     DARK("Dark Mode"),
@@ -18,9 +32,11 @@ enum class ThemeMode(val displayName: String) {
 data class UserPreferences(
     val calibrationOffset: Float = 0.0f,
     val responseSpeed: ResponseSpeed = ResponseSpeed.FAST,
+    val weightingMode: WeightingMode = WeightingMode.Z_WEIGHTED,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val keepScreenOn: Boolean = true,
     val showGraphGrid: Boolean = true,
+    val hideWidgetMeasurements: Boolean = false,
     val alertEnabled: Boolean = false,
     val alertThresholdDb: Float = 80.0f,
     val alertVibrationEnabled: Boolean = true,
@@ -29,6 +45,5 @@ data class UserPreferences(
     val lastUpdateCheckTimestamp: Long = 0L,
     val lastUpdateCheckStatus: String = "Not checked yet",
     val lastAcknowledgedVersionCode: Int = 0,
-    val updateSourceUrl: String = "",
-    val updateChannel: String = "Beta"
+    val updateChannel: String = "Release"
 )

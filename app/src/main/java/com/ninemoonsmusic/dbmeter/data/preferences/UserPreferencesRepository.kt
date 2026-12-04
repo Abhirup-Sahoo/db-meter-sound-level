@@ -8,6 +8,7 @@ import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
 import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
 import com.ninemoonsmusic.dbmeter.domain.model.UserPreferences
+import com.ninemoonsmusic.dbmeter.domain.model.WeightingMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -31,8 +32,10 @@ class UserPreferencesRepository(private val context: Context) {
         val LAST_UPDATE_CHECK_TIMESTAMP = longPreferencesKey("last_update_check_timestamp")
         val LAST_UPDATE_CHECK_STATUS = stringPreferencesKey("last_update_check_status")
         val LAST_ACKNOWLEDGED_VERSION_CODE = intPreferencesKey("last_acknowledged_version_code")
-        val UPDATE_SOURCE_URL = stringPreferencesKey("update_source_url")
+        val LEGACY_UPDATE_SOURCE_URL = stringPreferencesKey("update_source_url")
         val UPDATE_CHANNEL = stringPreferencesKey("update_channel")
+        val WEIGHTING_MODE = stringPreferencesKey("weighting_mode")
+        val HIDE_WIDGET_MEASUREMENTS = booleanPreferencesKey("hide_widget_measurements")
     }
 
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data
@@ -67,17 +70,18 @@ class UserPreferencesRepository(private val context: Context) {
             val lastUpdateCheckTimestamp = preferences[PreferenceKeys.LAST_UPDATE_CHECK_TIMESTAMP] ?: 0L
             val lastUpdateCheckStatus = preferences[PreferenceKeys.LAST_UPDATE_CHECK_STATUS] ?: "Not checked yet"
             val lastAcknowledgedVersionCode = preferences[PreferenceKeys.LAST_ACKNOWLEDGED_VERSION_CODE] ?: 0
-            val updateSourceUrl = preferences[PreferenceKeys.UPDATE_SOURCE_URL]?.ifBlank { null }
-                ?: BuildConfig.DEFAULT_UPDATE_METADATA_URL
-            val updateChannel = preferences[PreferenceKeys.UPDATE_CHANNEL]
-                ?: BuildConfig.RELEASE_CHANNEL
+            val updateChannel = BuildConfig.RELEASE_CHANNEL
+            val weightingMode = WeightingMode.fromCode(preferences[PreferenceKeys.WEIGHTING_MODE])
+            val hideWidgetMeasurements = preferences[PreferenceKeys.HIDE_WIDGET_MEASUREMENTS] ?: false
 
             UserPreferences(
                 calibrationOffset = calibrationOffset,
                 responseSpeed = responseSpeed,
+                weightingMode = weightingMode,
                 themeMode = themeMode,
                 keepScreenOn = keepScreenOn,
                 showGraphGrid = showGraphGrid,
+                hideWidgetMeasurements = hideWidgetMeasurements,
                 alertEnabled = alertEnabled,
                 alertThresholdDb = alertThresholdDb,
                 alertVibrationEnabled = alertVibrationEnabled,
@@ -86,7 +90,6 @@ class UserPreferencesRepository(private val context: Context) {
                 lastUpdateCheckTimestamp = lastUpdateCheckTimestamp,
                 lastUpdateCheckStatus = lastUpdateCheckStatus,
                 lastAcknowledgedVersionCode = lastAcknowledgedVersionCode,
-                updateSourceUrl = updateSourceUrl,
                 updateChannel = updateChannel
             )
         }
@@ -164,15 +167,31 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun updateUpdateSourceUrl(url: String) {
+    /**
+     * One-time non-destructive migration cleaning up deprecated user-editable update URLs
+     * without affecting calibration, history, themes, or alert settings.
+     */
+    suspend fun clearLegacyUpdateSourceUrl() {
         context.dataStore.edit { preferences ->
-            preferences[PreferenceKeys.UPDATE_SOURCE_URL] = url
+            preferences.remove(PreferenceKeys.LEGACY_UPDATE_SOURCE_URL)
         }
     }
 
     suspend fun updateUpdateChannel(channel: String) {
         context.dataStore.edit { preferences ->
             preferences[PreferenceKeys.UPDATE_CHANNEL] = channel
+        }
+    }
+
+    suspend fun updateWeightingMode(mode: WeightingMode) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.WEIGHTING_MODE] = mode.code
+        }
+    }
+
+    suspend fun updateHideWidgetMeasurements(hidden: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.HIDE_WIDGET_MEASUREMENTS] = hidden
         }
     }
 

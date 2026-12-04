@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.SystemClock
 import android.util.Log
 import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
+import com.ninemoonsmusic.dbmeter.domain.model.WeightingMode
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +17,17 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.CancellationException
 
+data class AudioMeasurementPacket(
+    val smoothedDb: Float,
+    val instantaneousDb: Float,
+    val calibrationOffset: Float,
+    val responseSpeed: ResponseSpeed,
+    val weightingMode: WeightingMode,
+    val intervalMs: Long,
+    val sampleRateHz: Int,
+    val timestampMs: Long
+)
+
 class AudioCaptureService {
 
     private val lock = Any()
@@ -23,14 +36,23 @@ class AudioCaptureService {
     @Volatile private var captureToken: Long = 0L
     @Volatile private var calibrationOffset: Float = 0.0f
     @Volatile private var responseSpeed: ResponseSpeed = ResponseSpeed.FAST
+    @Volatile private var weightingMode: WeightingMode = WeightingMode.Z_WEIGHTED
+    @Volatile private var pcmListener: ((ShortArray, Int, Int) -> Unit)? = null
 
     private val dspEngine = AudioProcessingEngine()
+    private val weightingFilter = WeightingFilter()
 
     private val _meterState = MutableStateFlow(AudioMeterState.IDLE)
     val meterState: StateFlow<AudioMeterState> = _meterState.asStateFlow()
 
+    private val _sampleRateHz = MutableStateFlow(44100)
+    val sampleRateHz: StateFlow<Int> = _sampleRateHz.asStateFlow()
+
     private val _dbFlow = MutableSharedFlow<Float>(extraBufferCapacity = 10)
     val dbFlow: SharedFlow<Float> = _dbFlow.asSharedFlow()
+
+    private val _measurementFlow = MutableSharedFlow<AudioMeasurementPacket>(extraBufferCapacity = 16)
+    val measurementFlow: SharedFlow<AudioMeasurementPacket> = _measurementFlow.asSharedFlow()
 
     private val _errorFlow = MutableSharedFlow<MeterError>(extraBufferCapacity = 5)
     val errorFlow: SharedFlow<MeterError> = _errorFlow.asSharedFlow()
@@ -48,6 +70,17 @@ class AudioCaptureService {
 
     fun setResponseSpeed(speed: ResponseSpeed) {
         this.responseSpeed = speed
+    }
+
+    fun setWeightingMode(mode: WeightingMode) {
+        if (this.weightingMode != mode) {
+            this.weightingMode = mode
+            weightingFilter.reset()
+        }
+    }
+
+    fun setPcmListener(listener: ((ShortArray, Int, Int) -> Unit)?) {
+        this.pcmListener = listener
     }
 
     @SuppressLint("MissingPermission")
@@ -76,6 +109,7 @@ class AudioCaptureService {
             captureToken++
             stopCaptureLocked()
             dspEngine.reset(0.0f)
+            weightingFilter.reset()
             _meterState.value = AudioMeterState.IDLE
         }
     }
@@ -107,6 +141,7 @@ class AudioCaptureService {
     private suspend fun runCaptureLoop(token: Long) {
         var record: AudioRecord? = null
         var bufferSize = 2048
+        var selectedSampleRate = 44100
 
         for (sampleRate in CANDIDATE_SAMPLE_RATES) {
             if (!currentCoroutineContext().isActive || token != captureToken) return
@@ -138,6 +173,7 @@ class AudioCaptureService {
                 if (testRecord.state == AudioRecord.STATE_INITIALIZED) {
                     record = testRecord
                     bufferSize = candidateBufferSize
+                    selectedSampleRate = sampleRate
                     Log.d(TAG, "Initialized AudioRecord with sampleRate: $sampleRate, buffer: $bufferSize")
                     break
                 } else {
@@ -168,6 +204,9 @@ class AudioCaptureService {
                     record = null
                     cancelledBeforeStart = true
                 } else {
+                    weightingFilter.configureSampleRate(selectedSampleRate)
+                    weightingFilter.reset()
+                    _sampleRateHz.value = selectedSampleRate
                     audioRecord = record
                     record?.startRecording()
                     _meterState.value = AudioMeterState.RUNNING
@@ -177,6 +216,8 @@ class AudioCaptureService {
             if (cancelledBeforeStart || activeRecord == null) return
 
             val buffer = ShortArray(bufferSize)
+            val weightedBuffer = DoubleArray(bufferSize)
+            var lastElapsedMs = SystemClock.elapsedRealtime()
 
             withContext(Dispatchers.IO) {
                 while (currentCoroutineContext().isActive &&
@@ -185,10 +226,39 @@ class AudioCaptureService {
                 ) {
                     val readSize = activeRecord.read(buffer, 0, buffer.size)
                     if (readSize > 0) {
-                        val rms = dspEngine.calculateRms(buffer, readSize)
-                        val instantaneousDb = dspEngine.rmsToInstantaneousDb(rms, calibrationOffset)
-                        val smoothedDb = dspEngine.applyTimeWeighting(instantaneousDb, responseSpeed)
+                        val nowElapsed = SystemClock.elapsedRealtime()
+                        val fallbackInterval = ((readSize.toDouble() / selectedSampleRate.toDouble()) * 1000.0)
+                            .toLong()
+                            .coerceAtLeast(10L)
+                        val deltaMs = (nowElapsed - lastElapsedMs).let {
+                            if (it in 1L..2000L) it else fallbackInterval
+                        }
+                        lastElapsedMs = nowElapsed
+
+                        val activeMode = weightingMode
+                        val activeOffset = calibrationOffset
+                        val activeSpeed = responseSpeed
+
+                        val filteredCount = weightingFilter.process(buffer, readSize, activeMode, weightedBuffer)
+                        val rms = dspEngine.calculateRms(weightedBuffer, filteredCount)
+                        val instantaneousDb = dspEngine.rmsToInstantaneousDb(rms, activeOffset)
+                        val smoothedDb = dspEngine.applyTimeWeighting(instantaneousDb, activeSpeed)
+
+                        pcmListener?.invoke(buffer, readSize, selectedSampleRate)
+
                         _dbFlow.emit(smoothedDb)
+                        _measurementFlow.emit(
+                            AudioMeasurementPacket(
+                                smoothedDb = smoothedDb,
+                                instantaneousDb = instantaneousDb,
+                                calibrationOffset = activeOffset,
+                                responseSpeed = activeSpeed,
+                                weightingMode = activeMode,
+                                intervalMs = deltaMs,
+                                sampleRateHz = selectedSampleRate,
+                                timestampMs = System.currentTimeMillis()
+                            )
+                        )
                     } else if (readSize == AudioRecord.ERROR_INVALID_OPERATION || readSize == AudioRecord.ERROR_BAD_VALUE) {
                         Log.w(TAG, "AudioRecord read error: $readSize")
                         _errorFlow.emit(MeterError.AudioReadFailed)

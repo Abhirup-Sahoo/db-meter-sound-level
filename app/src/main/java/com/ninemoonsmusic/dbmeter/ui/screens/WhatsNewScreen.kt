@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,7 +124,11 @@ fun WhatsNewScreen(
                         .padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "${changelog.releaseChannel} Release",
+                        text = if (changelog.releaseChannel.equals("Release", ignoreCase = true)) {
+                            "Stable Release"
+                        } else {
+                            "${changelog.releaseChannel} Release"
+                        },
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = WarmAmber
@@ -151,31 +156,33 @@ fun WhatsNewScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        // Bottom Continue Action Button
-        LiquidGlassButton(
-            onClick = onContinue,
-            isPrimary = true,
-            accentColor = ElectricCyan,
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-        ) {
-            Text(
-                text = "CONTINUE",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.0.sp,
-                    color = Color.White
+        // Bottom Continue Action Button (lightweight backdrop-free glass for instant Frame 1 startup)
+        CompositionLocalProvider(com.ninemoonsmusic.dbmeter.ui.glass.LocalAmbientGlassBackdrop provides null) {
+            LiquidGlassButton(
+                onClick = onContinue,
+                isPrimary = true,
+                accentColor = ElectricCyan,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                Text(
+                    text = "CONTINUE",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.0.sp,
+                        color = Color.White
+                    )
                 )
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -197,7 +204,8 @@ private fun ChangelogCategoryCard(
     LiquidGlassCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        accentColor = accentColor
+        accentColor = accentColor,
+        useLiveBackdrop = false
     ) {
         Column(
             modifier = Modifier

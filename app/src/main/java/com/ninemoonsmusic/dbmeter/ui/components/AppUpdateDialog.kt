@@ -32,18 +32,21 @@ import com.ninemoonsmusic.dbmeter.ui.theme.WarmAmber
 @Composable
 fun AppUpdateDialog(
     updateInfo: AppUpdateInfo,
+    isDownloading: Boolean = false,
+    downloadProgressPercent: Int = 0,
+    statusMessage: String? = null,
     onUpdateNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(
         onDismissRequest = {
-            if (!updateInfo.isMandatory) {
+            if (!updateInfo.isMandatory && !isDownloading) {
                 onDismiss()
             }
         },
         properties = DialogProperties(
-            dismissOnBackPress = !updateInfo.isMandatory,
-            dismissOnClickOutside = !updateInfo.isMandatory,
+            dismissOnBackPress = !updateInfo.isMandatory && !isDownloading,
+            dismissOnClickOutside = !updateInfo.isMandatory && !isDownloading,
             usePlatformDefaultWidth = false
         )
     ) {
@@ -226,6 +229,31 @@ fun AppUpdateDialog(
                         )
                     }
 
+                    if (isDownloading) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        LinearProgressIndicator(
+                            progress = { (downloadProgressPercent.coerceIn(0, 100)) / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = ElectricCyan
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Downloading and verifying APK ($downloadProgressPercent%)...",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else if (!statusMessage.isNullOrBlank() && !statusMessage.startsWith("Update available")) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = statusMessage,
+                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
+                            color = CoralRed
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(18.dp))
 
                     // Buttons Row
@@ -236,6 +264,7 @@ fun AppUpdateDialog(
                         if (!updateInfo.isMandatory) {
                             LiquidGlassButton(
                                 onClick = onDismiss,
+                                enabled = !isDownloading,
                                 isPrimary = false,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
@@ -254,6 +283,7 @@ fun AppUpdateDialog(
 
                         LiquidGlassButton(
                             onClick = onUpdateNow,
+                            enabled = !isDownloading,
                             isPrimary = true,
                             accentColor = if (updateInfo.isMandatory) CoralRed else ElectricCyan,
                             shape = RoundedCornerShape(16.dp),
@@ -269,7 +299,7 @@ fun AppUpdateDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "UPDATE NOW",
+                                text = if (isDownloading) "VERIFYING..." else "UPDATE NOW",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.5.sp,

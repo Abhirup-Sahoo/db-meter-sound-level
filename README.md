@@ -12,15 +12,15 @@ A native Android sound pressure level (SPL) measurement application built with *
 
 ## Features
 
-- **Real-Time Acoustic Engine:** Captures 16-bit PCM mono audio across candidate sample rates (`44.1 kHz` primary with fallback rates), computing instantaneous RMS levels and smoothed dB values entirely in RAM.
+- **Real-Time Acoustic Engine:** Captures 16-bit PCM mono audio across candidate sample rates (`44.1 kHz` primary with fallback rates), computing instantaneous RMS levels, selectable IEC 61672-1 exponential time-weighting (**Fast 125 ms** / **Slow 1000 ms**), and selectable frequency weighting (**Z-Weighted Flat** / **A-Weighted dBA**) entirely in RAM.
+- **Advanced Noise Analytics:** Computes logarithmic energy-averaged `LAeq`, `Lmin`, `Lmax`, duration-weighted exceedance percentiles (`L10`, `L50`, `L90`), peak level, exposure timeline graphs, and side-by-side session comparisons.
+- **Live FFT Frequency Analyzer:** Real-time preallocated Hann-windowed Radix-2 FFT (`1024` / `2048` / `4096` bins) with Nyquist-clamped logarithmic frequency plot, parabolic peak cursor, Bass/Mid/Treble band readouts, and Freeze/Resume controls.
+- **PDF & CSV Document Export:** Exports multi-page A4 `PdfDocument` reports and streaming UTF-8 RFC-4180 CSVs (Current Session, Historical Session, or Summary) via Android's Storage Access Framework (`ACTION_CREATE_DOCUMENT`) with zero broad storage permissions.
+- **Jetpack Glance Home Screen Widget:** Responsive `Small`, `Medium`, and `Large` layouts showing latest decibel snapshot, trend strip, quick launch/analytics actions, WorkManager periodic refresh, and privacy masking toggle in Settings.
+- **Hardened GitHub Releases Updater:** Fixed authoritative discovery from `https://api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level/releases` with host validation, pre-install APK package/version/certificate/checksum verification, and `FileProvider` install flow.
 - **Liquid Glass Circular Decibel Gauge (`GlassGaugeSurface`):** Floating circular optical glass dial with 7-stage acoustic sweep arc, cached `0–120 dB` scale ticks, luminous droplet indicator, and real-time noise category badge.
-- **Realtime & Rolling History Charts:** Smooth area waveform chart (`RealtimeDbGraph`) at 10 Hz sampling with Min/Avg/Max reference lines, plus a dedicated History tab with `1 min`, `5 min`, and `15 min` observation windows.
-- **Saved Measurement Sessions:** Save session summaries (title, timestamp, duration, Min/Avg/Max dB, notes) locally via Jetpack DataStore Preferences (`SavedSessionRepository`) without storing raw audio.
-- **Interactive Microphone Calibration:** Adjust offset from `-30.0 dB` to `+30.0 dB` with quick step controls (`-5`, `-1`, `Reset`, `+1`, `+5`) and live microphone test preview.
-- **Custom Noise Threshold Alerts:** Configurable decibel threshold (`40 – 120 dB`) with 500 ms sustained breach debouncing, visual meter banner, and cooldown-protected haptic vibration.
-- **Floating Liquid Glass Navigation Dock:** Continuous capsule navigation bar (`FloatingLiquidGlassNavBar`) with animated spring droplet selector, tactile `CLOCK_TICK` tab haptics, and touch illumination.
-- **HTTPS In-App Update Client:** Configurable remote release metadata check (`AppUpdateService`) enforcing HTTPS in release builds (debug loopback test exception via `network_security_config.xml`), payload size bounds, and one-time What's New presentation.
-- **Themes & Ergonomics:** System, Dark, and Light theme modes, optional Keep Screen On wake-lock control, and responsive compact screen support.
+- **Realtime & Rolling History Charts & Saved Sessions:** Smooth area waveform chart (`RealtimeDbGraph`), History rolling windows (`1 / 5 / 15 min`), and saved session summaries plus sampled dB timeline `.jsonl` records (without storing raw audio).
+- **Interactive Calibration, Alerts & Themes:** Offset calibration (`-30` to `+30 dB`), threshold alerts with cooldown haptics, System/Dark/Light modes, Keep Screen On, and What's New dialog.
 
 ---
 
@@ -32,18 +32,19 @@ A native Android sound pressure level (SPL) measurement application built with *
 | UI Toolkit | Jetpack Compose (BOM `2024.12.01`) & Material 3 |
 | Graphics / Glass | Adapted `compose-glass` AGSL `RuntimeShader` + `RenderEffect` + Compose Canvas (`drawWithCache`) |
 | Architecture | Single-Activity MVVM (`StateFlow` / `collectAsStateWithLifecycle`) & Navigation Compose (`2.7.7`) |
-| Concurrency | Kotlin Coroutines Android (`1.8.1`) + `AudioRecord` capture loop |
-| Local Persistence | AndroidX DataStore Preferences (`1.1.1`) |
+| Concurrency | Kotlin Coroutines Android (`1.8.1`) + `AudioRecord` capture loop + WorkManager (`2.10.0`) |
+| Home Screen Widget | Jetpack Glance (`glance-appwidget:1.1.1`, `glance-material3:1.1.1`) |
+| Local Persistence | AndroidX DataStore Preferences (`1.1.1`) + local `.jsonl` sampled dB timelines |
 | Build System | Gradle `8.7` / Android Gradle Plugin `8.5.2` / JVM `17` |
 | Benchmarking | AndroidX Macrobenchmark (`:benchmark` module with `benchmark-macro-junit4:1.3.4`) |
-| Testing | JUnit 4 (`36` JVM unit tests) & AndroidX JUnit4 (`LiquidGlassShaderInstrumentedTest`) |
+| Testing | JUnit 4 (`66` JVM unit tests across 14 classes) & AndroidX JUnit4 (`5` instrumented tests) |
 
 ---
 
 ## Android Requirements & Liquid Glass Compatibility
 
 - **Application ID:** `com.ninemoonsmusic.dbmeter`
-- **Current Version:** `1.2.6` (`versionCode = 11`, Release Channel: `Beta`)
+- **Current Version:** `1.3.0` (`versionCode = 13`, Release Channel: `Release`)
 - **Minimum SDK:** Android `7.0` Nougat (API `24`)
 - **Compile / Target SDK:** Android `17` (API `37`)
 - **Supported ABIs:** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`
@@ -64,7 +65,8 @@ A native Android sound pressure level (SPL) measurement application built with *
 | :--- | :--- |
 | `android.permission.RECORD_AUDIO` | Requested explicitly when measurement starts to read PCM samples into volatile RAM. Audio is never written to disk, recorded, or transmitted. |
 | `android.permission.VIBRATE` | Used only when high-noise threshold haptic vibration alerts are enabled. |
-| `android.permission.INTERNET` & `ACCESS_NETWORK_STATE` | Used strictly for checking user-configured or official remote release metadata JSON (`HTTPS`-enforced in release builds). |
+| `android.permission.INTERNET` & `ACCESS_NETWORK_STATE` | Used strictly for querying the official GitHub Releases API (`api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level/releases`) over HTTPS. |
+| `android.permission.REQUEST_INSTALL_PACKAGES` | Used only when the user explicitly confirms installing a signature-verified release APK via `FileProvider`. |
 
 Zero ads, analytics SDKs, location tracking, or audio uploads exist in the application.
 

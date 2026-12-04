@@ -1,5 +1,6 @@
 package com.ninemoonsmusic.dbmeter
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -9,10 +10,17 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import com.ninemoonsmusic.dbmeter.data.audio.AudioCaptureManager
 import com.ninemoonsmusic.dbmeter.data.audio.AudioMeterState
 import com.ninemoonsmusic.dbmeter.ui.SoundMeterApp
 import com.ninemoonsmusic.dbmeter.ui.theme.SoundDbMeterTheme
@@ -21,6 +29,8 @@ import com.ninemoonsmusic.dbmeter.ui.viewmodel.HistoryViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.MeterViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SettingsViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
+import com.ninemoonsmusic.dbmeter.widget.SoundWidgetContract
+import com.ninemoonsmusic.dbmeter.widget.SoundWidgetUpdater
 
 class MainActivity : ComponentActivity() {
 
@@ -30,14 +40,22 @@ class MainActivity : ComponentActivity() {
     private val settingsViewModel: SettingsViewModel by viewModels()
     private val updateViewModel: UpdateViewModel by viewModels()
 
+    private var pendingWidgetAction by mutableStateOf<String?>(null)
+    private var widgetActionNonce by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        captureWidgetAction(intent)
+        lifecycleScope.launch(Dispatchers.IO) {
+            SoundWidgetUpdater.schedulePeriodicRefresh(applicationContext)
+        }
 
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 meterViewModel.onAppPaused()
                 calibrationViewModel.stopTest()
+                AudioCaptureManager.getInstance().setAnalyzerActive(false)
             }
         })
 
@@ -61,10 +79,26 @@ class MainActivity : ComponentActivity() {
                         historyViewModel = historyViewModel,
                         calibrationViewModel = calibrationViewModel,
                         settingsViewModel = settingsViewModel,
-                        updateViewModel = updateViewModel
+                        updateViewModel = updateViewModel,
+                        widgetAction = pendingWidgetAction,
+                        widgetActionNonce = widgetActionNonce,
+                        onWidgetActionConsumed = { pendingWidgetAction = null }
                     )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureWidgetAction(intent)
+    }
+
+    private fun captureWidgetAction(intent: Intent?) {
+        val action = intent?.getStringExtra(SoundWidgetContract.EXTRA_WIDGET_ACTION) ?: return
+        pendingWidgetAction = action
+        widgetActionNonce++
+        intent.removeExtra(SoundWidgetContract.EXTRA_WIDGET_ACTION)
     }
 }

@@ -24,10 +24,15 @@ android {
         applicationId = "com.ninemoonsmusic.dbmeter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 11
-        versionName = "1.2.6"
+        versionCode = 13
+        versionName = "1.3.0"
 
-        buildConfigField("String", "RELEASE_CHANNEL", "\"Beta\"")
+        buildConfigField("String", "RELEASE_CHANNEL", "\"Release\"")
+        buildConfigField(
+            "String",
+            "DEFAULT_UPDATE_METADATA_URL",
+            "\"https://api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level/releases\""
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -49,7 +54,6 @@ android {
 
     buildTypes {
         release {
-            buildConfigField("String", "DEFAULT_UPDATE_METADATA_URL", "\"https://raw.githubusercontent.com/ninemoonsmusic/db-meter/main/release/update_info.json\"")
             isMinifyEnabled = false
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
@@ -62,7 +66,6 @@ android {
             )
         }
         debug {
-            buildConfigField("String", "DEFAULT_UPDATE_METADATA_URL", "\"http://127.0.0.1:8888/update_info.json\"")
             applicationIdSuffix = ".debug"
             isDebuggable = true
         }
@@ -71,7 +74,6 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             isDebuggable = false
-            buildConfigField("String", "DEFAULT_UPDATE_METADATA_URL", "\"https://raw.githubusercontent.com/ninemoonsmusic/db-meter/main/release/update_info.json\"")
         }
     }
 
@@ -123,6 +125,9 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.7.7")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.glance:glance-material3:1.1.1")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
@@ -144,7 +149,13 @@ tasks.register<JavaExec>("runUnitTests") {
         "com.ninemoonsmusic.dbmeter.AppUpdateInfoTest",
         "com.ninemoonsmusic.dbmeter.VersionTrackingTest",
         "com.ninemoonsmusic.dbmeter.GlassRenderingTest",
-        "com.ninemoonsmusic.dbmeter.SecurityAndUpdateServiceTest"
+        "com.ninemoonsmusic.dbmeter.SecurityAndUpdateServiceTest",
+        "com.ninemoonsmusic.dbmeter.UpdaterHardeningTest",
+        "com.ninemoonsmusic.dbmeter.NoiseAnalyticsCalculatorTest",
+        "com.ninemoonsmusic.dbmeter.FrequencyAnalyzerTest",
+        "com.ninemoonsmusic.dbmeter.WeightingFilterTest",
+        "com.ninemoonsmusic.dbmeter.CsvAndPdfExportTest",
+        "com.ninemoonsmusic.dbmeter.WidgetStateAndMigrationTest"
     )
     classpath = files(
         project.configurations.getByName("debugUnitTestRuntimeClasspath").incoming.artifactView {

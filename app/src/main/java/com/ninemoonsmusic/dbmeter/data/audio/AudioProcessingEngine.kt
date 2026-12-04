@@ -29,6 +29,21 @@ class AudioProcessingEngine {
         return sqrt(meanSquare)
     }
 
+    fun calculateRms(buffer: DoubleArray, readSize: Int): Double {
+        if (readSize <= 0) return 0.0
+        val count = readSize.coerceAtMost(buffer.size)
+        if (count <= 0) return 0.0
+        var sumSquare = 0.0
+        for (i in 0 until count) {
+            val sample = buffer[i]
+            if (sample.isFinite()) {
+                sumSquare += sample * sample
+            }
+        }
+        val meanSquare = sumSquare / count
+        return sqrt(meanSquare)
+    }
+
     fun rmsToInstantaneousDb(rms: Double, calibrationOffset: Float): Float {
         val safeRms = max(rms, MIN_SAMPLE_VALUE)
         val dbFs = 20.0 * log10(safeRms / MAX_PCM_16BIT)

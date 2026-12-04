@@ -7,6 +7,8 @@ import com.ninemoonsmusic.dbmeter.data.preferences.UserPreferencesRepository
 import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
 import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
 import com.ninemoonsmusic.dbmeter.domain.model.UserPreferences
+import com.ninemoonsmusic.dbmeter.domain.model.WeightingMode
+import com.ninemoonsmusic.dbmeter.widget.SoundWidgetUpdater
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -28,6 +30,19 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setResponseSpeed(speed: ResponseSpeed) {
         viewModelScope.launch {
             preferencesRepository.updateResponseSpeed(speed)
+        }
+    }
+
+    fun setWeightingMode(mode: WeightingMode) {
+        viewModelScope.launch {
+            preferencesRepository.updateWeightingMode(mode)
+        }
+    }
+
+    fun setHideWidgetMeasurements(hidden: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updateHideWidgetMeasurements(hidden)
+            SoundWidgetUpdater.updatePrivacyAndRefresh(getApplication(), hidden)
         }
     }
 
@@ -70,12 +85,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setAlertCooldownSeconds(seconds: Int) {
         viewModelScope.launch {
             preferencesRepository.updateAlertCooldownSeconds(seconds)
-        }
-    }
-
-    fun setUpdateSourceUrl(url: String) {
-        viewModelScope.launch {
-            preferencesRepository.updateUpdateSourceUrl(url)
         }
     }
 

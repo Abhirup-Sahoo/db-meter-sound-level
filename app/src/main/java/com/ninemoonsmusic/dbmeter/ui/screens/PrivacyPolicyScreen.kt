@@ -105,32 +105,32 @@ fun PrivacyPolicyScreen(
 
         PrivacyPointLiquidCard(
             title = "1. Local In-Memory Audio Processing",
-            description = "Microphone data is streamed strictly into a transient RAM buffer for digital signal calculation (RMS energy). Each buffer exists for less than 100 milliseconds and is immediately overwritten by new incoming audio samples.",
+            description = "Microphone data is streamed strictly into a transient RAM buffer for digital signal calculation (RMS energy, A-weighting, and live FFT spectrum). Audio buffers are overwritten immediately in memory and never uploaded.",
             icon = Icons.Default.Mic
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         PrivacyPointLiquidCard(
-            title = "2. Zero Audio Recording or Storage",
-            description = "At no point does the application record audio clips, create audio files, or write sound samples to device storage. The microphone stream is discarded continuously in real time.",
+            title = "2. Local Session Metrics & Exports Only",
+            description = "At no point does the application record audio clips or store raw PCM audio files. When you explicitly save a session, only scalar decibel summaries and sampled dB timeline points are stored locally in app storage (and deleted when you delete a session). PDF and CSV reports are exported only to locations you choose via Android's document picker.",
             icon = Icons.Default.Lock
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         PrivacyPointLiquidCard(
-            title = "3. In-App Updates & Zero Tracking",
-            description = "The application uses network access solely to query remote version metadata for software updates and release notes. No microphone data, telemetry, audio recordings, or personal data are ever transmitted. The application includes zero third-party tracking, analytics, or advertising frameworks.",
-            icon = Icons.Default.NoCell
+            title = "3. Home Screen Widget Privacy",
+            description = "The optional Home Screen Widget displays only non-sensitive recent measurement snapshots and never exposes session names or notes. You can mask live widget decibel figures anytime in Settings -> Home Screen Widget.",
+            icon = Icons.Default.CheckCircle
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         PrivacyPointLiquidCard(
-            title = "4. Single Minimal Permission",
-            description = "The application requests only RECORD_AUDIO, and only when you explicitly tap 'Start Measuring'. We do not request contacts, location, camera, storage, phone state, or SMS permissions.",
-            icon = Icons.Default.CheckCircle
+            title = "4. In-App Updates & Minimal Permission",
+            description = "The application requests only RECORD_AUDIO when measuring acoustic sound, uses zero third-party analytics or ads, and uses network access solely to check optional update release metadata.",
+            icon = Icons.Default.NoCell
         )
 
         Spacer(modifier = Modifier.height(20.dp))

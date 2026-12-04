@@ -16,7 +16,9 @@ import java.util.*
 @Composable
 fun SessionDetailDialog(
     session: SavedSession,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onAnalyze: (() -> Unit)? = null,
+    onExport: (() -> Unit)? = null
 ) {
     val dateFormat = SimpleDateFormat("MMM dd, yyyy • HH:mm:ss", Locale.getDefault())
     val dateString = dateFormat.format(Date(session.timestampMs))
@@ -54,6 +56,20 @@ fun SessionDetailDialog(
                     )
                 }
 
+                if (session.laeqDb != null || session.l10Db != null || session.l50Db != null || session.l90Db != null) {
+                    Text(
+                        text = buildString {
+                            session.laeqDb?.let { append(String.format(Locale.US, "LAeq %.1f  ", it)) }
+                            session.l10Db?.let { append(String.format(Locale.US, "L10 %.1f  ", it)) }
+                            session.l50Db?.let { append(String.format(Locale.US, "L50 %.1f  ", it)) }
+                            session.l90Db?.let { append(String.format(Locale.US, "L90 %.1f", it)) }
+                            session.weightingModeCode?.let { append(" • $it-Wt") }
+                        }.trim(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
                 if (session.notes.isNotBlank()) {
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
@@ -73,11 +89,29 @@ fun SessionDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text("Close", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onAnalyze != null) {
+                    TextButton(
+                        onClick = onAnalyze,
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text("Analyze", fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (onExport != null) {
+                    TextButton(
+                        onClick = onExport,
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text("Export", fontWeight = FontWeight.Bold)
+                    }
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text("Close", fontWeight = FontWeight.Bold)
+                }
             }
         }
     )

@@ -87,7 +87,7 @@ class SecurityAndUpdateServiceTest {
                 "versionCode": 12,
                 "versionName": "1.3.0",
                 "releaseChannel": "Beta",
-                "downloadUrl": "https://example.com/dbmeter-1.3.0.apk",
+                "downloadUrl": "https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/download/v1.3.0/dbmeter-1.3.0.apk",
                 "isMandatory": true
             }
         """.trimIndent().toByteArray(Charsets.UTF_8)

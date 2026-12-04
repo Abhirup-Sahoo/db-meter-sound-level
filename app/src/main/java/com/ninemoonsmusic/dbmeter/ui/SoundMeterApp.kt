@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,11 +31,15 @@ import com.ninemoonsmusic.dbmeter.ui.components.FloatingLiquidGlassNavBar
 import com.ninemoonsmusic.dbmeter.ui.glass.*
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 import com.ninemoonsmusic.dbmeter.ui.screens.*
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.AnalyticsViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.CalibrationViewModel
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.ExportViewModel
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.FrequencyAnalyzerViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.HistoryViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.MeterViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SettingsViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
+import com.ninemoonsmusic.dbmeter.widget.SoundWidgetContract
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,7 +48,10 @@ fun SoundMeterApp(
     historyViewModel: HistoryViewModel = viewModel(),
     calibrationViewModel: CalibrationViewModel = viewModel(),
     settingsViewModel: SettingsViewModel = viewModel(),
-    updateViewModel: UpdateViewModel = viewModel()
+    updateViewModel: UpdateViewModel = viewModel(),
+    widgetAction: String? = null,
+    widgetActionNonce: Int = 0,
+    onWidgetActionConsumed: () -> Unit = {}
 ) {
     val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -53,14 +64,21 @@ fun SoundMeterApp(
         LocalAmbientGlassBackdrop provides ambientBackdrop,
         LocalTiltKeyLight provides roomLight
     ) {
+        // Avoid building and immediately tearing down heavy NavHost/AGSL trees before DataStore emits
+        if (!updateUiState.isPrefsLoaded) {
+            AmbientGlassBackground(
+                dark = darkTheme,
+                modifier = Modifier.fillMaxSize()
+            )
+            return@CompositionLocalProvider
+        }
+
         // First-launch What's New experience rendered over real Ambient Liquid Glass backdrop
         if (updateUiState.shouldShowWhatsNew) {
             Box(modifier = Modifier.fillMaxSize()) {
                 AmbientGlassBackground(
                     dark = darkTheme,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .glassBackdrop(ambientBackdrop)
+                    modifier = Modifier.fillMaxSize()
                 )
                 WhatsNewScreen(
                     onContinue = { updateViewModel.acknowledgeCurrentVersion() }
@@ -69,11 +87,50 @@ fun SoundMeterApp(
             return@CompositionLocalProvider
         }
 
+        val analyticsViewModel: AnalyticsViewModel = viewModel()
+        val frequencyAnalyzerViewModel: FrequencyAnalyzerViewModel = viewModel()
+        val exportViewModel: ExportViewModel = viewModel()
+
         val navController = rememberNavController()
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Meter.route
+        var pendingStartFromWidget by remember { mutableStateOf(false) }
+
+        val navigateTopLevel: (Screen) -> Unit = { screen ->
+            if (currentRoute != screen.route) {
+                navController.navigate(screen.route) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+        }
+
+        LaunchedEffect(widgetAction, widgetActionNonce, updateUiState.shouldShowWhatsNew) {
+            if (!updateUiState.shouldShowWhatsNew && widgetAction != null) {
+                when (widgetAction) {
+                    SoundWidgetContract.ACTION_OPEN_ANALYTICS -> {
+                        analyticsViewModel.selectLiveSession()
+                        navigateTopLevel(Screen.Analytics)
+                    }
+                    SoundWidgetContract.ACTION_START_MEASURE -> {
+                        pendingStartFromWidget = true
+                        navigateTopLevel(Screen.Meter)
+                    }
+                    SoundWidgetContract.ACTION_OPEN_METER -> {
+                        navigateTopLevel(Screen.Meter)
+                    }
+                }
+                onWidgetActionConsumed()
+            }
+        }
 
         val currentScreen = when (currentRoute) {
+            Screen.Analytics.route -> Screen.Analytics
+            Screen.FrequencyAnalyzer.route -> Screen.FrequencyAnalyzer
+            Screen.Export.route -> Screen.Export
             Screen.History.route -> Screen.History
             Screen.Calibration.route -> Screen.Calibration
             Screen.Settings.route -> Screen.Settings
@@ -138,13 +195,49 @@ fun SoundMeterApp(
                         composable(Screen.Meter.route) {
                             MeterScreen(
                                 viewModel = meterViewModel,
+                                bottomClearance = dockClearance,
+                                onNavigate = navigateTopLevel,
+                                pendingStartFromWidget = pendingStartFromWidget,
+                                onWidgetStartHandled = { pendingStartFromWidget = false }
+                            )
+                        }
+                        composable(Screen.Analytics.route) {
+                            AnalyticsScreen(
+                                viewModel = analyticsViewModel,
+                                onNavigate = navigateTopLevel,
+                                onExportSession = { sessionId ->
+                                    exportViewModel.selectSessionForExport(sessionId)
+                                    navigateTopLevel(Screen.Export)
+                                },
+                                bottomClearance = dockClearance
+                            )
+                        }
+                        composable(Screen.FrequencyAnalyzer.route) {
+                            FrequencyAnalyzerScreen(
+                                viewModel = frequencyAnalyzerViewModel,
+                                onNavigate = navigateTopLevel,
+                                bottomClearance = dockClearance
+                            )
+                        }
+                        composable(Screen.Export.route) {
+                            ExportScreen(
+                                viewModel = exportViewModel,
+                                onNavigate = navigateTopLevel,
                                 bottomClearance = dockClearance
                             )
                         }
                         composable(Screen.History.route) {
                             HistoryScreen(
                                 viewModel = historyViewModel,
-                                bottomClearance = dockClearance
+                                bottomClearance = dockClearance,
+                                onAnalyzeSession = { session ->
+                                    analyticsViewModel.selectSavedSession(session)
+                                    navigateTopLevel(Screen.Analytics)
+                                },
+                                onExportSession = { session ->
+                                    exportViewModel.selectSessionForExport(session.id)
+                                    navigateTopLevel(Screen.Export)
+                                }
                             )
                         }
                         composable(Screen.Calibration.route) {
@@ -217,9 +310,11 @@ fun SoundMeterApp(
         if (availableUpdate != null && updateUiState.showUpdateDialog) {
             AppUpdateDialog(
                 updateInfo = availableUpdate,
+                isDownloading = updateUiState.isDownloading,
+                downloadProgressPercent = updateUiState.downloadProgressPercent,
+                statusMessage = updateUiState.statusMessage,
                 onUpdateNow = {
-                    val downloadTarget = availableUpdate.downloadUrl.ifBlank { availableUpdate.releasePageUrl }
-                    updateViewModel.openDownloadUrl(context, downloadTarget)
+                    updateViewModel.downloadAndInstallUpdate(context, availableUpdate)
                 },
                 onDismiss = {
                     updateViewModel.dismissUpdateDialog()
