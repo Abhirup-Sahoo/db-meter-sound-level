@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.5] - 2026-12-07 - NEW LOGO, TRANSLUCENT BOTTOM DOCK, ADMOB + UMP & UPDATER VERIFICATION FIX (Build 17)
+
+### Added
+- **New dB Meter Brand Logo & Adaptive Launcher Icons (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_db_meter_logo.png`, `mipmap-*`, `ic_splash_logo.xml`, `values-v31/themes.xml`):**
+  - Replaced placeholder vector logo with adaptive safe-zone foreground (7-segment rainbow gauge arc, radial ticks, amber needle, bold `dB` lettering, spectrum waveform, and liquid sheen over deep-navy radial glass backdrop), legacy `mdpi`–`xxxhdpi` PNGs, Android 12+ & pre-31 splash branding, and `AboutScreen.kt` / `WhatsNewScreen.kt` artwork.
+- **Google AdMob Production + UMP Consent Integration (`app/build.gradle.kts`, `release/AndroidManifest.xml`, `AdsManager.kt`, `GlassAdComponents.kt`, `PrivacyPolicyScreen.kt`):**
+  - Configured official production App ID, History Adaptive Banner, and Analytics Native Advanced IDs strictly for `release`, while isolating Google's official sample/demo IDs and `"Test Ad"` badges strictly to `debug` (zero demo bytes in `release` APK).
+  - Integrated Google User Messaging Platform (`com.google.android.ump:user-messaging-platform:3.1.0`) consent verification before SDK init/ad loading, Privacy Options dialog support, test-device ID registration support (`local.properties` `ADMOB_TEST_DEVICE_IDS`), and zero empty/black placeholders when ads are unloaded.
+
+### Fixed
+- **Bottom Navigation Black Capsule & Lag (`FloatingLiquidGlassNavBar.kt`, `GlassTokens.kt`, `SoundMeterApp.kt`, `Theme.kt`):**
+  - Removed opaque Layer-0 shader sampling over Layer-1 scrolled content and rebuilt `GlassNavigationBar` with cached `drawWithCache` translucent navy/frosted-glass gradients, crisp rim hairlines, draw-phase pill translation (`180 ms` tween), stabilized `navigateTopLevel`, TalkBack tab semantics, horizontal `displayCutout` insets, and `isNavigationBarContrastEnforced = false` on API 29+.
+
+---
+
+## [1.3.0 - Build 14] - 2026-12-07 - LIQUID GLASS PERFORMANCE OVERHAUL, ABOUT UPDATER & TEST ADS
+
+### Added
+- **Unified Liquid Glass Design System (`GlassTokens.kt`, `GlassTopBar.kt`, `GlassComponents.kt`):**
+  - Added `GlassTokens` shared geometry, spacing, restrained Light/Dark translucency palette, and elevation constants across top bars, navigation dock, cards, buttons, switches, dialogs, and bottom sheets.
+  - Added `GlassTopBar` with `WindowInsets.statusBars`, animated title crossfade, back navigation slot, and hairline separator.
+  - Added unified `GlassDialog` and `GlassBottomSheet`, migrating legacy `AlertDialog`s (`PermissionDialogs.kt`, `SaveSessionDialog.kt`, `SessionDetailDialog.kt`, Settings Reset dialog).
+- **Debug-Only Google AdMob Test Integration (`AdsManager.kt`, `GlassAdComponents.kt`, `layout_native_test_ad.xml`):**
+  - Integrated Google Mobile Ads SDK (`com.google.android.gms:play-services-ads:23.6.0`) using Google's official sample IDs (`~3347511713` App ID, `/6300978111` Banner on History, `/2247696110` Native Ad on Analytics).
+  - Kept Meter and primary measurement flows strictly ad-free with zero interstitials and explicit release-manifest/BuildConfig safeguards (`ENABLE_TEST_ADS = false`, `MobileAdsInitProvider` removed via `tools:node="remove"` in `release` and `benchmark`).
+
+### Improved
+- **GPU, Shader & Recomposition Performance (`GlassPainter.kt`, `TiltKeyLight.kt`, `CircularDbGauge.kt`, `MainActivity.kt`, `Theme.kt`, `FloatingLiquidGlassNavBar.kt`, `FrequencyAnalyzerScreen.kt`):**
+  - Replaced per-card AGSL shader compilation with `SharedAgslTemplates` and cached fallback `Path`/`Brush`/`RenderEffect` layers in `FallbackRenderCache`.
+  - Throttled gyroscope key-light polling (`SENSOR_DELAY_UI`, `48 ms`, `1.6f` deadband) and skipped key-light subscriptions when `backdrop == null`.
+  - Isolated measurement/keep-screen-on state updates in `MainActivity.kt` and isolated animated dial state in `GaugeDialAndReadout` (`CircularDbGauge.kt`) and FFT flow in `LiveFftSpectrumSection` (`FrequencyAnalyzerScreen.kt`).
+- **Relocated Compact App Updates to About (`AboutScreen.kt`, `SettingsScreen.kt`):**
+  - Removed the oversized `App Updates` card from Settings and placed compact `Installed Version`, `Update Status`, `CHECK UPDATES`, and `WHAT'S NEW` controls inside About without any repository URLs or developer settings.
+
+---
+
 ## [1.3.0] - 2026-12-04 - NOISE ANALYTICS, LIVE FFT, PDF/CSV EXPORT, WIDGET & HARDENED UPDATER
 
 ### Added

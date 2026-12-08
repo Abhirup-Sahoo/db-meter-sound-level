@@ -54,9 +54,9 @@ import kotlin.math.roundToInt
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = GlassTokens.CardRadius,
     accentColor: Color? = null,
-    backdrop: GlassBackdrop? = LocalAmbientGlassBackdrop.current,
+    backdrop: GlassBackdrop? = null,
     dark: Boolean = isAppDarkTheme(),
     engravedInk: Boolean = false,
     content: @Composable BoxScope.() -> Unit
@@ -79,7 +79,7 @@ fun GlassCard(
 }
 
 /**
- * Restrained Liquid Glass Statistics Card (MIN, AVG, MAX) with zero inner rectangular layers.
+ * Restrained Liquid Glass Statistics Card (MIN, AVG, MAX) with zero offscreen FBO overhead.
  */
 @Composable
 fun GlassStatCard(
@@ -87,18 +87,17 @@ fun GlassStatCard(
     value: Float,
     accentColor: Color,
     modifier: Modifier = Modifier,
-    backdrop: GlassBackdrop? = LocalAmbientGlassBackdrop.current
+    backdrop: GlassBackdrop? = null
 ) {
     val dark = isAppDarkTheme()
     val material = remember(accentColor, dark) { GlassMaterial.restrained(dark, accentColor) }
-    val lamp = rememberGlassLamp()
 
     GlassSurface(
-        modifier = modifier.glassLampFollowsFinger(lamp),
+        modifier = modifier,
         backdrop = backdrop,
         material = material,
         cornerRadius = 18.dp,
-        lamp = lamp,
+        lamp = null,
         dark = dark,
         accentColor = accentColor,
         lampInk = accentColor,
@@ -151,8 +150,8 @@ fun GlassButton(
     enabled: Boolean = true,
     isPrimary: Boolean = true,
     accentColor: Color = ElectricCyan,
-    cornerRadius: Dp = 18.dp,
-    backdrop: GlassBackdrop? = LocalAmbientGlassBackdrop.current,
+    cornerRadius: Dp = GlassTokens.ButtonRadius,
+    backdrop: GlassBackdrop? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     val dark = isAppDarkTheme()
@@ -161,21 +160,20 @@ fun GlassButton(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled && !reducedMotion) 0.95f else 1.0f,
+        targetValue = if (isPressed && enabled && !reducedMotion) 0.96f else 1.0f,
         animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = 420f
+            dampingRatio = 0.78f,
+            stiffness = 460f
         ),
         label = "glassButtonScale"
     )
 
-    val lamp = rememberGlassLamp()
     val material = remember(isPrimary, dark) {
         if (isPrimary) GlassMaterial.clear(dark) else GlassMaterial.restrained(dark)
     }
 
-    val effectiveSelectionColor = if (!dark && accentColor == ElectricCyan) {
-        Color(0xFF0096AD)
+    val effectiveSelectionColor = if (accentColor == ElectricCyan) {
+        if (dark) GlassTokens.DarkSelectionFill else GlassTokens.LightSelectionFill
     } else {
         accentColor
     }
@@ -189,7 +187,6 @@ fun GlassButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(if (enabled) Modifier.glassLampFollowsFinger(lamp) else Modifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -199,7 +196,7 @@ fun GlassButton(
         backdrop = backdrop,
         material = material,
         cornerRadius = cornerRadius,
-        lamp = lamp,
+        lamp = null,
         dark = dark,
         accentColor = if (isPrimary) accentColor else null,
         lampInk = if (isPrimary) Color.White else MaterialTheme.colorScheme.onSurface,
@@ -212,11 +209,11 @@ fun GlassButton(
                     (size.width - insetPx).coerceAtLeast(insetPx + 1f),
                     (size.height - insetPx).coerceAtLeast(insetPx + 1f)
                 )
-                selectionOn = if (enabled) (if (isPressed) 1.0f else 0.88f) else 0.30f
+                selectionOn = if (enabled) (if (isPressed) 1.0f else 0.90f) else 0.30f
                 selectionColor = effectiveSelectionColor
                 selectionInk = Color.White
             } else {
-                selectionOn = if (isPressed && enabled) 0.35f else 0f
+                selectionOn = if (isPressed && enabled) 0.30f else 0f
                 selection = Rect(0f, 0f, size.width, size.height)
                 selectionColor = accentColor
             }
@@ -244,8 +241,8 @@ fun GlassIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     accentColor: Color = ElectricCyan,
-    cornerRadius: Dp = 18.dp,
-    backdrop: GlassBackdrop? = LocalAmbientGlassBackdrop.current,
+    cornerRadius: Dp = GlassTokens.ButtonRadius,
+    backdrop: GlassBackdrop? = null,
     content: @Composable () -> Unit
 ) {
     val dark = isAppDarkTheme()
@@ -254,15 +251,14 @@ fun GlassIconButton(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled && !reducedMotion) 0.92f else 1.0f,
+        targetValue = if (isPressed && enabled && !reducedMotion) 0.93f else 1.0f,
         animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = 420f
+            dampingRatio = 0.78f,
+            stiffness = 460f
         ),
         label = "glassIconButtonScale"
     )
 
-    val lamp = rememberGlassLamp()
     val material = remember(dark) { GlassMaterial.clear(dark) }
 
     GlassSurface(
@@ -271,7 +267,6 @@ fun GlassIconButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(if (enabled) Modifier.glassLampFollowsFinger(lamp) else Modifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -281,14 +276,14 @@ fun GlassIconButton(
         backdrop = backdrop,
         material = material,
         cornerRadius = cornerRadius,
-        lamp = lamp,
+        lamp = null,
         dark = dark,
         accentColor = if (enabled) accentColor else null,
         engravedInk = false,
         lighting = { size ->
             if (isPressed && enabled) {
                 selection = Rect(2f, 2f, size.width - 2f, size.height - 2f)
-                selectionOn = 0.45f
+                selectionOn = 0.38f
                 selectionColor = accentColor
             }
         }
@@ -311,7 +306,7 @@ fun <T> GlassSegmentedControl(
     selectedItem: T,
     onItemSelected: (T) -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: GlassBackdrop? = LocalAmbientGlassBackdrop.current,
+    backdrop: GlassBackdrop? = null,
     itemLabel: (T) -> String
 ) {
     val dark = isAppDarkTheme()
@@ -325,34 +320,30 @@ fun <T> GlassSegmentedControl(
         } else {
             animatedIndex.animateTo(
                 targetValue = selectedIndex.toFloat(),
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f)
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 190)
             )
         }
     }
 
-    val lamp = rememberGlassLamp()
     val material = remember(dark) { GlassMaterial.clear(dark) }
     val density = LocalDensity.current
     val insetPx = with(density) { 4.dp.toPx() }
-    val selectionAccent = if (dark) ElectricCyan else Color(0xFF0092A8)
+    val selectionAccent = if (dark) GlassTokens.DarkSelectionFill else GlassTokens.LightSelectionFill
     val unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     GlassSurface(
-        modifier = modifier
-            .height(48.dp)
-            .glassLampFollowsFinger(lamp),
+        modifier = modifier.height(GlassTokens.ControlHeight),
         backdrop = backdrop,
         material = material,
-        cornerRadius = 18.dp,
-        lamp = lamp,
+        cornerRadius = GlassTokens.ButtonRadius,
+        lamp = null,
         dark = dark,
-        lampInk = if (dark) ElectricCyan else Color(0xFF007A8A),
-        engravedInk = true,
+        engravedInk = false,
         lighting = { size ->
             val count = items.size.coerceAtLeast(1)
             val cellWidth = size.width / count
             val travelDelta = abs(animatedIndex.value - selectedIndex).coerceIn(0f, 1f)
-            val stretch = cellWidth * 0.08f * travelDelta
+            val stretch = cellWidth * 0.06f * travelDelta
             val rawLeft = animatedIndex.value * cellWidth + insetPx - stretch * 0.5f
             val rawRight = (animatedIndex.value + 1f) * cellWidth - insetPx + stretch * 0.5f
             selection = Rect(
@@ -374,6 +365,7 @@ fun <T> GlassSegmentedControl(
         ) {
             items.forEach { item ->
                 val isSelected = item == selectedItem
+                val itemInteraction = remember(item) { MutableInteractionSource() }
                 val textColor by animateColorAsState(
                     targetValue = if (isSelected) Color.White else unselectedTextColor,
                     label = "segTextColor"
@@ -383,7 +375,7 @@ fun <T> GlassSegmentedControl(
                         .weight(1f)
                         .fillMaxHeight()
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = itemInteraction,
                             indication = null
                         ) { onItemSelected(item) },
                     contentAlignment = Alignment.Center
@@ -575,48 +567,46 @@ fun GlassSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     accentColor: Color = ElectricCyan,
-    backdrop: GlassBackdrop? = LocalAmbientGlassBackdrop.current
+    backdrop: GlassBackdrop? = null
 ) {
     val dark = isAppDarkTheme()
     val reducedMotion = rememberPrefersReducedMotion()
     val animatedOffset by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = 380f
-        ),
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
         label = "glassSwitchToggle"
     )
     val effectiveOffset = if (reducedMotion) (if (checked) 1f else 0f) else animatedOffset
 
-    val lamp = rememberGlassLamp()
+    val interactionSource = remember { MutableInteractionSource() }
     val material = remember(dark) { GlassMaterial.clear(dark) }
 
-    val trackWidth = 54.dp
+    val trackWidth = 52.dp
     val trackHeight = 30.dp
     val thumbSize = 22.dp
-    val maxOffset = 24.dp
+    val maxOffset = 22.dp
 
     GlassSurface(
         modifier = modifier
             .size(width = trackWidth, height = trackHeight)
-            .then(if (enabled) Modifier.glassLampFollowsFinger(lamp) else Modifier)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled
             ) { onCheckedChange(!checked) },
         backdrop = backdrop,
         material = material,
         cornerRadius = null,
-        lamp = lamp,
+        lamp = null,
         dark = dark,
         accentColor = if (checked) accentColor else null,
         engravedInk = false,
         lighting = { size ->
             selection = Rect(2f, 2f, size.width - 2f, size.height - 2f)
             selectionOn = effectiveOffset * 0.85f
-            selectionColor = if (!dark && accentColor == ElectricCyan) Color(0xFF0096AD) else accentColor
+            selectionColor = if (accentColor == ElectricCyan) {
+                if (dark) GlassTokens.DarkSelectionFill else GlassTokens.LightSelectionFill
+            } else accentColor
         }
     ) {
         Box(
@@ -682,9 +672,84 @@ fun GlassNavigationDock(
     onNavigate: (com.ninemoonsmusic.dbmeter.ui.navigation.Screen) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    FloatingLiquidGlassNavBar(
+    GlassNavigationBar(
         currentRoute = currentRoute,
         onNavigate = onNavigate,
         modifier = modifier
     )
+}
+
+/**
+ * Unified Liquid Glass modal dialog container backed by shared [GlassTokens].
+ */
+@Composable
+fun GlassDialog(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    accentColor: Color? = null,
+    dismissOnBackPress: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = dismissOnBackPress,
+            dismissOnClickOutside = dismissOnClickOutside,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        GlassCard(
+            modifier = modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 420.dp),
+            cornerRadius = GlassTokens.DialogRadius,
+            accentColor = accentColor,
+            backdrop = null
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                content = content
+            )
+        }
+    }
+}
+
+/**
+ * Unified Liquid Glass modal bottom sheet container backed by shared [GlassTokens].
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun GlassBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    accentColor: Color? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val dark = isAppDarkTheme()
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        containerColor = Color.Transparent,
+        scrimColor = GlassTokens.dialogScrimColor(dark),
+        dragHandle = null
+    ) {
+        GlassCard(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .navigationBarsPadding(),
+            cornerRadius = GlassTokens.BottomSheetRadius,
+            accentColor = accentColor,
+            backdrop = null
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                content = content
+            )
+        }
+    }
 }

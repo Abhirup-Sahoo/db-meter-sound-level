@@ -37,14 +37,14 @@ A native Android sound pressure level (SPL) measurement application built with *
 | Local Persistence | AndroidX DataStore Preferences (`1.1.1`) + local `.jsonl` sampled dB timelines |
 | Build System | Gradle `8.7` / Android Gradle Plugin `8.5.2` / JVM `17` |
 | Benchmarking | AndroidX Macrobenchmark (`:benchmark` module with `benchmark-macro-junit4:1.3.4`) |
-| Testing | JUnit 4 (`66` JVM unit tests across 14 classes) & AndroidX JUnit4 (`5` instrumented tests) |
+| Testing | JUnit 4 (`72` JVM unit tests across 15 classes) & AndroidX JUnit4 (`5` instrumented tests) |
 
 ---
 
 ## Android Requirements & Liquid Glass Compatibility
 
 - **Application ID:** `com.ninemoonsmusic.dbmeter`
-- **Current Version:** `1.3.0` (`versionCode = 13`, Release Channel: `Release`)
+- **Current Version:** `1.3.5` (`versionCode = 17`, Release Channel: `Release`)
 - **Minimum SDK:** Android `7.0` Nougat (API `24`)
 - **Compile / Target SDK:** Android `17` (API `37`)
 - **Supported ABIs:** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`
@@ -65,10 +65,10 @@ A native Android sound pressure level (SPL) measurement application built with *
 | :--- | :--- |
 | `android.permission.RECORD_AUDIO` | Requested explicitly when measurement starts to read PCM samples into volatile RAM. Audio is never written to disk, recorded, or transmitted. |
 | `android.permission.VIBRATE` | Used only when high-noise threshold haptic vibration alerts are enabled. |
-| `android.permission.INTERNET` & `ACCESS_NETWORK_STATE` | Used strictly for querying the official GitHub Releases API (`api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level/releases`) over HTTPS. |
+| `android.permission.INTERNET` & `ACCESS_NETWORK_STATE` | Used for querying the official GitHub Releases API (`api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level/releases`) over HTTPS, loading Google Mobile Ads on History & Analytics, and Google UMP consent checks where required. |
 | `android.permission.REQUEST_INSTALL_PACKAGES` | Used only when the user explicitly confirms installing a signature-verified release APK via `FileProvider`. |
 
-Zero ads, analytics SDKs, location tracking, or audio uploads exist in the application.
+No location tracking, audio recording uploads, or custom third-party analytics SDKs exist in the application.
 
 ---
 
@@ -136,19 +136,26 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
 ./gradlew :benchmark:assembleBenchmark
 ```
 
-### 4. Configure Signed Release Builds (Local Only)
+### 4. Configure Signed Release Builds & Optional AdMob IDs (Local Only)
 Release builds read signing credentials from an untracked `keystore.properties` file in the repository root (never commit keystores or `.properties` credential files):
 
 ```properties
-storeFile=release-keystore.jks
-keyAlias=sounddbmeter
+storeFile=your-keystore.jks
+keyAlias=your-key-alias
 storePassword=YOUR_STRONG_STORE_PASSWORD
 keyPassword=YOUR_STRONG_KEY_PASSWORD
 ```
 
 To generate a local keystore if needed:
 ```bash
-keytool -genkeypair -v -keystore release-keystore.jks -alias sounddbmeter -keyalg RSA -keysize 2048 -validity 10000
+keytool -genkeypair -v -keystore your-keystore.jks -alias your-key-alias -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Optionally configure release AdMob IDs in untracked `local.properties` (debug builds automatically use Google's official test ad units):
+```properties
+ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
+ADMOB_BANNER_AD_UNIT_ID=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
+ADMOB_NATIVE_AD_UNIT_ID=ca-app-pub-XXXXXXXXXXXXXXXX/WWWWWWWWWW
 ```
 
 Then build the signed release APK:

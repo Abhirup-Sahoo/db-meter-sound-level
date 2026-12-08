@@ -1,6 +1,9 @@
 package com.ninemoonsmusic.dbmeter
 
+import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,7 +15,10 @@ import com.ninemoonsmusic.dbmeter.data.preferences.dataStore
 import com.ninemoonsmusic.dbmeter.data.repository.SavedSessionRepository
 import com.ninemoonsmusic.dbmeter.data.update.ApkDownloadAndVerifier
 import com.ninemoonsmusic.dbmeter.data.update.ApkPrepareResult
+import com.ninemoonsmusic.dbmeter.data.update.ApkVerificationPolicy
+import com.ninemoonsmusic.dbmeter.data.update.ApkVerificationResult
 import com.ninemoonsmusic.dbmeter.data.update.AppUpdateInfo
+import com.ninemoonsmusic.dbmeter.data.update.PackageMetadataReader
 import com.ninemoonsmusic.dbmeter.domain.export.SessionExportPayload
 import com.ninemoonsmusic.dbmeter.domain.model.MeasurementSample
 import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
@@ -211,4 +217,64 @@ class ExportAndWidgetInstrumentedTest {
             server.close()
         }
     } }
+
+    @Test
+    fun installedPackageMetadata_matchesPackageManager_andFileProviderInstallerIntentPreparesCleanly() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val installedMeta = PackageMetadataReader.readInstalledMetadata(context)
+        @Suppress("DEPRECATION")
+        val rawPmInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+        assertEquals(context.packageName, installedMeta.packageName)
+        assertEquals(rawPmInfo.versionName, installedMeta.versionName)
+        assertEquals(PackageInfoCompat.getLongVersionCode(rawPmInfo), installedMeta.versionCode)
+        assertTrue(installedMeta.certSha256Digests.isNotEmpty())
+
+        // Inspect real installed APK archive via PackageManager.getPackageArchiveInfo
+        val selfApkPath = context.applicationInfo.sourceDir
+        val archiveMeta = PackageMetadataReader.readArchiveMetadata(context.packageManager, selfApkPath)
+        assertNotNull(archiveMeta)
+        assertEquals(installedMeta.packageName, archiveMeta!!.packageName)
+        assertEquals(installedMeta.versionCode, archiveMeta.versionCode)
+        assertEquals(installedMeta.certSha256Digests, archiveMeta.certSha256Digests)
+
+        // Same build archive must be rejected against self, while simulated higher build passes into FileProvider handoff
+        val sameReject = ApkVerificationPolicy.verify(
+            archivePackageName = archiveMeta.packageName,
+            archiveVersionCode = archiveMeta.versionCode,
+            archiveCertDigests = archiveMeta.certSha256Digests,
+            installedPackageName = installedMeta.packageName,
+            installedVersionCode = installedMeta.versionCode,
+            installedCertDigests = installedMeta.certSha256Digests,
+            expectedSha256 = null,
+            actualSha256 = "0".repeat(64)
+        )
+        assertTrue(sameReject is ApkVerificationResult.Rejected)
+
+        val higherAccept = ApkVerificationPolicy.verify(
+            archivePackageName = archiveMeta.packageName,
+            archiveVersionCode = archiveMeta.versionCode + 1L,
+            archiveCertDigests = archiveMeta.certSha256Digests,
+            installedPackageName = installedMeta.packageName,
+            installedVersionCode = installedMeta.versionCode,
+            installedCertDigests = installedMeta.certSha256Digests,
+            expectedSha256 = null,
+            actualSha256 = "0".repeat(64)
+        )
+        assertTrue(higherAccept is ApkVerificationResult.Valid)
+
+        // Verify FileProvider APK URI & PackageInstaller VIEW Intent flags
+        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val stagedApk = File(updatesDir, "handoff_test.apk")
+        File(selfApkPath).copyTo(stagedApk, overwrite = true)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", stagedApk)
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        assertEquals(Intent.ACTION_VIEW, installIntent.action)
+        assertEquals("application/vnd.android.package-archive", installIntent.type)
+        assertTrue((installIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+        stagedApk.delete()
+    }
 }

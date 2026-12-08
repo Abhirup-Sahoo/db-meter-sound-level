@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.ninemoonsmusic.dbmeter.data.ads.AdsManager
 import com.ninemoonsmusic.dbmeter.data.audio.AudioCaptureManager
 import com.ninemoonsmusic.dbmeter.data.audio.AudioMeterState
 import com.ninemoonsmusic.dbmeter.ui.SoundMeterApp
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         captureWidgetAction(intent)
+        AdsManager.requestConsentAndInitialize(this)
         lifecycleScope.launch(Dispatchers.IO) {
             SoundWidgetUpdater.schedulePeriodicRefresh(applicationContext)
         }
@@ -61,13 +63,22 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by settingsViewModel.preferences.collectAsStateWithLifecycle()
-            val meterUiState by meterViewModel.uiState.collectAsStateWithLifecycle()
-
-            val shouldKeepScreenOn = settings.keepScreenOn && meterUiState.meterState == AudioMeterState.RUNNING
-            if (shouldKeepScreenOn) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val isRunning by androidx.compose.runtime.produceState(initialValue = false, meterViewModel) {
+                meterViewModel.uiState.collect { state ->
+                    val active = state.meterState == AudioMeterState.RUNNING
+                    if (value != active) value = active
+                }
+            }
+            val keepAwake = settings.keepScreenOn && isRunning
+            androidx.compose.runtime.DisposableEffect(keepAwake) {
+                if (keepAwake) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                onDispose {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
             }
 
             SoundDbMeterTheme(themeMode = settings.themeMode) {
@@ -93,6 +104,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         captureWidgetAction(intent)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) {
+            AdsManager.releaseAll()
+        }
     }
 
     private fun captureWidgetAction(intent: Intent?) {

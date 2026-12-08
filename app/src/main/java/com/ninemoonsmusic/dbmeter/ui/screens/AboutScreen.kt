@@ -1,5 +1,6 @@
 package com.ninemoonsmusic.dbmeter.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,30 +12,46 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ninemoonsmusic.dbmeter.BuildConfig
+import com.ninemoonsmusic.dbmeter.R
 import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
+import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
 import com.ninemoonsmusic.dbmeter.ui.glass.activeGlassTierName
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
 
 @Composable
 fun AboutScreen(
     onNavigateToPrivacy: () -> Unit,
     modifier: Modifier = Modifier,
+    updateViewModel: UpdateViewModel = viewModel(),
     bottomClearance: Dp = 120.dp
 ) {
+    val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val preferences by updateViewModel.preferences.collectAsStateWithLifecycle()
+    val displayedUpdateStatus = updateUiState.statusMessage
+        ?: preferences?.lastUpdateCheckStatus
+        ?: "Ready to check for updates"
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -54,20 +71,14 @@ fun AboutScreen(
                     .fillMaxWidth()
                     .padding(24.dp)
             ) {
-                Box(
+                Image(
+                    painter = painterResource(id = R.drawable.ic_db_meter_logo),
+                    contentDescription = "dB Meter – Sound Level Logo",
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(72.dp)
+                        .size(88.dp)
                         .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(22.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.GraphicEq,
-                        contentDescription = "App Icon",
-                        tint = ElectricCyan,
-                        modifier = Modifier.size(40.dp)
-                    )
-                }
+                )
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = "dB Meter – Sound Level",
@@ -86,13 +97,133 @@ fun AboutScreen(
                         .padding(horizontal = 14.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • ${BuildConfig.RELEASE_CHANNEL}",
+                        text = "Version ${updateUiState.installedVersionName} (Build ${updateUiState.installedVersionCode}) • ${BuildConfig.RELEASE_CHANNEL}",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = ElectricCyan,
                             letterSpacing = 0.2.sp
                         )
                     )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Compact App Updates Section (no repo URLs or developer controls)
+        LiquidAboutCard(
+            title = "App Updates",
+            icon = Icons.Default.SystemUpdate
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Installed Version",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Version ${updateUiState.installedVersionName} (Build ${updateUiState.installedVersionCode})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = BuildConfig.RELEASE_CHANNEL,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = ElectricCyan
+                    )
+                }
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Update Status",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = displayedUpdateStatus,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (displayedUpdateStatus.contains("fail", ignoreCase = true) ||
+                            displayedUpdateStatus.contains("error", ignoreCase = true) ||
+                            displayedUpdateStatus.contains("404", ignoreCase = true) ||
+                            displayedUpdateStatus.contains("rate limit", ignoreCase = true)
+                        ) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GlassButton(
+                        onClick = { updateViewModel.checkForUpdates(manual = true) },
+                        enabled = !updateUiState.isChecking,
+                        isPrimary = true,
+                        accentColor = ElectricCyan,
+                        cornerRadius = GlassTokens.ButtonRadius,
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .height(46.dp)
+                    ) {
+                        if (updateUiState.isChecking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "CHECKING...",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "CHECK UPDATES",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.4.sp,
+                                    color = Color.White
+                                )
+                            )
+                        }
+                    }
+
+                    GlassButton(
+                        onClick = { updateViewModel.openWhatsNewManually() },
+                        isPrimary = false,
+                        cornerRadius = GlassTokens.ButtonRadius,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                    ) {
+                        Text(
+                            text = "WHAT'S NEW",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        )
+                    }
                 }
             }
         }

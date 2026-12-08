@@ -10,7 +10,10 @@ import com.ninemoonsmusic.dbmeter.data.update.ApkDownloadAndVerifier
 import com.ninemoonsmusic.dbmeter.data.update.ApkPrepareResult
 import com.ninemoonsmusic.dbmeter.data.update.AppUpdateInfo
 import com.ninemoonsmusic.dbmeter.data.update.AppUpdateService
+import com.ninemoonsmusic.dbmeter.data.update.DownloadPhase
+import com.ninemoonsmusic.dbmeter.data.update.PackageMetadataReader
 import com.ninemoonsmusic.dbmeter.data.update.UpdateCheckResult
+import com.ninemoonsmusic.dbmeter.data.update.UpdateEligibility
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,16 +22,62 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Pure JVM-testable guard ensuring only one active download runs per release
+ * and preventing stale or out-of-order emissions from decreasing UI progress.
+ */
+class DownloadSessionCoordinator {
+    private val active = AtomicBoolean(false)
+    private val sessionSeq = AtomicLong(0L)
+    @Volatile
+    private var activeReleaseKey: String? = null
+    @Volatile
+    private var highestProgressInSession: Int = 0
+
+    fun tryStart(releaseKey: String): Long? {
+        if (!active.compareAndSet(false, true)) return null
+        val id = sessionSeq.incrementAndGet()
+        activeReleaseKey = releaseKey
+        highestProgressInSession = 0
+        return id
+    }
+
+    fun acceptProgress(sessionId: Long, candidatePercent: Int): Int? {
+        if (!active.get() || sessionId != sessionSeq.get()) return null
+        val clamped = maxOf(highestProgressInSession, candidatePercent.coerceIn(0, 100))
+        highestProgressInSession = clamped
+        return clamped
+    }
+
+    fun finish(sessionId: Long) {
+        if (sessionId == sessionSeq.get()) {
+            activeReleaseKey = null
+            active.set(false)
+        }
+    }
+
+    fun isDownloading(): Boolean = active.get()
+    fun currentReleaseKey(): String? = activeReleaseKey
+}
 
 data class UpdateUiState(
     val isPrefsLoaded: Boolean = false,
+    val installedVersionName: String = BuildConfig.VERSION_NAME,
+    val installedVersionCode: Long = BuildConfig.VERSION_CODE.toLong(),
     val isChecking: Boolean = false,
     val isDownloading: Boolean = false,
     val downloadProgressPercent: Int = 0,
+    val downloadPhase: DownloadPhase = DownloadPhase.IDLE,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = -1L,
+    val isDownloadIndeterminate: Boolean = false,
+    val verificationStatus: String? = null,
     val updateAvailable: AppUpdateInfo? = null,
     val showUpdateDialog: Boolean = false,
     val statusMessage: String? = null,
@@ -41,9 +90,16 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     private val updateService = AppUpdateService(allowLocalhostHttp = false)
     private val apkVerifier = ApkDownloadAndVerifier(allowLocalhostHttp = false)
     private val checkMutex = Mutex()
-    private val downloadMutex = Mutex()
+    private val downloadCoordinator = DownloadSessionCoordinator()
 
-    private val _uiState = MutableStateFlow(UpdateUiState())
+    private val installedMetadata = PackageMetadataReader.readInstalledMetadata(application)
+
+    private val _uiState = MutableStateFlow(
+        UpdateUiState(
+            installedVersionName = installedMetadata.versionName,
+            installedVersionCode = installedMetadata.versionCode
+        )
+    )
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
 
     val preferences = preferencesRepository.userPreferencesFlow
@@ -58,8 +114,9 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                 hasMigratedLegacyUrl = true
                 preferencesRepository.clearLegacyUpdateSourceUrl()
             }
+            val currentBuildCode = installedMetadata.versionCode.toInt()
             preferencesRepository.userPreferencesFlow.collect { prefs ->
-                val isNewVersion = prefs.lastAcknowledgedVersionCode < BuildConfig.VERSION_CODE
+                val isNewVersion = prefs.lastAcknowledgedVersionCode < currentBuildCode
                 _uiState.update { state ->
                     state.copy(
                         isPrefsLoaded = true,
@@ -76,16 +133,19 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Checks the fixed authoritative GitHub Releases API for newer compatible releases.
+     * Checks the fixed authoritative GitHub Releases API against the live PackageManager build.
      */
     fun checkForUpdates(manual: Boolean = true) {
-        if (_uiState.value.isChecking || _uiState.value.isDownloading) return
+        if (_uiState.value.isChecking || downloadCoordinator.isDownloading()) return
 
         viewModelScope.launch {
             if (!checkMutex.tryLock()) return@launch
             try {
+                val installed = PackageMetadataReader.readInstalledMetadata(getApplication())
                 _uiState.update {
                     it.copy(
+                        installedVersionName = installed.versionName,
+                        installedVersionCode = installed.versionCode,
                         isChecking = true,
                         statusMessage = if (manual) "Checking GitHub releases..." else it.statusMessage
                     )
@@ -93,8 +153,8 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
 
                 val result = updateService.checkForUpdates(
                     urlStr = AppUpdateService.AUTHORITATIVE_RELEASES_URL,
-                    currentVersionCode = BuildConfig.VERSION_CODE,
-                    currentVersionName = BuildConfig.VERSION_NAME,
+                    currentVersionCode = installed.versionCode.toInt(),
+                    currentVersionName = installed.versionName,
                     releaseChannel = BuildConfig.RELEASE_CHANNEL
                 )
 
@@ -104,26 +164,46 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
 
                 when (result) {
                     is UpdateCheckResult.UpdateAvailable -> {
-                        val statusText = "Update available: v${result.updateInfo.versionName} ($dateStr)"
-                        preferencesRepository.updateLastUpdateCheck(now, statusText)
-                        _uiState.update {
-                            it.copy(
-                                isChecking = false,
-                                updateAvailable = result.updateInfo,
-                                showUpdateDialog = true,
-                                statusMessage = statusText
-                            )
+                        val eligibility = AppUpdateInfo.evaluateEligibility(
+                            installed.versionCode,
+                            result.updateInfo.versionCode.toLong()
+                        )
+                        if (eligibility == UpdateEligibility.UPDATE_AVAILABLE) {
+                            val statusText = "Update available: v${result.updateInfo.versionName} ($dateStr)"
+                            preferencesRepository.updateLastUpdateCheck(now, statusText)
+                            _uiState.update {
+                                it.copy(
+                                    isChecking = false,
+                                    updateAvailable = result.updateInfo,
+                                    showUpdateDialog = true,
+                                    verificationStatus = null,
+                                    downloadPhase = DownloadPhase.IDLE,
+                                    downloadProgressPercent = 0,
+                                    statusMessage = statusText
+                                )
+                            }
+                        } else {
+                            val statusText = "Up to date • v${installed.versionName} ($dateStr)"
+                            preferencesRepository.updateLastUpdateCheck(now, statusText)
+                            _uiState.update {
+                                it.copy(
+                                    isChecking = false,
+                                    updateAvailable = null,
+                                    showUpdateDialog = false,
+                                    statusMessage = if (manual) "You're up to date (v${installed.versionName})." else statusText
+                                )
+                            }
                         }
                     }
                     is UpdateCheckResult.UpToDate -> {
-                        val statusText = "Up to date • v${BuildConfig.VERSION_NAME} ($dateStr)"
+                        val statusText = "Up to date • v${installed.versionName} ($dateStr)"
                         preferencesRepository.updateLastUpdateCheck(now, statusText)
                         _uiState.update {
                             it.copy(
                                 isChecking = false,
                                 updateAvailable = null,
                                 showUpdateDialog = false,
-                                statusMessage = if (manual) "You're up to date (v${BuildConfig.VERSION_NAME})." else statusText
+                                statusMessage = if (manual) "You're up to date (v${installed.versionName})." else statusText
                             )
                         }
                     }
@@ -157,25 +237,52 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Downloads the release APK from approved HTTPS storage, verifies package name,
-     * upgrade versionCode, signing certificate match, and checksum, and opens the
-     * system package installer via FileProvider.
+     * Downloads the release APK with a single-flight session coordinator and monotonic progress,
+     * validates PackageManager identity/versionCode/certificate/checksum, and hands off to PackageInstaller.
      */
     fun downloadAndInstallUpdate(context: Context, updateInfo: AppUpdateInfo) {
-        if (_uiState.value.isDownloading) return
+        val installed = PackageMetadataReader.readInstalledMetadata(context)
+        val eligibility = AppUpdateInfo.evaluateEligibility(installed.versionCode, updateInfo.versionCode.toLong())
+        if (eligibility != UpdateEligibility.UPDATE_AVAILABLE) {
+            _uiState.update {
+                it.copy(
+                    installedVersionName = installed.versionName,
+                    installedVersionCode = installed.versionCode,
+                    isDownloading = false,
+                    downloadPhase = DownloadPhase.FAILED,
+                    verificationStatus = if (eligibility == UpdateEligibility.ALREADY_UP_TO_DATE) {
+                        "Already installed: Build ${installed.versionCode} matches target build ${updateInfo.versionCode}."
+                    } else {
+                        "Downgrade blocked: target build ${updateInfo.versionCode} is older than installed build ${installed.versionCode}."
+                    },
+                    statusMessage = "Already up to date (Build ${installed.versionCode} installed)."
+                )
+            }
+            return
+        }
+
         if (updateInfo.downloadUrl.isBlank()) {
             _uiState.update { it.copy(statusMessage = "No valid APK download available for this release.") }
             return
         }
 
+        val releaseKey = "${updateInfo.versionCode}:${updateInfo.downloadUrl}"
+        val sessionId = downloadCoordinator.tryStart(releaseKey) ?: return
+
         viewModelScope.launch {
-            if (!downloadMutex.tryLock()) return@launch
             try {
                 _uiState.update {
                     it.copy(
+                        installedVersionName = installed.versionName,
+                        installedVersionCode = installed.versionCode,
                         isDownloading = true,
                         downloadProgressPercent = 0,
-                        statusMessage = "Downloading verified update..."
+                        downloadPhase = DownloadPhase.CONNECTING,
+                        downloadedBytes = 0L,
+                        totalBytes = -1L,
+                        isDownloadIndeterminate = true,
+                        verificationStatus = null,
+                        statusMessage = "Connecting to GitHub release asset..."
                     )
                 }
 
@@ -183,8 +290,23 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                     val result = apkVerifier.downloadAndPrepareInstall(
                         context = context,
                         updateInfo = updateInfo,
-                        onProgress = { pct ->
-                            _uiState.update { it.copy(downloadProgressPercent = pct) }
+                        onProgress = { snapshot ->
+                            val acceptedPct = downloadCoordinator.acceptProgress(sessionId, snapshot.percent)
+                                ?: return@downloadAndPrepareInstall
+                            _uiState.update { state ->
+                                state.copy(
+                                    downloadProgressPercent = acceptedPct,
+                                    downloadPhase = snapshot.phase,
+                                    downloadedBytes = snapshot.bytesDownloaded,
+                                    totalBytes = snapshot.totalBytes,
+                                    isDownloadIndeterminate = snapshot.isIndeterminate,
+                                    verificationStatus = when (snapshot.phase) {
+                                        DownloadPhase.VERIFYING -> "Verifying APK package, build & signing certificate..."
+                                        DownloadPhase.READY -> "Signature & package verified"
+                                        else -> state.verificationStatus
+                                    }
+                                )
+                            }
                         }
                     )
                 ) {
@@ -193,6 +315,9 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                             it.copy(
                                 isDownloading = false,
                                 downloadProgressPercent = 100,
+                                downloadPhase = DownloadPhase.READY,
+                                isDownloadIndeterminate = false,
+                                verificationStatus = "Verified v${result.verifiedVersionName ?: updateInfo.versionName} (Build ${result.verifiedVersionCode}) • Signature matched",
                                 statusMessage = "Update verified. Launching installer..."
                             )
                         }
@@ -200,7 +325,10 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                             context.startActivity(result.installIntent)
                         }.onFailure { err ->
                             _uiState.update {
-                                it.copy(statusMessage = "Unable to launch installer: ${err.localizedMessage ?: "Error"}")
+                                it.copy(
+                                    downloadPhase = DownloadPhase.FAILED,
+                                    statusMessage = "Unable to launch installer: ${err.localizedMessage ?: "Error"}"
+                                )
                             }
                         }
                     }
@@ -208,6 +336,8 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                         _uiState.update {
                             it.copy(
                                 isDownloading = false,
+                                downloadPhase = DownloadPhase.READY,
+                                verificationStatus = "APK verified • Unknown apps permission needed",
                                 statusMessage = "Enable 'Install unknown apps' in Settings, then tap UPDATE NOW again."
                             )
                         }
@@ -220,13 +350,16 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                             it.copy(
                                 isDownloading = false,
                                 downloadProgressPercent = 0,
+                                downloadPhase = DownloadPhase.FAILED,
+                                isDownloadIndeterminate = false,
+                                verificationStatus = result.reason,
                                 statusMessage = result.reason
                             )
                         }
                     }
                 }
             } finally {
-                downloadMutex.unlock()
+                downloadCoordinator.finish(sessionId)
             }
         }
     }
@@ -242,18 +375,19 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
 
     fun acknowledgeCurrentVersion() {
         viewModelScope.launch {
-            preferencesRepository.updateLastAcknowledgedVersionCode(BuildConfig.VERSION_CODE)
-            _uiState.update { it.copy(shouldShowWhatsNew = false) }
+            val installed = PackageMetadataReader.readInstalledMetadata(getApplication())
+            preferencesRepository.updateLastAcknowledgedVersionCode(installed.versionCode.toInt())
+            _uiState.update {
+                it.copy(
+                    installedVersionName = installed.versionName,
+                    installedVersionCode = installed.versionCode,
+                    shouldShowWhatsNew = false
+                )
+            }
         }
     }
 
     fun openWhatsNewManually() {
         _uiState.update { it.copy(shouldShowWhatsNew = true) }
-    }
-
-    fun setAutoCheckUpdates(enabled: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.updateAutoCheckUpdates(enabled)
-        }
     }
 }

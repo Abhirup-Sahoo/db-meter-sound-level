@@ -81,6 +81,13 @@ class GlassLighting internal constructor() {
 
 private const val KeyLightHeight = 0.9f
 
+@RequiresApi(33)
+private object SharedAgslTemplates {
+    val compileResult: Result<Pair<RuntimeShader, RuntimeShader>> by lazy {
+        runCatching { RuntimeShader(GlassBodyShader) to RuntimeShader(GlassInkShader) }
+    }
+}
+
 /**
  * Diagnostic helper reporting the active glass rendering tier or why full AGSL is unavailable.
  */
@@ -88,7 +95,7 @@ fun glassShaderError(): String? {
     if (Build.VERSION.SDK_INT < 33) {
         return "API ${Build.VERSION.SDK_INT}: full AGSL shader glass requires Android 13 (API 33+)"
     }
-    return runCatching { GlassPrograms() }.exceptionOrNull()?.let { it.message ?: it.toString() }
+    return SharedAgslTemplates.compileResult.exceptionOrNull()?.let { it.message ?: it.toString() }
 }
 
 /**
@@ -119,13 +126,20 @@ fun activeGlassTierName(): String =
 @Stable
 class GlassPainter internal constructor(
     private val layer: GraphicsLayer?,
-    private val page: GraphicsLayer?
+    private val page: GraphicsLayer?,
+    private val enablePrograms: Boolean = false
 ) {
     internal val lighting = GlassLighting()
     internal var origin by mutableStateOf(Offset.Zero)
 
     private val programs: Any? =
-        if (Build.VERSION.SDK_INT >= 33) runCatching { GlassPrograms() }.getOrNull() else null
+        if (enablePrograms && Build.VERSION.SDK_INT >= 33 && SharedAgslTemplates.compileResult.isSuccess) {
+            runCatching { GlassPrograms() }.getOrNull()
+        } else {
+            null
+        }
+
+    private val fallbackCache = FallbackRenderCache()
 
     /** Draws the glass slab across [shape] with corner [radius]. */
     fun DrawScope.drawBody(
@@ -144,7 +158,18 @@ class GlassPainter internal constructor(
                 drawGlass(layer, page, backdrop, origin, material, lighting, shape, radius, dark, overhang)
             }
         } else {
-            drawProgressiveFallbackGlass(layer, backdrop, origin, material, lighting, shape, radius, dark, accentColor)
+            drawProgressiveFallbackGlass(
+                cache = fallbackCache,
+                layer = layer,
+                backdrop = backdrop,
+                origin = origin,
+                material = material,
+                lighting = lighting,
+                shape = shape,
+                radius = radius,
+                dark = dark,
+                accentColor = accentColor
+            )
         }
     }
 
@@ -169,19 +194,22 @@ class GlassPainter internal constructor(
 }
 
 @Composable
-fun rememberGlassPainter(needsBackdropLayer: Boolean = true): GlassPainter {
+fun rememberGlassPainter(needsBackdropLayer: Boolean = false): GlassPainter {
     val layer = if (needsBackdropLayer && Build.VERSION.SDK_INT >= 31) rememberGraphicsLayer() else null
     val page = if (needsBackdropLayer && Build.VERSION.SDK_INT >= 33) rememberGraphicsLayer() else null
-    return remember(layer, page) { GlassPainter(layer, page) }
+    return remember(layer, page, needsBackdropLayer) {
+        GlassPainter(layer = layer, page = page, enablePrograms = needsBackdropLayer)
+    }
 }
 
-fun Modifier.glassPosition(painter: GlassPainter): Modifier =
-    onGloballyPositioned { painter.origin = it.positionInRoot() }
+fun Modifier.glassPosition(painter: GlassPainter, trackOrigin: Boolean = true): Modifier =
+    if (trackOrigin) onGloballyPositioned { painter.origin = it.positionInRoot() } else this
 
 @RequiresApi(33)
 private class GlassPrograms {
-    val body = Program(GlassBodyShader)
-    val ink = Program(GlassInkShader)
+    private val sharedPair = SharedAgslTemplates.compileResult.getOrThrow()
+    val body = Program(sharedPair.first)
+    val ink = Program(sharedPair.second)
 
     private var pageSize = IntSize.Zero
     private var pageAt = Offset.Unspecified
@@ -298,8 +326,7 @@ private class GlassPrograms {
 }
 
 @RequiresApi(33)
-private class Program(sksl: String) {
-    private val shader = RuntimeShader(sksl)
+private class Program(private val shader: RuntimeShader) {
     private val last = FloatArray(MaxValues)
     private var count = 0
     private var changed = true
@@ -353,13 +380,164 @@ private class Program(sksl: String) {
 }
 
 /**
- * Progressive Glass Fallback:
- * - API 31–32: Uses platform RenderEffect Gaussian blur over recorded backdrop, strictly clipped to rounded corners.
- * - API 24–30 or null backdrop: Translucent multi-stop glass fill + top specular sheen + reflective border.
+ * Cached geometry, gradients, and Tier 2 blur state so fallback & lightweight glass cards
+ * perform zero allocations inside DrawScope and never re-blur static backdrops every frame.
+ */
+private class FallbackRenderCache {
+    val roundedPath = Path()
+    private var pathShape: Rect = Rect.Zero
+    private var pathRadius: Float = -1f
+
+    // Cached brushes
+    private var brushShape: Rect = Rect.Zero
+    private var brushDark: Boolean? = null
+    private var brushTint: Color = Color.Unspecified
+    private var brushAccent: Color? = null
+    private var brushHasBlur: Boolean? = null
+    private var brushHairline: Float = -1f
+
+    var bodyBrush: Brush? = null
+    var sheenBrush: Brush? = null
+    var borderBrush: Brush? = null
+    var cachedSheenHeight: Float = 0f
+
+    // Tier 2 API 31-32 RenderEffect & offscreen record cache
+    private var lastFrostPx: Float = -1f
+    var blurEffect: androidx.compose.ui.graphics.RenderEffect? = null
+    private var recordedSize: IntSize = IntSize.Zero
+    private var recordedAt: Offset = Offset.Unspecified
+    private var recordedSource: GraphicsLayer? = null
+    private var recordedVersion: Int = -1
+    private var recordedDark: Boolean? = null
+
+    fun pathFor(shape: Rect, radius: Float): Path {
+        if (shape != pathShape || radius != pathRadius) {
+            pathShape = shape
+            pathRadius = radius
+            roundedPath.rewind()
+            roundedPath.addRoundRect(RoundRect(shape, CornerRadius(radius)))
+        }
+        return roundedPath
+    }
+
+    fun ensureBrushes(
+        shape: Rect,
+        sheenHeight: Float,
+        dark: Boolean,
+        material: GlassMaterial,
+        accentColor: Color?,
+        hasBlurBackdrop: Boolean
+    ) {
+        if (bodyBrush != null &&
+            brushShape == shape &&
+            brushDark == dark &&
+            brushTint == material.tint &&
+            brushAccent == accentColor &&
+            brushHasBlur == hasBlurBackdrop &&
+            brushHairline == material.hairline &&
+            cachedSheenHeight == sheenHeight
+        ) {
+            return
+        }
+        brushShape = shape
+        brushDark = dark
+        brushTint = material.tint
+        brushAccent = accentColor
+        brushHasBlur = hasBlurBackdrop
+        brushHairline = material.hairline
+        cachedSheenHeight = sheenHeight
+
+        val topAlpha = if (hasBlurBackdrop) {
+            (material.tintAmount + 0.14f).coerceIn(0.32f, 0.72f)
+        } else {
+            GlassTokens.surfaceTopAlpha(dark, elevated = accentColor != null)
+        }
+        val bottomAlpha = if (hasBlurBackdrop) {
+            (material.tintAmount + 0.06f).coerceIn(0.24f, 0.66f)
+        } else {
+            GlassTokens.surfaceBottomAlpha(dark, elevated = accentColor != null)
+        }
+
+        bodyBrush = Brush.verticalGradient(
+            colors = listOf(
+                material.tint.copy(alpha = topAlpha),
+                material.tint.copy(alpha = bottomAlpha)
+            ),
+            startY = shape.top,
+            endY = shape.bottom
+        )
+        sheenBrush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = GlassTokens.specularSheenAlpha(dark)),
+                Color.Transparent
+            ),
+            startY = shape.top,
+            endY = shape.top + sheenHeight
+        )
+        val borderColors = if (accentColor != null) {
+            listOf(
+                Color.White.copy(alpha = if (dark) 0.30f else 0.78f),
+                accentColor.copy(alpha = if (dark) 0.36f else 0.38f),
+                accentColor.copy(alpha = 0.12f)
+            )
+        } else {
+            listOf(
+                Color.White.copy(alpha = GlassTokens.edgeHighlightAlpha(dark)),
+                Color.White.copy(alpha = if (dark) 0.12f else 0.38f),
+                Color.White.copy(alpha = GlassTokens.borderBottomAlpha(dark))
+            )
+        }
+        borderBrush = Brush.verticalGradient(
+            colors = borderColors,
+            startY = shape.top,
+            endY = shape.bottom
+        )
+    }
+
+    @RequiresApi(31)
+    fun ensureBlurEffect(frostPx: Float): androidx.compose.ui.graphics.RenderEffect? {
+        if (frostPx != lastFrostPx) {
+            lastFrostPx = frostPx
+            blurEffect = if (frostPx > 0.5f) {
+                RenderEffect.createBlurEffect(frostPx, frostPx, Shader.TileMode.CLAMP).asComposeRenderEffect()
+            } else {
+                null
+            }
+        }
+        return blurEffect
+    }
+
+    fun shouldRecordTier2(
+        intSize: IntSize,
+        at: Offset,
+        source: GraphicsLayer,
+        version: Int,
+        dark: Boolean
+    ): Boolean {
+        if (intSize == recordedSize &&
+            at == recordedAt &&
+            source === recordedSource &&
+            version == recordedVersion &&
+            dark == recordedDark
+        ) {
+            return false
+        }
+        recordedSize = intSize
+        recordedAt = at
+        recordedSource = source
+        recordedVersion = version
+        recordedDark = dark
+        return true
+    }
+}
+
+/**
+ * Progressive Glass Renderer (Tier 2 API 31–32 cached RenderEffect & Tier 3 / lightweight translucent glass).
  *
- * Strictly zero black rectangular artifacts: every layer uses [CornerRadius(radius)] or [clipPath].
+ * Strictly zero black rectangular artifacts and zero per-frame Path/Brush/BlurEffect allocations.
  */
 private fun DrawScope.drawProgressiveFallbackGlass(
+    cache: FallbackRenderCache,
     layer: GraphicsLayer?,
     backdrop: GlassBackdrop?,
     origin: Offset,
@@ -371,74 +549,56 @@ private fun DrawScope.drawProgressiveFallbackGlass(
     accentColor: Color?
 ) {
     val corner = CornerRadius(radius)
-    val roundedPath by lazy(LazyThreadSafetyMode.NONE) {
-        Path().apply { addRoundRect(RoundRect(shape, corner)) }
-    }
+    val hasBlurBackdrop = Build.VERSION.SDK_INT >= 31 && backdrop != null && layer != null
 
-    // Tier B (API 31–32): Frosted RenderEffect blur sampled from backdrop, clipped cleanly inside rounded path
-    if (Build.VERSION.SDK_INT >= 31 && backdrop != null && layer != null) {
-        backdrop.version
-        val frostPx = max(material.frost.toPx(), 10.dp.toPx())
-        layer.renderEffect = RenderEffect.createBlurEffect(frostPx, frostPx, Shader.TileMode.CLAMP).asComposeRenderEffect()
+    // Tier 2 (API 31–32): Cached RenderEffect blur sampled from backdrop (only re-recorded if layout/backdrop changed)
+    if (hasBlurBackdrop && backdrop != null && layer != null) {
+        val frostPx = max(material.frost.toPx(), 10.dp.toPx()).coerceAtMost(24.dp.toPx())
+        layer.renderEffect = cache.ensureBlurEffect(frostPx)
         val at = origin - backdrop.origin
         val intSize = IntSize(
             ceil(size.width).toInt().coerceAtLeast(1),
             ceil(size.height).toInt().coerceAtLeast(1)
         )
-        layer.record(intSize) {
-            drawRect(color = backdropBaseColor(dark))
-            translate(-at.x, -at.y) { drawLayer(backdrop.layer) }
+        if (cache.shouldRecordTier2(intSize, at, backdrop.layer, backdrop.version, dark)) {
+            layer.record(intSize) {
+                drawRect(color = backdropBaseColor(dark))
+                translate(-at.x, -at.y) { drawLayer(backdrop.layer) }
+            }
         }
-        clipPath(roundedPath) {
+        clipPath(cache.pathFor(shape, radius)) {
             drawLayer(layer)
         }
     }
 
-    // Base translucent tinted body (strictly rounded, zero solid black fills)
-    val bodyAlpha = if (Build.VERSION.SDK_INT >= 31 && backdrop != null) {
-        (material.tintAmount + 0.14f).coerceIn(0.28f, 0.72f)
-    } else {
-        (material.tintAmount + 0.24f).coerceIn(0.45f, 0.86f)
-    }
-    val bodyBrush = Brush.verticalGradient(
-        colors = listOf(
-            material.tint.copy(alpha = (bodyAlpha * 1.05f).coerceIn(0f, 1f)),
-            material.tint.copy(alpha = (bodyAlpha * 0.88f).coerceIn(0f, 1f)),
-            material.tint.copy(alpha = bodyAlpha)
-        ),
-        startY = shape.top,
-        endY = shape.bottom
-    )
-    drawRoundRect(
-        brush = bodyBrush,
-        topLeft = shape.topLeft,
-        size = shape.size,
-        cornerRadius = corner
-    )
+    val sheenHeight = (shape.height * 0.42f).coerceAtMost(26.dp.toPx())
+    cache.ensureBrushes(shape, sheenHeight, dark, material, accentColor, hasBlurBackdrop)
 
-    // Upper rim specular sheen
-    val sheenHeight = (shape.height * 0.45f).coerceAtMost(28.dp.toPx())
-    drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (dark) 0.14f else 0.45f),
-                Color.Transparent
-            ),
-            startY = shape.top,
-            endY = shape.top + sheenHeight
-        ),
-        topLeft = shape.topLeft,
-        size = Size(shape.width, sheenHeight),
-        cornerRadius = corner
-    )
+    cache.bodyBrush?.let { bodyBrush ->
+        drawRoundRect(
+            brush = bodyBrush,
+            topLeft = shape.topLeft,
+            size = shape.size,
+            cornerRadius = corner
+        )
+    }
+
+    cache.sheenBrush?.let { sheenBrush ->
+        drawRoundRect(
+            brush = sheenBrush,
+            topLeft = shape.topLeft,
+            size = Size(shape.width, sheenHeight),
+            cornerRadius = corner
+        )
+    }
 
     // Integrated selection light capsule
     if (lighting.selectionOn > 0f && lighting.selection.width > 0f) {
         drawRoundRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    lighting.selectionColor.copy(alpha = 0.42f * lighting.selectionOn),
-                    OceanBlue.copy(alpha = 0.22f * lighting.selectionOn)
+                    lighting.selectionColor.copy(alpha = 0.88f * lighting.selectionOn),
+                    lighting.selectionColor.copy(alpha = 0.72f * lighting.selectionOn)
                 ),
                 startY = lighting.selection.top,
                 endY = lighting.selection.bottom
@@ -451,15 +611,15 @@ private fun DrawScope.drawProgressiveFallbackGlass(
 
     // Touch lamp radial illumination clipped strictly to rounded corners
     if (lighting.lampOn > 0f && material.lampReach > 0.dp) {
-        clipPath(roundedPath) {
+        clipPath(cache.pathFor(shape, radius)) {
             drawRoundRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        lighting.lampColor.copy(alpha = 0.28f * lighting.lampOn),
+                        lighting.lampColor.copy(alpha = 0.22f * lighting.lampOn),
                         Color.Transparent
                     ),
                     center = lighting.lamp,
-                    radius = material.lampReach.toPx() * 1.5f
+                    radius = material.lampReach.toPx() * 1.4f
                 ),
                 topLeft = shape.topLeft,
                 size = shape.size,
@@ -468,31 +628,15 @@ private fun DrawScope.drawProgressiveFallbackGlass(
         }
     }
 
-    // Crisp hairline border with subtle cyan/white reflection
-    val borderColors = if (accentColor != null) {
-        listOf(
-            Color.White.copy(alpha = if (dark) 0.36f else 0.78f),
-            accentColor.copy(alpha = 0.48f),
-            accentColor.copy(alpha = 0.16f)
-        )
-    } else {
-        listOf(
-            Color.White.copy(alpha = (0.50f * material.hairline).coerceIn(0.18f, 0.85f)),
-            ElectricCyan.copy(alpha = 0.22f),
-            Color.White.copy(alpha = if (dark) 0.12f else 0.28f)
+    cache.borderBrush?.let { borderBrush ->
+        drawRoundRect(
+            brush = borderBrush,
+            topLeft = shape.topLeft,
+            size = shape.size,
+            cornerRadius = corner,
+            style = Stroke(width = material.hairlineWidth.toPx().coerceAtLeast(1f))
         )
     }
-    drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = borderColors,
-            startY = shape.top,
-            endY = shape.bottom
-        ),
-        topLeft = shape.topLeft,
-        size = shape.size,
-        cornerRadius = corner,
-        style = Stroke(width = material.hairlineWidth.toPx().coerceAtLeast(1f))
-    )
 }
 
 /**
@@ -572,7 +716,7 @@ fun GlassSurface(
     content: @Composable BoxScope.() -> Unit
 ) {
     val painter = rememberGlassPainter(needsBackdropLayer = backdrop != null)
-    val roomLight = LocalTiltKeyLight.current
+    val roomLight = if (backdrop != null) LocalTiltKeyLight.current else null
     val clipShape = if (cornerRadius == null) CircleShape else RoundedCornerShape(cornerRadius)
     val effectiveInk = when {
         lampInk != Color.Unspecified -> lampInk
@@ -581,7 +725,9 @@ fun GlassSurface(
     }
 
     fun GlassLighting.applyAll(size: Size) {
-        keyLight = roomLight()
+        if (roomLight != null) {
+            keyLight = roomLight()
+        }
         lamp?.let {
             this.lamp = Offset(it.x.value, it.y.value)
             lampOn = it.on.value
@@ -591,7 +737,7 @@ fun GlassSurface(
     }
 
     val boxModifier = modifier
-        .glassPosition(painter)
+        .glassPosition(painter, trackOrigin = backdrop != null)
         .drawBehind {
             if (!body()) return@drawBehind
             val radius = cornerRadius?.toPx()?.coerceAtMost(size.minDimension / 2f)

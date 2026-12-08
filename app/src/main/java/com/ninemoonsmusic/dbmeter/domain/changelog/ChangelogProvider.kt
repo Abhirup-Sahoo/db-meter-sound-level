@@ -15,10 +15,10 @@ data class VersionChangelog(
 
 object ChangelogProvider {
     val CURRENT_VERSION_CHANGELOG = VersionChangelog(
-        versionName = "1.3.0",
-        versionCode = 13,
+        versionName = "1.3.5",
+        versionCode = 17,
         releaseChannel = "Release",
-        releaseDate = "December 4, 2026",
+        releaseDate = "December 7, 2026",
         categories = listOf(
             ChangelogCategory(
                 title = "NEW",
@@ -34,6 +34,7 @@ object ChangelogProvider {
                 title = "IMPROVED",
                 items = listOf(
                     "Unified single AudioCaptureManager coordinating meter measurement and FFT analysis with zero duplicate AudioRecord streams",
+                    "Translucent Liquid Glass floating bottom dock and adaptive launcher logo with zero-recomposition tab transitions",
                     "Floating Liquid Glass quick toolbar connecting Meter, Analytics, Live FFT, and Export workspaces",
                     "Streaming session time-series storage preserving responsive UI performance on long sessions"
                 )
@@ -42,7 +43,7 @@ object ChangelogProvider {
                 title = "FIXED",
                 items = listOf(
                     "Seamless upgrade compatibility preserving all v1.2.6 saved sessions, calibration offsets, alerts, and display preferences",
-                    "Hardened GitHub Releases updater with HTTPS host pinning, pre-install APK signature & package verification, and FileProvider installation",
+                    "Hardened GitHub Releases updater with PackageManager version truth, sanitized release notes, monotonic download progress, and signature verification",
                     "Zero broad storage permissions required thanks to Storage Access Framework document export"
                 )
             )

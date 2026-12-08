@@ -16,6 +16,35 @@ if (keystorePropertiesFile.exists()) {
     }
 }
 
+// Optional local-only properties from untracked local.properties (never committed to Git)
+val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties()
+if (localPropertiesFile.exists()) {
+    FileInputStream(localPropertiesFile).use { stream ->
+        localProperties.load(stream)
+    }
+}
+fun sanitizeConfigValue(raw: String): String =
+    raw.trim().takeIf { !it.contains("\"") && !it.contains("\\") }.orEmpty()
+
+val configuredTestDeviceIdsCsv = localProperties.getProperty("ADMOB_TEST_DEVICE_IDS", "")
+    .split(',')
+    .map { it.trim() }
+    .filter { it.isNotEmpty() && !it.contains("\"") && !it.contains("\\") }
+    .joinToString(",")
+val releaseAdmobAppId = sanitizeConfigValue(
+    localProperties.getProperty("ADMOB_APP_ID") ?: System.getenv("ADMOB_APP_ID") ?: ""
+)
+val releaseAdmobBannerId = sanitizeConfigValue(
+    localProperties.getProperty("ADMOB_BANNER_AD_UNIT_ID") ?: System.getenv("ADMOB_BANNER_AD_UNIT_ID") ?: ""
+)
+val releaseAdmobNativeId = sanitizeConfigValue(
+    localProperties.getProperty("ADMOB_NATIVE_AD_UNIT_ID") ?: System.getenv("ADMOB_NATIVE_AD_UNIT_ID") ?: ""
+)
+val hasReleaseAdmobConfig = releaseAdmobAppId.isNotEmpty() &&
+    releaseAdmobBannerId.isNotEmpty() &&
+    releaseAdmobNativeId.isNotEmpty()
+
 android {
     namespace = "com.ninemoonsmusic.dbmeter"
     compileSdk = 37
@@ -24,8 +53,8 @@ android {
         applicationId = "com.ninemoonsmusic.dbmeter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.3.0"
+        versionCode = 17
+        versionName = "1.3.5"
 
         buildConfigField("String", "RELEASE_CHANNEL", "\"Release\"")
         buildConfigField(
@@ -55,6 +84,14 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            manifestPlaceholders["ADMOB_APP_ID"] =
+                releaseAdmobAppId.ifEmpty { "ca-app-pub-0000000000000000~0000000000" }
+            buildConfigField("boolean", "ENABLE_ADS", hasReleaseAdmobConfig.toString())
+            buildConfigField("boolean", "ENABLE_TEST_ADS", "false")
+            buildConfigField("boolean", "IS_TEST_AD_MODE", "false")
+            buildConfigField("String", "ADMOB_BANNER_AD_UNIT_ID", "\"$releaseAdmobBannerId\"")
+            buildConfigField("String", "ADMOB_NATIVE_AD_UNIT_ID", "\"$releaseAdmobNativeId\"")
+            buildConfigField("String", "ADMOB_TEST_DEVICE_IDS", "\"$configuredTestDeviceIdsCsv\"")
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
@@ -68,12 +105,24 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             isDebuggable = true
+            buildConfigField("boolean", "ENABLE_ADS", "true")
+            buildConfigField("boolean", "ENABLE_TEST_ADS", "true")
+            buildConfigField("boolean", "IS_TEST_AD_MODE", "true")
+            buildConfigField("String", "ADMOB_BANNER_AD_UNIT_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
+            buildConfigField("String", "ADMOB_NATIVE_AD_UNIT_ID", "\"ca-app-pub-3940256099942544/2247696110\"")
+            buildConfigField("String", "ADMOB_TEST_DEVICE_IDS", "\"$configuredTestDeviceIdsCsv\"")
         }
         create("benchmark") {
             initWith(buildTypes.getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             isDebuggable = false
+            buildConfigField("boolean", "ENABLE_ADS", "false")
+            buildConfigField("boolean", "ENABLE_TEST_ADS", "false")
+            buildConfigField("boolean", "IS_TEST_AD_MODE", "false")
+            buildConfigField("String", "ADMOB_BANNER_AD_UNIT_ID", "\"\"")
+            buildConfigField("String", "ADMOB_NATIVE_AD_UNIT_ID", "\"\"")
+            buildConfigField("String", "ADMOB_TEST_DEVICE_IDS", "\"\"")
         }
     }
 
@@ -128,6 +177,8 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.1.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
@@ -155,7 +206,8 @@ tasks.register<JavaExec>("runUnitTests") {
         "com.ninemoonsmusic.dbmeter.FrequencyAnalyzerTest",
         "com.ninemoonsmusic.dbmeter.WeightingFilterTest",
         "com.ninemoonsmusic.dbmeter.CsvAndPdfExportTest",
-        "com.ninemoonsmusic.dbmeter.WidgetStateAndMigrationTest"
+        "com.ninemoonsmusic.dbmeter.WidgetStateAndMigrationTest",
+        "com.ninemoonsmusic.dbmeter.AdMobPolicyTest"
     )
     classpath = files(
         project.configurations.getByName("debugUnitTestRuntimeClasspath").incoming.artifactView {

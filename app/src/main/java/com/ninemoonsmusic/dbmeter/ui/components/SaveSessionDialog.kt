@@ -27,67 +27,66 @@ fun SaveSessionDialog(
     var name by remember { mutableStateOf(defaultName) }
     var notes by remember { mutableStateOf("") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = {
-            Text(
-                text = "Save Measurement Session",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Duration: %02d:%02d • Min: %.1f • Avg: %.1f • Max: %.1f dB".format(
-                        Locale.US,
-                        durationSeconds / 60,
-                        durationSeconds % 60,
-                        minDb,
-                        avgDb,
-                        maxDb
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Session Name") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Notes (Optional)") },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 3
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(name.ifBlank { defaultName }, notes)
-                },
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text("Save", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(
+    GlassDialog(onDismissRequest = onDismiss) {
+        Text(
+            text = "Save Measurement Session",
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "Duration: %02d:%02d • Min: %.1f • Avg: %.1f • Max: %.1f dB".format(
+                Locale.US,
+                durationSeconds / 60,
+                durationSeconds % 60,
+                minDb,
+                avgDb,
+                maxDb
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Session Name") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            label = { Text("Notes (Optional)") },
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 3
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            GlassButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(16.dp)
+                isPrimary = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
             ) {
-                Text("Cancel")
+                Text("Cancel", fontWeight = FontWeight.SemiBold)
+            }
+            GlassButton(
+                onClick = { onSave(name.ifBlank { defaultName }, notes) },
+                isPrimary = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
+            ) {
+                Text("Save", fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
             }
         }
-    )
+    }
 }

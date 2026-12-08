@@ -99,4 +99,32 @@ class GlassRenderingTest {
         // If AGSL reports a compiler error on an unsupported API 33+ device, gracefully degrades to RenderEffect Frosted Fallback
         assertTrue(activeGlassTierNameForApi(34, "Unsupported shader").contains("RenderEffect Frosted Fallback"))
     }
+
+    @Test
+    fun glassTokensHaveValidPositiveMetricsAndRestrainedAlphas() {
+        assertTrue(com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens.TopBarHeight > 0.dp)
+        assertTrue(com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens.NavBarHeight > 0.dp)
+        assertTrue(com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens.DialogRadius > 0.dp)
+        assertTrue(com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens.BottomSheetRadius > 0.dp)
+        for (dark in listOf(false, true)) {
+            assertTrue(com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens.surfaceTopAlpha(dark) in 0f..1f)
+            assertTrue(com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens.surfaceBottomAlpha(dark) in 0f..1f)
+            assertTrue(com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens.edgeHighlightAlpha(dark) in 0f..1f)
+        }
+    }
+
+    @Test
+    fun navDockTokensAreTranslucentAndDistinguishableFromOpaqueBlack() {
+        for (dark in listOf(false, true)) {
+            val top = com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens.navDockTopColor(dark)
+            val bottom = com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens.navDockBottomColor(dark)
+            assertTrue("Top dock color must stay translucent (alpha < 0.92f)", top.alpha in 0.70f..0.92f)
+            assertTrue("Bottom dock color must stay translucent (alpha < 0.92f)", bottom.alpha in 0.70f..0.92f)
+            if (dark) {
+                // Ensure dark dock preserves visible navy blue channel rather than pure black
+                assertTrue("Dark dock must have rich blue channel > red", top.blue > top.red)
+                assertTrue("Dark dock blue tint must be distinct", top.blue >= 0.20f)
+            }
+        }
+    }
 }

@@ -61,7 +61,8 @@ fun HistoryScreen(
         if (selectedTab == 0) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
                 GlassSegmentedControl(
@@ -80,10 +81,10 @@ fun HistoryScreen(
                     period = uiState.selectedPeriod,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(235.dp)
+                        .height(225.dp)
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = "Window Statistics",
@@ -100,14 +101,15 @@ fun HistoryScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(bottomClearance))
+                Spacer(modifier = Modifier.height(12.dp))
             }
         } else {
             if (savedSessions.isEmpty()) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 32.dp, end = 32.dp, top = 32.dp, bottom = bottomClearance),
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp, vertical = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -144,9 +146,11 @@ fun HistoryScreen(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = bottomClearance)
+                    contentPadding = PaddingValues(bottom = 12.dp)
                 ) {
                     items(savedSessions, key = { it.id }) { session ->
                         SavedSessionCard(
@@ -158,6 +162,11 @@ fun HistoryScreen(
                 }
             }
         }
+
+        if (com.ninemoonsmusic.dbmeter.data.ads.AdsManager.isAdsEnabled()) {
+            HistoryBannerAdCard(modifier = Modifier.padding(top = 8.dp))
+        }
+        Spacer(modifier = Modifier.height(bottomClearance))
     }
 
     selectedSession?.let { session ->

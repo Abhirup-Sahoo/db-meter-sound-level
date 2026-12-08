@@ -51,7 +51,6 @@ fun FrequencyAnalyzerScreen(
     modifier: Modifier = Modifier,
     bottomClearance: Dp = 120.dp
 ) {
-    val spectrum by viewModel.spectrum.collectAsStateWithLifecycle()
     val fftSize by viewModel.fftSize.collectAsStateWithLifecycle()
     val isFrozen by viewModel.isFrozen.collectAsStateWithLifecycle()
     val sampleRateHz by viewModel.sampleRateHz.collectAsStateWithLifecycle()
@@ -102,102 +101,13 @@ fun FrequencyAnalyzerScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Peak & Spectrum Config Summary Card (explicitly Relative dBFS, NOT dB SPL)
-        GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 20.dp,
-            accentColor = ElectricCyan,
-            backdrop = null
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "PEAK FREQUENCY",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = ElectricCyan
-                        )
-                        Text(
-                            text = if (spectrum.peakFrequencyHz > 0f) {
-                                formatFreq(spectrum.peakFrequencyHz)
-                            } else "-- Hz",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "MAGNITUDE (RELATIVE dBFS)",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = if (spectrum.peakFrequencyHz > 0f) {
-                                String.format(Locale.US, "%.1f dBFS", spectrum.peakMagnitudeDbFs)
-                            } else "-- dBFS",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = String.format(
-                        Locale.US,
-                        "Fs: %.1f kHz  •  FFT: %d (Δf = %.1f Hz)  •  Display: %.0f Hz – %s",
-                        spectrum.sampleRateHz / 1000f,
-                        fftSize,
-                        spectrum.resolutionHz,
-                        spectrum.minFrequencyHz,
-                        formatFreq(spectrum.maxFrequencyHz)
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Live Logarithmic Spectrum Graph with Interactive Frequency Cursor
-        LiveFftSpectrumCanvas(
-            spectrum = spectrum,
+        // Live spectrum section isolated so 20 Hz FFT emissions do not recompose buttons/segmented controls
+        LiveFftSpectrumSection(
+            spectrumFlow = viewModel.spectrum,
+            fftSize = fftSize,
             cursorFreqHz = uiState.selectedCursorFreqHz,
-            onCursorFreqChange = { viewModel.setCursorFrequency(it) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
+            onCursorFreqChange = { viewModel.setCursorFrequency(it) }
         )
-
-        uiState.selectedCursorFreqHz?.let { cFreq ->
-            val nearest = spectrum.logPoints.minByOrNull { kotlin.math.abs(it.frequencyHz - cFreq) }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Cursor: ${formatFreq(cFreq)}   •   Level: ${
-                    nearest?.let { String.format(Locale.US, "%.1f dBFS", it.magnitudeDbFs) } ?: "-- dBFS"
-                }",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = ElectricCyan
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Bass / Mid / Treble Band Indicators (Relative dBFS)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            BandMeterCard("Bass (20–250 Hz)", spectrum.bandLevels.bassDbFs, LevelGreen, Modifier.weight(1f))
-            BandMeterCard("Mid (0.25–4 kHz)", spectrum.bandLevels.midDbFs, ElectricCyan, Modifier.weight(1f))
-            BandMeterCard("Treble (>4 kHz)", spectrum.bandLevels.trebleDbFs, LevelAmber, Modifier.weight(1f))
-        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -284,6 +194,110 @@ fun FrequencyAnalyzerScreen(
         )
 
         Spacer(modifier = Modifier.height(bottomClearance))
+    }
+}
+
+@Composable
+private fun LiveFftSpectrumSection(
+    spectrumFlow: kotlinx.coroutines.flow.StateFlow<SpectrumSnapshot>,
+    fftSize: Int,
+    cursorFreqHz: Float?,
+    onCursorFreqChange: (Float?) -> Unit
+) {
+    val spectrum by spectrumFlow.collectAsStateWithLifecycle()
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 20.dp,
+        accentColor = ElectricCyan,
+        backdrop = null
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "PEAK FREQUENCY",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = ElectricCyan
+                    )
+                    Text(
+                        text = if (spectrum.peakFrequencyHz > 0f) {
+                            formatFreq(spectrum.peakFrequencyHz)
+                        } else "-- Hz",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "MAGNITUDE (RELATIVE dBFS)",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (spectrum.peakFrequencyHz > 0f) {
+                            String.format(Locale.US, "%.1f dBFS", spectrum.peakMagnitudeDbFs)
+                        } else "-- dBFS",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = String.format(
+                    Locale.US,
+                    "Fs: %.1f kHz  •  FFT: %d (Δf = %.1f Hz)  •  Display: %.0f Hz – %s",
+                    spectrum.sampleRateHz / 1000f,
+                    fftSize,
+                    spectrum.resolutionHz,
+                    spectrum.minFrequencyHz,
+                    formatFreq(spectrum.maxFrequencyHz)
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    LiveFftSpectrumCanvas(
+        spectrum = spectrum,
+        cursorFreqHz = cursorFreqHz,
+        onCursorFreqChange = onCursorFreqChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(220.dp)
+    )
+
+    cursorFreqHz?.let { cFreq ->
+        val nearest = spectrum.logPoints.minByOrNull { kotlin.math.abs(it.frequencyHz - cFreq) }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Cursor: ${formatFreq(cFreq)}   •   Level: ${
+                nearest?.let { String.format(Locale.US, "%.1f dBFS", it.magnitudeDbFs) } ?: "-- dBFS"
+            }",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = ElectricCyan
+        )
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        BandMeterCard("Bass (20–250 Hz)", spectrum.bandLevels.bassDbFs, LevelGreen, Modifier.weight(1f))
+        BandMeterCard("Mid (0.25–4 kHz)", spectrum.bandLevels.midDbFs, ElectricCyan, Modifier.weight(1f))
+        BandMeterCard("Treble (>4 kHz)", spectrum.bandLevels.trebleDbFs, LevelAmber, Modifier.weight(1f))
     }
 }
 

@@ -50,21 +50,34 @@ fun rememberTiltKeyLight(enabled: Boolean = true): () -> Offset {
         val filter = TiltFilter()
         val matrix = FloatArray(9)
         val angles = FloatArray(3)
+        var lastDispatchNs = 0L
+        val minIntervalNs = 48_000_000L // ~20 Hz max cap so static glass isn't invalidated at 50-100 Hz
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
+                if (event.timestamp - lastDispatchNs < minIntervalNs) return
                 SensorManager.getRotationMatrixFromVector(matrix, event.values)
                 SensorManager.getOrientation(matrix, angles)
                 filter.update(
                     pitchDegrees = Math.toDegrees(angles[1].toDouble()).toFloat(),
                     rollDegrees = Math.toDegrees(angles[2].toDouble()).toFloat(),
                 )
-                if (abs(filter.rotationX - tilt.x) > DeadBand) tilt.x = filter.rotationX
-                if (abs(filter.rotationY - tilt.y) > DeadBand) tilt.y = filter.rotationY
+                var changed = false
+                if (abs(filter.rotationX - tilt.x) > DeadBand) {
+                    tilt.x = filter.rotationX
+                    changed = true
+                }
+                if (abs(filter.rotationY - tilt.y) > DeadBand) {
+                    tilt.y = filter.rotationY
+                    changed = true
+                }
+                if (changed) {
+                    lastDispatchNs = event.timestamp
+                }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        fun start() = sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        fun start() = sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         fun stop() {
             sensors.unregisterListener(listener)
             filter.reset()
@@ -98,7 +111,7 @@ private class TiltState {
     var y by mutableFloatStateOf(0f)
 }
 
-private const val DeadBand = 0.5f
+private const val DeadBand = 1.6f
 
 internal class TiltFilter(private val limit: Float = LimitDegrees) {
     var rotationX: Float = 0f

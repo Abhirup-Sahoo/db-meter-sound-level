@@ -1,25 +1,105 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Subtle Liquid Glass Wave Sheen at Lower Safe Margin -->
     <path
-        android:fillColor="#00E5FF"
-        android:pathData="M54,20 C35.2,20 20,35.2 20,54 C20,72.8 35.2,88 54,88 C72.8,88 88,72.8 88,54 C88,35.2 72.8,20 54,20 Z M54,26 C69.5,26 82,38.5 82,54 C82,69.5 69.5,82 54,82 C38.5,82 26,69.5 26,54 C26,38.5 38.5,26 54,26 Z" />
+        android:fillAlpha="0.32"
+        android:pathData="M24,74 C36,71 46,79 62,76 C73,74 80,71 84,74 C80,82 68,85 54,85 C40,85 28,81 24,74 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="26"
+                android:startY="75"
+                android:endX="82"
+                android:endY="81"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF9C5BFF" />
+                <item android:offset="0.52" android:color="#FF29D4FF" />
+                <item android:offset="1.0" android:color="#FF68E8FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Semicircular Segmented Sound-Level Gauge -->
+    <group>
+        <path android:fillColor="#FF00ECA8" android:pathData="M 27.22,61.18 A 27.60,27.60 0 0,1 27.16,48.06 L 33.58,49.60 A 21.00,21.00 0 0,0 33.62,59.58 Z" />
+        <path android:fillColor="#FF2AE866" android:pathData="M 27.48,46.85 A 27.60,27.60 0 0,1 34.00,35.48 L 38.79,40.03 A 21.00,21.00 0 0,0 33.82,48.68 Z" />
+        <path android:fillColor="#FFA5ED24" android:pathData="M 34.89,34.59 A 27.60,27.60 0 0,1 46.23,28.02 L 48.09,34.35 A 21.00,21.00 0 0,0 39.46,39.35 Z" />
+        <path android:fillColor="#FFFAD61A" android:pathData="M 47.44,27.69 A 27.60,27.60 0 0,1 60.56,27.69 L 58.99,34.10 A 21.00,21.00 0 0,0 49.01,34.10 Z" />
+        <path android:fillColor="#FFFA8E16" android:pathData="M 61.77,28.02 A 27.60,27.60 0 0,1 73.11,34.59 L 68.54,39.35 A 21.00,21.00 0 0,0 59.91,34.35 Z" />
+        <path android:fillColor="#FFF64B1F" android:pathData="M 74.00,35.48 A 27.60,27.60 0 0,1 80.52,46.85 L 74.18,48.68 A 21.00,21.00 0 0,0 69.21,40.03 Z" />
+        <path android:fillColor="#FFEE203E" android:pathData="M 80.84,48.06 A 27.60,27.60 0 0,1 80.78,61.18 L 74.38,59.58 A 21.00,21.00 0 0,0 74.42,49.60 Z" />
+        <path android:strokeColor="#E6FFFFFF" android:strokeWidth="1.0" android:strokeLineCap="round" android:pathData="M36.37,56.98 L34.59,57.23" />
+        <path android:strokeColor="#E6FFFFFF" android:strokeWidth="1.0" android:strokeLineCap="round" android:pathData="M36.93,49.44 L35.21,48.93" />
+        <path android:strokeColor="#E6FFFFFF" android:strokeWidth="1.0" android:strokeLineCap="round" android:pathData="M40.57,42.82 L39.21,41.64" />
+        <path android:strokeColor="#E6FFFFFF" android:strokeWidth="1.0" android:strokeLineCap="round" android:pathData="M46.62,38.30 L45.87,36.66" />
+        <path android:strokeColor="#E6FFFFFF" android:strokeWidth="1.0" android:strokeLineCap="round" android:pathData="M54.00,36.70 L54.00,34.90" />
+        <path android:strokeColor="#E6FFFFFF" android:strokeWidth="1.0" android:strokeLineCap="round" android:pathData="M61.38,38.30 L62.13,36.66" />
+        <path android:strokeColor="#E6FFFFFF" android:strokeWidth="1.0" android:strokeLineCap="round" android:pathData="M67.43,42.82 L68.79,41.64" />
+        <path android:strokeColor="#E6FFFFFF" android:strokeWidth="1.0" android:strokeLineCap="round" android:pathData="M71.07,49.44 L72.79,48.93" />
+        <path android:strokeColor="#E6FFFFFF" android:strokeWidth="1.0" android:strokeLineCap="round" android:pathData="M71.63,56.98 L73.41,57.23" />
+    </group>
+
+    <!-- Glowing Orange-Amber Gauge Needle -->
     <path
-        android:fillColor="#00E5FF"
-        android:pathData="M51,34 L57,34 L57,54 L51,54 Z" />
+        android:fillColor="#FF962E"
+        android:pathData="M61.51,47.02 L72.21,40.78 L63.26,49.34 Z" />
     <path
-        android:fillColor="#00E5FF"
-        android:pathData="M42,44 L46,44 L46,54 L42,54 Z" />
+        android:fillColor="#FFFFE6"
+        android:fillAlpha="0.88"
+        android:pathData="M62.39,48.18 L72.21,40.78"
+        android:strokeColor="#FFFFEB"
+        android:strokeWidth="0.9"
+        android:strokeLineCap="round" />
+
+    <!-- Bold Geometric "dB" Lettering -->
     <path
-        android:fillColor="#00E5FF"
-        android:pathData="M62,40 L66,40 L66,54 L62,54 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M 49.8,42.5 L 53.3,42.5 L 51.3,60.2 L 47.8,60.2 L 48.0,58.6 C 46.7,59.9 45.0,60.5 43.0,60.5 C 39.2,60.5 37.3,57.8 37.7,53.9 C 38.1,50.0 40.9,47.4 44.6,47.4 C 46.5,47.4 48.0,48.1 49.0,49.4 Z M 44.9,50.4 C 42.8,50.4 41.4,51.8 41.2,54.0 C 41.0,56.1 42.0,57.5 44.1,57.5 C 46.2,57.5 47.7,56.1 47.9,53.9 C 48.1,51.8 47.0,50.4 44.9,50.4 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="45"
+                android:startY="42"
+                android:endX="45"
+                android:endY="61"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="1.0" android:color="#FFD3E6FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
-        android:fillColor="#00E5FF"
-        android:pathData="M33,48 L37,48 L37,54 L33,54 Z" />
-    <path
-        android:fillColor="#00E5FF"
-        android:pathData="M71,46 L75,46 L75,54 L71,54 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M 56.2,43.0 L 63.6,43.0 C 67.3,43.0 69.2,44.7 68.9,47.6 C 68.7,49.4 67.6,50.7 65.8,51.3 C 67.9,51.9 69.0,53.5 68.7,55.7 C 68.4,58.6 66.0,60.2 62.1,60.2 L 54.3,60.2 Z M 59.3,45.8 L 58.9,49.9 L 62.6,49.9 C 64.2,49.9 65.1,49.1 65.2,47.8 C 65.3,46.6 64.5,45.8 62.9,45.8 Z M 58.6,52.8 L 58.1,57.3 L 62.0,57.3 C 63.8,57.3 64.9,56.5 65.1,55.0 C 65.2,53.6 64.3,52.8 62.4,52.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="61"
+                android:startY="42"
+                android:endX="61"
+                android:endY="61"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="1.0" android:color="#FFD3E6FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Spectrum Waveform Bars -->
+    <group>
+        <path android:fillColor="#FF2AD8FF" android:pathData="M37.38,68.08 A0.88,0.88 0 0,1 39.12,68.08 L39.12,68.92 A0.88,0.88 0 0,1 37.38,68.92 Z" />
+        <path android:fillColor="#FF24D2FF" android:pathData="M40.52,66.67 A0.88,0.88 0 0,1 42.27,66.67 L42.27,70.33 A0.88,0.88 0 0,1 40.52,70.33 Z" />
+        <path android:fillColor="#FF20C8FF" android:pathData="M43.67,67.47 A0.88,0.88 0 0,1 45.42,67.47 L45.42,69.52 A0.88,0.88 0 0,1 43.67,69.52 Z" />
+        <path android:fillColor="#FF2EBAFF" android:pathData="M46.83,65.58 A0.88,0.88 0 0,1 48.58,65.58 L48.58,71.42 A0.88,0.88 0 0,1 46.83,71.42 Z" />
+        <path android:fillColor="#FF42A8FF" android:pathData="M49.98,67.17 A0.88,0.88 0 0,1 51.73,67.17 L51.73,69.83 A0.88,0.88 0 0,1 49.98,69.83 Z" />
+        <path android:fillColor="#FF5695FF" android:pathData="M53.12,64.97 A0.88,0.88 0 0,1 54.88,64.97 L54.88,72.02 A0.88,0.88 0 0,1 53.12,72.02 Z" />
+        <path android:fillColor="#FF7282FF" android:pathData="M56.27,67.17 A0.88,0.88 0 0,1 58.02,67.17 L58.02,69.83 A0.88,0.88 0 0,1 56.27,69.83 Z" />
+        <path android:fillColor="#FF8D72FF" android:pathData="M59.42,65.67 A0.88,0.88 0 0,1 61.17,65.67 L61.17,71.33 A0.88,0.88 0 0,1 59.42,71.33 Z" />
+        <path android:fillColor="#FFA864FF" android:pathData="M62.58,67.47 A0.88,0.88 0 0,1 64.33,67.47 L64.33,69.52 A0.88,0.88 0 0,1 62.58,69.52 Z" />
+        <path android:fillColor="#FFC258FF" android:pathData="M65.72,66.28 A0.88,0.88 0 0,1 67.47,66.28 L67.47,70.73 A0.88,0.88 0 0,1 65.72,70.73 Z" />
+        <path android:fillColor="#FF9A6CFF" android:pathData="M68.88,67.97 A0.88,0.88 0 0,1 70.62,67.97 L70.62,69.02 A0.88,0.88 0 0,1 68.88,69.02 Z" />
+    </group>
 </vector>

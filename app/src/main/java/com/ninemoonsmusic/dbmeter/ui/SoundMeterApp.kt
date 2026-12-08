@@ -27,7 +27,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ninemoonsmusic.dbmeter.ui.components.AppUpdateDialog
-import com.ninemoonsmusic.dbmeter.ui.components.FloatingLiquidGlassNavBar
+import com.ninemoonsmusic.dbmeter.ui.components.GlassNavigationBar
+import com.ninemoonsmusic.dbmeter.ui.components.GlassTopBar
 import com.ninemoonsmusic.dbmeter.ui.glass.*
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 import com.ninemoonsmusic.dbmeter.ui.screens.*
@@ -96,14 +97,17 @@ fun SoundMeterApp(
         val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Meter.route
         var pendingStartFromWidget by remember { mutableStateOf(false) }
 
-        val navigateTopLevel: (Screen) -> Unit = { screen ->
-            if (currentRoute != screen.route) {
-                navController.navigate(screen.route) {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        saveState = true
+        val navigateTopLevel: (Screen) -> Unit = remember(navController) {
+            { screen ->
+                val activeRoute = navController.currentDestination?.route
+                if (activeRoute != screen.route) {
+                    navController.navigate(screen.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
                     }
-                    launchSingleTop = true
-                    restoreState = true
                 }
             }
         }
@@ -142,11 +146,11 @@ fun SoundMeterApp(
 
         val hideBars = currentRoute == Screen.Privacy.route || currentRoute == Screen.WhatsNew.route
         val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        // Exact clearance: floating dock (66.dp) + vertical dock margin (20.dp) + system gesture/nav inset + breathing room (16.dp)
-        val dockClearance = navBarBottomInset + 102.dp
+        // Floating dock (64.dp) + vertical dock margin (16.dp) + system gesture/nav inset + breathing room (14.dp)
+        val dockClearance = navBarBottomInset + 94.dp
 
         Box(modifier = Modifier.fillMaxSize()) {
-            // Layer 0 ONLY: Recorded once per theme/size into ambientBackdrop for cards, gauge, charts, & dock.
+            // Layer 0 ONLY: Recorded once per theme/size into ambientBackdrop for optical gauge & dock.
             AmbientGlassBackground(
                 dark = darkTheme,
                 modifier = Modifier
@@ -154,33 +158,16 @@ fun SoundMeterApp(
                     .glassBackdrop(ambientBackdrop)
             )
 
-            // Layer 1: Main Screen Content (renders directly without full-screen nested FBO re-recording)
+            // Layer 1: Main Screen Content
             Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    topBar = {
-                        if (!hideBars) {
-                            CenterAlignedTopAppBar(
-                                expandedHeight = 50.dp,
-                                windowInsets = WindowInsets.statusBars,
-                                title = {
-                                    Text(
-                                        text = currentScreen.title,
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = (-0.3).sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                },
-                                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                                    containerColor = Color.Transparent,
-                                    scrolledContainerColor = Color.Transparent
-                                )
-                            )
-                        }
+                topBar = {
+                    if (!hideBars) {
+                        GlassTopBar(title = currentScreen.title)
                     }
-                ) { innerPadding ->
+                }
+            ) { innerPadding ->
                     NavHost(
                         navController = navController,
                         startDestination = Screen.Meter.route,
@@ -249,7 +236,6 @@ fun SoundMeterApp(
                         composable(Screen.Settings.route) {
                             SettingsScreen(
                                 viewModel = settingsViewModel,
-                                updateViewModel = updateViewModel,
                                 bottomClearance = dockClearance
                             )
                         }
@@ -258,6 +244,7 @@ fun SoundMeterApp(
                                 onNavigateToPrivacy = {
                                     navController.navigate(Screen.Privacy.route)
                                 },
+                                updateViewModel = updateViewModel,
                                 bottomClearance = dockClearance
                             )
                         }
@@ -277,29 +264,22 @@ fun SoundMeterApp(
                     }
             }
 
-            // Layer 2: Floating Liquid Glass Bottom Navigation Dock (sibling over ambientBackdrop)
+            // Layer 2: Floating Liquid Glass Bottom Navigation Dock
             if (!hideBars) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .navigationBarsPadding(),
+                        .windowInsetsPadding(
+                            WindowInsets.navigationBars.union(
+                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                            )
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    FloatingLiquidGlassNavBar(
+                    GlassNavigationBar(
                         currentRoute = currentRoute,
-                        onNavigate = { screen ->
-                            if (currentRoute != screen.route) {
-                                navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        },
-                        backdrop = ambientBackdrop
+                        onNavigate = navigateTopLevel
                     )
                 }
             }
@@ -310,8 +290,14 @@ fun SoundMeterApp(
         if (availableUpdate != null && updateUiState.showUpdateDialog) {
             AppUpdateDialog(
                 updateInfo = availableUpdate,
+                installedVersionCode = updateUiState.installedVersionCode,
                 isDownloading = updateUiState.isDownloading,
                 downloadProgressPercent = updateUiState.downloadProgressPercent,
+                downloadPhase = updateUiState.downloadPhase,
+                downloadedBytes = updateUiState.downloadedBytes,
+                totalBytes = updateUiState.totalBytes,
+                isDownloadIndeterminate = updateUiState.isDownloadIndeterminate,
+                verificationStatus = updateUiState.verificationStatus,
                 statusMessage = updateUiState.statusMessage,
                 onUpdateNow = {
                     updateViewModel.downloadAndInstallUpdate(context, availableUpdate)

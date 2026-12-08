@@ -1,5 +1,6 @@
 package com.ninemoonsmusic.dbmeter.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,7 +13,6 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -23,9 +23,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ninemoonsmusic.dbmeter.R
 import com.ninemoonsmusic.dbmeter.domain.changelog.ChangelogCategory
 import com.ninemoonsmusic.dbmeter.domain.changelog.ChangelogProvider
 import com.ninemoonsmusic.dbmeter.ui.components.LiquidGlassButton
@@ -58,28 +61,14 @@ fun WhatsNewScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // App Identity & Header
-            Box(
+            Image(
+                painter = painterResource(id = R.drawable.ic_db_meter_logo),
+                contentDescription = "dB Meter – Sound Level Logo",
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(84.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x3500D5E8),
-                                Color(0x183988FF)
-                            )
-                        ),
-                        RoundedCornerShape(22.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.GraphicEq,
-                    contentDescription = "App Icon",
-                    tint = ElectricCyan,
-                    modifier = Modifier.size(42.dp)
-                )
-            }
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 

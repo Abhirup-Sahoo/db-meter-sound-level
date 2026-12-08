@@ -48,13 +48,6 @@ fun CircularDbGauge(
     minDbScale: Float = 0.0f,
     maxDbScale: Float = 120.0f
 ) {
-    val reducedMotion = rememberPrefersReducedMotion()
-    val animatedDb by animateFloatAsState(
-        targetValue = currentDb.coerceIn(minDbScale, maxDbScale),
-        animationSpec = if (reducedMotion) tween(0) else tween(durationMillis = 90, easing = FastOutSlowInEasing),
-        label = "animatedDbGauge"
-    )
-
     val startAngle = 145.0f
     val totalSweepAngle = 250.0f
 
@@ -82,7 +75,7 @@ fun CircularDbGauge(
         modifier = modifier.size(236.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Real compose-glass Circular Lens Slab
+        // Real compose-glass Circular Lens Slab (isolated from animatedDb ticks)
         GlassGaugeSurface(
             modifier = Modifier.size(226.dp),
             accentColor = category.color,
@@ -92,10 +85,51 @@ fun CircularDbGauge(
             lighting = { s ->
                 val inset = s.minDimension * 0.14f
                 selection = Rect(inset, inset, s.width - inset, s.height - inset)
-                selectionOn = 0.14f
+                selectionOn = 0.12f
                 selectionColor = category.color
             }
         ) {}
+
+        // Cached Acoustic Dial Overlay + Digital Readout (reads animatedDb without touching GlassGaugeSurface)
+        GaugeDialAndReadout(
+            targetDb = currentDb,
+            category = category,
+            minDbScale = minDbScale,
+            maxDbScale = maxDbScale,
+            startAngle = startAngle,
+            totalSweepAngle = totalSweepAngle,
+            arcColors = arcColors,
+            isDark = isDark,
+            badgeMaterial = badgeMaterial,
+            trackOutlineColor = trackOutlineColor,
+            tickLineColor = tickLineColor,
+            textTickColor = textTickColor
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.GaugeDialAndReadout(
+    targetDb: Float,
+    category: NoiseCategory,
+    minDbScale: Float,
+    maxDbScale: Float,
+    startAngle: Float,
+    totalSweepAngle: Float,
+    arcColors: List<Color>,
+    isDark: Boolean,
+    badgeMaterial: GlassMaterial,
+    trackOutlineColor: Color,
+    tickLineColor: Color,
+    textTickColor: Int
+) {
+    val reducedMotion = rememberPrefersReducedMotion()
+    val animatedDb by animateFloatAsState(
+        targetValue = targetDb.coerceIn(minDbScale, maxDbScale),
+        animationSpec = if (reducedMotion) tween(0) else tween(durationMillis = 90, easing = FastOutSlowInEasing),
+        label = "animatedDbGauge"
+    )
+    val animatedDbProvider = { animatedDb }
 
         // Cached Acoustic Dial Overlay (rebuilt only on layout/theme changes, zero per-frame allocs)
         Spacer(
@@ -162,7 +196,8 @@ fun CircularDbGauge(
 
                     onDrawBehind {
                         val activeCategory = category
-                        val fraction = ((animatedDb - minDbScale) / (maxDbScale - minDbScale)).coerceIn(0.0f, 1.0f)
+                        val currentAnimatedDb = animatedDbProvider()
+                        val fraction = ((currentAnimatedDb - minDbScale) / (maxDbScale - minDbScale)).coerceIn(0.0f, 1.0f)
                         val currentSweepAngle = totalSweepAngle * fraction
 
                         // Outer ambient optical rim glow
@@ -258,7 +293,7 @@ fun CircularDbGauge(
             modifier = Modifier.padding(top = 10.dp)
         ) {
             Text(
-                text = "%.1f".format(Locale.US, animatedDb),
+                text = "%.1f".format(Locale.US, animatedDbProvider()),
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 46.sp,
@@ -301,5 +336,4 @@ fun CircularDbGauge(
                 )
             }
         }
-    }
 }

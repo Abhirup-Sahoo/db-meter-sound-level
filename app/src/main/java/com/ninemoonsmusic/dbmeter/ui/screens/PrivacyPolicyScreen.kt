@@ -1,12 +1,12 @@
 package com.ninemoonsmusic.dbmeter.ui.screens
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
@@ -14,16 +14,22 @@ import androidx.compose.material.icons.filled.NoCell
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ninemoonsmusic.dbmeter.ui.components.LiquidGlassButton
-import com.ninemoonsmusic.dbmeter.ui.components.LiquidGlassCard
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ninemoonsmusic.dbmeter.data.ads.AdsManager
+import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
+import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
+import com.ninemoonsmusic.dbmeter.ui.components.GlassTopBar
+import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 
 @Composable
@@ -31,42 +37,30 @@ fun PrivacyPolicyScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val isPrivacyOptionsRequired by AdsManager.isPrivacyOptionsRequired.collectAsStateWithLifecycle()
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+        GlassTopBar(
+            title = "Privacy Policy",
+            onNavigateBack = onNavigateBack
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Privacy Policy",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
         // Hero Card
-        LiquidGlassCard(
+        GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            cornerRadius = GlassTokens.HeroRadius,
             accentColor = ElectricCyan
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -94,7 +88,7 @@ fun PrivacyPolicyScreen(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "dB Meter – Sound Level is committed to total privacy. The app requires microphone access solely to compute sound pressure levels in real time. We do not record, store, transmit, or monetize your data in any form.",
+                    text = "dB Meter – Sound Level processes microphone audio strictly on your device to calculate real-time decibel levels. We never record audio files, capture voice content, or upload sound measurements.",
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -128,21 +122,42 @@ fun PrivacyPolicyScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         PrivacyPointLiquidCard(
-            title = "4. In-App Updates & Minimal Permission",
-            description = "The application requests only RECORD_AUDIO when measuring acoustic sound, uses zero third-party analytics or ads, and uses network access solely to check optional update release metadata.",
+            title = "4. Advertising SDK, Consent & Updates",
+            description = "The app displays Google AdMob banner (History) and native (Analytics) ads outside live Meter measurements and never adds third-party behavioral analytics SDKs. Google AdMob and Google UMP may process device identifiers, IP-based coarse location, and consent state in accordance with your privacy choices. Where required by regional law, you can manage or withdraw consent below.",
             icon = Icons.Default.NoCell
         )
 
+        if (isPrivacyOptionsRequired && activity != null) {
+            Spacer(modifier = Modifier.height(14.dp))
+            GlassButton(
+                onClick = { AdsManager.showPrivacyOptionsForm(activity) },
+                isPrimary = false,
+                accentColor = ElectricCyan,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                cornerRadius = GlassTokens.ButtonRadius
+            ) {
+                Text(
+                    text = "MANAGE AD PRIVACY CHOICES",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    )
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(20.dp))
 
-        LiquidGlassButton(
+        GlassButton(
             onClick = onNavigateBack,
             isPrimary = true,
             accentColor = ElectricCyan,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            shape = RoundedCornerShape(18.dp)
+            cornerRadius = GlassTokens.ButtonRadius
         ) {
             Text(
                 text = "RETURN TO APP",
@@ -154,7 +169,8 @@ fun PrivacyPolicyScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+        }
     }
 }
 
@@ -164,9 +180,9 @@ private fun PrivacyPointLiquidCard(
     description: String,
     icon: ImageVector
 ) {
-    LiquidGlassCard(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp)
+        cornerRadius = GlassTokens.CardRadius
     ) {
         Row(
             verticalAlignment = Alignment.Top,

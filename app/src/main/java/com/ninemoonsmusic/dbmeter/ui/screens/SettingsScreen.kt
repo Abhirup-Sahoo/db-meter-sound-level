@@ -13,35 +13,27 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness4
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
 import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
 import com.ninemoonsmusic.dbmeter.domain.model.WeightingMode
 import com.ninemoonsmusic.dbmeter.ui.components.*
-import com.ninemoonsmusic.dbmeter.ui.glass.activeGlassTierName
+import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
-import com.ninemoonsmusic.dbmeter.ui.theme.WarmAmber
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SettingsViewModel
-import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
 import com.ninemoonsmusic.dbmeter.widget.SoundWidgetReceiver
 import com.ninemoonsmusic.dbmeter.widget.SoundWidgetRepository
 import com.ninemoonsmusic.dbmeter.widget.SoundWidgetState
@@ -51,12 +43,10 @@ import java.util.Locale
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     modifier: Modifier = Modifier,
-    updateViewModel: UpdateViewModel = viewModel(),
     bottomClearance: Dp = 120.dp
 ) {
     val context = LocalContext.current
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
-    val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val widgetRepository = remember(context) { SoundWidgetRepository(context) }
     val widgetState by widgetRepository.stateFlow.collectAsStateWithLifecycle(initialValue = SoundWidgetState())
     var widgetPinStatus by remember { mutableStateOf<String?>(null) }
@@ -412,189 +402,14 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // Card 4: App Updates
-        LiquidSettingsGroupCard(
-            title = "App Updates",
-            icon = Icons.Default.SystemUpdate
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Installed Version",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+        HorizontalDivider(
+            thickness = 0.75.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+        )
 
-                    val badgeShape = RoundedCornerShape(10.dp)
-                    Box(
-                        modifier = Modifier
-                            .clip(badgeShape)
-                            .background(WarmAmber.copy(alpha = 0.18f), badgeShape)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = preferences.updateChannel.ifBlank { BuildConfig.RELEASE_CHANNEL },
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = WarmAmber
-                            )
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Liquid Glass Renderer",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = activeGlassTierName(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ElectricCyan
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Auto-Check for Updates",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Check for new releases on startup",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    GlassSwitch(
-                        checked = preferences.autoCheckUpdates,
-                        onCheckedChange = { updateViewModel.setAutoCheckUpdates(it) }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Update Status",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        val displayedStatus = updateUiState.statusMessage ?: preferences.lastUpdateCheckStatus
-                        Text(
-                            text = displayedStatus,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (displayedStatus.contains("fail", ignoreCase = true) ||
-                                displayedStatus.contains("error", ignoreCase = true) ||
-                                displayedStatus.contains("404", ignoreCase = true) ||
-                                displayedStatus.contains("rate limit", ignoreCase = true)
-                            ) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    GlassButton(
-                        onClick = { updateViewModel.checkForUpdates(manual = true) },
-                        enabled = !updateUiState.isChecking,
-                        isPrimary = true,
-                        accentColor = ElectricCyan,
-                        cornerRadius = 16.dp,
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .height(48.dp)
-                    ) {
-                        if (updateUiState.isChecking) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "CHECKING...",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "CHECK UPDATES",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.5.sp,
-                                    color = Color.White
-                                )
-                            )
-                        }
-                    }
-
-                    GlassButton(
-                        onClick = { updateViewModel.openWhatsNewManually() },
-                        isPrimary = false,
-                        cornerRadius = 16.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Text(
-                            text = "WHAT'S NEW",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         GlassButton(
             onClick = { showResetDialog = true },
@@ -602,7 +417,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
-            cornerRadius = 18.dp
+            cornerRadius = GlassTokens.ButtonRadius
         ) {
             Text(
                 text = "RESET ALL SETTINGS TO DEFAULTS",
@@ -618,31 +433,35 @@ fun SettingsScreen(
     }
 
     if (showResetDialog) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showResetDialog = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = {
-                Text(
-                    text = "Reset Settings?",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Text(
-                    text = "This will restore all audio response, alert, and appearance preferences to their factory default settings.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
+            accentColor = MaterialTheme.colorScheme.error
+        ) {
+            Text(
+                text = "Reset Settings?",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "This will restore all audio response, alert, and appearance preferences to their factory default settings.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text("Cancel")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
                 TextButton(
                     onClick = {
                         viewModel.resetToDefaults()
                         showResetDialog = false
-                    },
-                    shape = RoundedCornerShape(16.dp)
+                    }
                 ) {
                     Text(
                         text = "Reset",
@@ -650,16 +469,8 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Bold
                     )
                 }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showResetDialog = false },
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text("Cancel")
-                }
             }
-        )
+        }
     }
 }
 

@@ -37,6 +37,12 @@ data class SemanticVersion(
     }
 }
 
+enum class UpdateEligibility {
+    UPDATE_AVAILABLE,
+    ALREADY_UP_TO_DATE,
+    BLOCK_DOWNGRADE
+}
+
 sealed class GitHubReleasesParseResult {
     data class UpdateAvailable(val updateInfo: AppUpdateInfo) : GitHubReleasesParseResult()
     data class UpToDate(val latestVersionName: String? = null) : GitHubReleasesParseResult()
@@ -65,21 +71,12 @@ data class AppUpdateInfo(
     val changelogFixed: List<String> = emptyList()
 ) {
     /**
-     * Checks if this remote release is newer than the locally installed build.
+     * Checks if this remote release is newer than the locally installed build
+     * from PackageManager (`currentVersionCode`).
      */
-    fun isNewerThan(currentVersionCode: Int, currentVersionName: String? = null): Boolean {
-        if (hasExplicitVersionCode && versionCode > 0) {
-            if (versionCode != currentVersionCode) {
-                return versionCode > currentVersionCode
-            }
-            return false
-        }
-        val remoteSem = SemanticVersion.parse(versionName)
-        val localSem = SemanticVersion.parse(currentVersionName)
-        if (remoteSem != null && localSem != null) {
-            return remoteSem > localSem
-        }
-        return versionCode > currentVersionCode
+    fun isNewerThan(currentVersionCode: Int, @Suppress("UNUSED_PARAMETER") currentVersionName: String? = null): Boolean {
+        if (versionCode <= 0) return false
+        return evaluateEligibility(currentVersionCode.toLong(), versionCode.toLong()) == UpdateEligibility.UPDATE_AVAILABLE
     }
 
     companion object {
@@ -89,6 +86,127 @@ data class AppUpdateInfo(
         private val SHA256_TAGGED_REGEX =
             Regex("""sha-?256\s*[:=]\s*([a-fA-F0-9]{64})""", RegexOption.IGNORE_CASE)
         private val SHA256_STAND_ALONE_REGEX = Regex("""\b([a-fA-F0-9]{64})\b""")
+        private val MARKDOWN_LINK_REGEX = Regex("""\[([^\]]+)]\(([^)]+)\)""")
+        private val INLINE_BOLD_UNDERSCORE_REGEX = Regex("""(\*\*|__)""")
+        private val INLINE_CODE_REGEX = Regex("""`+""")
+        private val LEADING_BULLET_REGEX = Regex("""^\s*(?:[-*•]+|\d+[.)])\s+""")
+
+        private val METADATA_LINE_PREFIXES = listOf(
+            "version name",
+            "version code",
+            "package name",
+            "release channel",
+            "minimum sdk",
+            "min sdk",
+            "target sdk",
+            "release apk",
+            "apk size",
+            "apk file",
+            "sha-256",
+            "sha256",
+            "signing certificate"
+        )
+
+        /**
+         * Authoritative numeric build comparison (`candidateVersionCode > installedVersionCode`).
+         * Never compares version strings lexicographically or trusts BuildConfig over PackageManager.
+         */
+        fun evaluateEligibility(installedVersionCode: Long, candidateVersionCode: Long): UpdateEligibility {
+            return when {
+                candidateVersionCode <= 0L -> UpdateEligibility.BLOCK_DOWNGRADE
+                candidateVersionCode > installedVersionCode -> UpdateEligibility.UPDATE_AVAILABLE
+                candidateVersionCode == installedVersionCode -> UpdateEligibility.ALREADY_UP_TO_DATE
+                else -> UpdateEligibility.BLOCK_DOWNGRADE
+            }
+        }
+
+        /**
+         * Cleans Markdown markers (`**`, `__`, `` ` ``, headings, links) and escaped sequences
+         * into plain readable text safe for Compose UI rendering.
+         */
+        fun sanitizeReleaseNoteText(raw: String): String {
+            var text = raw.trim()
+            if (text.isBlank()) return ""
+            text = text
+                .replace("\\r\\n", " ")
+                .replace("\\n", " ")
+                .replace("\\\"", "\"")
+            text = MARKDOWN_LINK_REGEX.replace(text, "$1")
+            text = LEADING_BULLET_REGEX.replace(text, "")
+            text = INLINE_BOLD_UNDERSCORE_REGEX.replace(text, "")
+            text = INLINE_CODE_REGEX.replace(text, "")
+            text = text.replace(Regex("""^\s*#+\s*"""), "")
+            text = text.replace(Regex("""^\s*>\s*"""), "")
+            // Strip stray single italic asterisks wrapping words (`*word*`)
+            text = text.replace(Regex("""\*([^*\n]+)\*"""), "$1")
+            return text.replace(Regex("""\s{2,}"""), " ").trim()
+        }
+
+        /**
+         * Parses structured release notes from GitHub Markdown bodies without exposing
+         * raw Markdown formatting, metadata headers (`Version Name`, `SHA-256`), or raw JSON.
+         */
+        fun parseReleaseNotes(body: String): Triple<List<String>, List<String>, List<String>> {
+            if (body.isBlank()) return Triple(emptyList(), emptyList(), emptyList())
+            val trimmed = body.trim()
+            if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                return Triple(emptyList(), emptyList(), emptyList())
+            }
+
+            val newItems = mutableListOf<String>()
+            val improvedItems = mutableListOf<String>()
+            val fixedItems = mutableListOf<String>()
+            var activeBucket: MutableList<String>? = null
+
+            body.lineSequence().forEach { rawLine ->
+                val line = rawLine.trim()
+                if (line.isBlank()) return@forEach
+
+                // Skip top-level markdown title or horizontal rule lines
+                if (line.startsWith("# ") || line == "---" || line == "***") return@forEach
+
+                val cleanHeaderCandidate = sanitizeReleaseNoteText(line)
+                    .trimEnd(':')
+                    .lowercase(Locale.ROOT)
+
+                when {
+                    cleanHeaderCandidate in setOf("new", "added", "whats new", "what's new", "features", "highlights") ||
+                        cleanHeaderCandidate.startsWith("added ") || cleanHeaderCandidate.startsWith("new ") -> {
+                        activeBucket = newItems
+                        return@forEach
+                    }
+                    cleanHeaderCandidate in setOf("improved", "changed", "enhancements", "performance") ||
+                        cleanHeaderCandidate.startsWith("improved ") || cleanHeaderCandidate.startsWith("changed ") -> {
+                        activeBucket = improvedItems
+                        return@forEach
+                    }
+                    cleanHeaderCandidate in setOf("fixed", "bug fixes", "bugs", "security", "fixes") ||
+                        cleanHeaderCandidate.startsWith("fixed ") || cleanHeaderCandidate.startsWith("security ") -> {
+                        activeBucket = fixedItems
+                        return@forEach
+                    }
+                }
+
+                val sanitized = sanitizeReleaseNoteText(line)
+                if (sanitized.isBlank()) return@forEach
+                val lower = sanitized.lowercase(Locale.ROOT)
+
+                // Never surface header metadata (`Version Name:`, `Version Code:`, `SHA-256:`, etc.) as changelog bullets
+                if (METADATA_LINE_PREFIXES.any { prefix -> lower.startsWith("$prefix:") || lower.startsWith("$prefix ") }) {
+                    return@forEach
+                }
+                if (SHA256_STAND_ALONE_REGEX.matches(sanitized)) return@forEach
+                // Guard against leaked JSON key lines inside malformed manifests
+                if (sanitized.startsWith("\"") && sanitized.contains("\":")) return@forEach
+
+                if (activeBucket != null) {
+                    activeBucket?.add(sanitized)
+                } else if (line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ")) {
+                    newItems.add(sanitized)
+                }
+            }
+            return Triple(newItems, improvedItems, fixedItems)
+        }
 
         /**
          * Parses a legacy single-object JSON manifest (`update_info.json` compatibility).
@@ -124,17 +242,17 @@ data class AppUpdateInfo(
                 if (changelogObj != null) {
                     changelogObj.optJSONArray("new")?.let { arr ->
                         for (i in 0 until arr.length()) {
-                            changelogNew.add(arr.getString(i))
+                            sanitizeReleaseNoteText(arr.optString(i, "")).takeIf { it.isNotBlank() }?.let(changelogNew::add)
                         }
                     }
                     changelogObj.optJSONArray("improved")?.let { arr ->
                         for (i in 0 until arr.length()) {
-                            changelogImproved.add(arr.getString(i))
+                            sanitizeReleaseNoteText(arr.optString(i, "")).takeIf { it.isNotBlank() }?.let(changelogImproved::add)
                         }
                     }
                     changelogObj.optJSONArray("fixed")?.let { arr ->
                         for (i in 0 until arr.length()) {
-                            changelogFixed.add(arr.getString(i))
+                            sanitizeReleaseNoteText(arr.optString(i, "")).takeIf { it.isNotBlank() }?.let(changelogFixed::add)
                         }
                     }
                 }
@@ -239,7 +357,7 @@ data class AppUpdateInfo(
                 val (newItems, improvedItems, fixedItems) = parseReleaseNotes(body)
 
                 val info = AppUpdateInfo(
-                    versionCode = explicitCode ?: (currentVersionCode + 1),
+                    versionCode = explicitCode ?: 0,
                     versionName = versionNameClean,
                     releaseChannel = if (isPrerelease) "Beta" else "Release",
                     releaseDate = publishedAt,
@@ -267,10 +385,10 @@ data class AppUpdateInfo(
                 return GitHubReleasesParseResult.NoCompatibleRelease(msg)
             }
 
-            // Pick highest version across compatible releases
+            // Pick highest release by versionCode first when explicit, then semantic version
             val best = compatibleWithApk.maxWithOrNull { a, b ->
-                val cmp = a.first.compareTo(b.first)
-                if (cmp != 0) cmp else a.second.versionCode.compareTo(b.second.versionCode)
+                val vcCmp = a.second.versionCode.compareTo(b.second.versionCode)
+                if (vcCmp != 0) vcCmp else a.first.compareTo(b.first)
             }!!
 
             val bestInfo = best.second
@@ -302,7 +420,6 @@ data class AppUpdateInfo(
                 if (!AppUpdateService.isAllowedDownloadUrl(url, allowLocalhostHttp)) continue
                 candidates.add(ApkAsset(name, url, size))
             }
-            // Prefer release APK over debug APK if both exist
             return candidates.firstOrNull { !it.name.contains("debug", ignoreCase = true) }
                 ?: candidates.firstOrNull()
         }
@@ -328,39 +445,6 @@ data class AppUpdateInfo(
                 }
             }
             return null
-        }
-
-        private fun parseReleaseNotes(body: String): Triple<List<String>, List<String>, List<String>> {
-            if (body.isBlank()) return Triple(emptyList(), emptyList(), emptyList())
-            val newItems = mutableListOf<String>()
-            val improvedItems = mutableListOf<String>()
-            val fixedItems = mutableListOf<String>()
-            var activeBucket = newItems
-
-            body.lineSequence().forEach { rawLine ->
-                val line = rawLine.trim()
-                if (line.isBlank()) return@forEach
-                val normalizedHeader = line.trimStart('#', '*', ' ').lowercase(Locale.ROOT)
-                when {
-                    normalizedHeader.startsWith("added") || normalizedHeader.startsWith("new") -> {
-                        activeBucket = newItems
-                        return@forEach
-                    }
-                    normalizedHeader.startsWith("improved") || normalizedHeader.startsWith("changed") -> {
-                        activeBucket = improvedItems
-                        return@forEach
-                    }
-                    normalizedHeader.startsWith("fixed") || normalizedHeader.startsWith("security") -> {
-                        activeBucket = fixedItems
-                        return@forEach
-                    }
-                }
-                val cleaned = line.removePrefix("- ").removePrefix("* ").removePrefix("• ").trim()
-                if (cleaned.isNotBlank() && !cleaned.startsWith("#") && !SHA256_STAND_ALONE_REGEX.matches(cleaned)) {
-                    activeBucket.add(cleaned)
-                }
-            }
-            return Triple(newItems, improvedItems, fixedItems)
         }
     }
 }

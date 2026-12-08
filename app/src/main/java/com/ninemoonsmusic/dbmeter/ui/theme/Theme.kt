@@ -72,9 +72,12 @@ fun SoundDbMeterTheme(
             val insetsController = WindowCompat.getInsetsController(window, view)
             if (Build.VERSION.SDK_INT < 35) {
                 @Suppress("DEPRECATION")
-                window.statusBarColor = colorScheme.background.toArgb()
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
                 @Suppress("DEPRECATION")
-                window.navigationBarColor = colorScheme.background.toArgb()
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                window.isNavigationBarContrastEnforced = false
             }
             insetsController.isAppearanceLightStatusBars = !darkTheme
             if (Build.VERSION.SDK_INT >= 26) {

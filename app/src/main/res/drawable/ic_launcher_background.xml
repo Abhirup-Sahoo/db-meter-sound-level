@@ -1,10 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#0F1117"
-        android:pathData="M0,0h108v108h-108z" />
+    <!-- Base Deep Navy Liquid Glass Surface -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="10"
+                android:startY="6"
+                android:endX="98"
+                android:endY="102"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF0E2144" />
+                <item android:offset="0.48" android:color="#FF09142B" />
+                <item android:offset="1.0" android:color="#FF0B1936" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Top-Left Cyan Glass Illumination Bloom -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="26"
+                android:centerY="24"
+                android:gradientRadius="62"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#4829D4FF" />
+                <item android:offset="0.55" android:color="#161466C4" />
+                <item android:offset="1.0" android:color="#0009142B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bottom-Left Violet/Magenta Liquid Refraction -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="28"
+                android:centerY="84"
+                android:gradientRadius="56"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#408E4DFF" />
+                <item android:offset="0.65" android:color="#125030B8" />
+                <item android:offset="1.0" android:color="#0009142B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bottom-Right Electric Cyan Bloom -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="84"
+                android:centerY="82"
+                android:gradientRadius="52"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#4000D5E8" />
+                <item android:offset="0.65" android:color="#120E6E9E" />
+                <item android:offset="1.0" android:color="#0009142B" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

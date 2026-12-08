@@ -8,32 +8,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.ninemoonsmusic.dbmeter.ui.glass.LocalAmbientGlassBackdrop
+import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 
 /**
- * Wrappers delegating to the compose-glass [GlassComponents.kt] system.
+ * Compatibility aliases delegating directly to the unified [GlassComponents.kt] system.
  */
-
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
-    cornerRadius: Dp = 22.dp,
+    shape: Shape = RoundedCornerShape(GlassTokens.CardRadius),
+    cornerRadius: Dp = GlassTokens.CardRadius,
     accentColor: Color? = null,
-    useLiveBackdrop: Boolean = true,
+    useLiveBackdrop: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     GlassCard(
         modifier = modifier,
         cornerRadius = cornerRadius,
         accentColor = accentColor,
-        backdrop = if (useLiveBackdrop) LocalAmbientGlassBackdrop.current else null,
+        backdrop = null,
         content = content
     )
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun LiquidGlassButton(
     onClick: () -> Unit,
@@ -41,8 +41,8 @@ fun LiquidGlassButton(
     enabled: Boolean = true,
     isPrimary: Boolean = true,
     accentColor: Color = ElectricCyan,
-    shape: Shape = RoundedCornerShape(18.dp),
-    cornerRadius: Dp = 18.dp,
+    shape: Shape = RoundedCornerShape(GlassTokens.ButtonRadius),
+    cornerRadius: Dp = GlassTokens.ButtonRadius,
     content: @Composable RowScope.() -> Unit
 ) {
     GlassButton(
@@ -56,14 +56,15 @@ fun LiquidGlassButton(
     )
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun LiquidGlassIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     accentColor: Color = ElectricCyan,
-    shape: Shape = RoundedCornerShape(18.dp),
-    cornerRadius: Dp = 18.dp,
+    shape: Shape = RoundedCornerShape(GlassTokens.ButtonRadius),
+    cornerRadius: Dp = GlassTokens.ButtonRadius,
     content: @Composable () -> Unit
 ) {
     GlassIconButton(

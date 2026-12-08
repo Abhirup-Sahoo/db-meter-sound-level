@@ -5,7 +5,10 @@ import com.ninemoonsmusic.dbmeter.data.update.ApkVerificationResult
 import com.ninemoonsmusic.dbmeter.data.update.AppUpdateInfo
 import com.ninemoonsmusic.dbmeter.data.update.AppUpdateService
 import com.ninemoonsmusic.dbmeter.data.update.GitHubReleasesParseResult
+import com.ninemoonsmusic.dbmeter.data.update.MonotonicProgressTracker
 import com.ninemoonsmusic.dbmeter.data.update.UpdateCheckResult
+import com.ninemoonsmusic.dbmeter.data.update.UpdateEligibility
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.DownloadSessionCoordinator
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -291,5 +294,108 @@ class UpdaterHardeningTest {
             actualSha256 = sha
         )
         assertTrue(ok is ApkVerificationResult.Valid)
+    }
+
+    @Test
+    fun versionEligibility_enforcesInstalledVsDownloadedBuildMatrix() {
+        val cert = setOf("052a57e5a3f30b9fb73de8ce7b0bc29522cc8ca7b4eaeb29828648497d5159aa")
+        val sha = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+
+        // Case A: Installed 15 / APK 16 -> UPDATE AVAILABLE
+        assertEquals(UpdateEligibility.UPDATE_AVAILABLE, AppUpdateInfo.evaluateEligibility(15L, 16L))
+        assertTrue(
+            ApkVerificationPolicy.verify("com.ninemoonsmusic.dbmeter", 16L, cert, "com.ninemoonsmusic.dbmeter", 15L, cert, sha, sha)
+                is ApkVerificationResult.Valid
+        )
+
+        // Case B: Installed 16 / APK 16 -> ALREADY UP TO DATE
+        assertEquals(UpdateEligibility.ALREADY_UP_TO_DATE, AppUpdateInfo.evaluateEligibility(16L, 16L))
+        val caseB = ApkVerificationPolicy.verify("com.ninemoonsmusic.dbmeter", 16L, cert, "com.ninemoonsmusic.dbmeter", 16L, cert, sha, sha)
+        assertTrue(caseB is ApkVerificationResult.Rejected && caseB.reason.contains("not newer", ignoreCase = true))
+
+        // Case C: Installed 16 / APK 15 -> BLOCK DOWNGRADE
+        assertEquals(UpdateEligibility.BLOCK_DOWNGRADE, AppUpdateInfo.evaluateEligibility(16L, 15L))
+        val caseC = ApkVerificationPolicy.verify("com.ninemoonsmusic.dbmeter", 15L, cert, "com.ninemoonsmusic.dbmeter", 16L, cert, sha, sha)
+        assertTrue(caseC is ApkVerificationResult.Rejected && caseC.reason.contains("Downgrade blocked", ignoreCase = true))
+
+        // Case D: Installed 16 / APK 17 -> UPDATE AVAILABLE
+        assertEquals(UpdateEligibility.UPDATE_AVAILABLE, AppUpdateInfo.evaluateEligibility(16L, 17L))
+        assertTrue(
+            ApkVerificationPolicy.verify("com.ninemoonsmusic.dbmeter", 17L, cert, "com.ninemoonsmusic.dbmeter", 16L, cert, sha, sha)
+                is ApkVerificationResult.Valid
+        )
+
+        // Invalid / null archive package name rejected
+        val invalidApk = ApkVerificationPolicy.verify(null, 17L, cert, "com.ninemoonsmusic.dbmeter", 16L, cert, sha, sha)
+        assertTrue(invalidApk is ApkVerificationResult.Rejected)
+    }
+
+    @Test
+    fun releaseNotesParser_stripsMarkdownAndExcludesMetadataAndHandlesMissingOrMalformed() {
+        val rawBody = """
+            # dB Meter – Sound Level v1.3.5 (Build 17)
+
+            - **Version Name:** `1.3.5`
+            - **Version Code:** `17`
+            - **Package Name:** `com.ninemoonsmusic.dbmeter`
+            - **SHA-256:** `52B570EACCA6264A98CE20784472181B109747B540D594EE880F64FD5FBF54B8`
+
+            ### NEW
+            - Brand-new **Liquid Glass** adaptive launcher icon and `About` branding
+            - Check [Release Page](https://github.com/Abhirup-Sahoo/db-meter-sound-level) for details
+
+            ### IMPROVED
+            - Faster _dock_ transitions
+
+            ### FIXED
+            - Eliminated \"stale\" cache mismatch
+        """.trimIndent()
+
+        val (newItems, improvedItems, fixedItems) = AppUpdateInfo.parseReleaseNotes(rawBody)
+        assertEquals(2, newItems.size)
+        assertFalse(newItems.any { it.contains("Version Name", ignoreCase = true) || it.contains("**") || it.contains("`") })
+        assertTrue(newItems[0].contains("Brand-new Liquid Glass adaptive launcher icon and About branding"))
+        assertTrue(newItems[1].contains("Check Release Page for details"))
+        assertEquals(listOf("Faster _dock_ transitions"), improvedItems)
+        assertEquals(listOf("Eliminated \"stale\" cache mismatch"), fixedItems)
+
+        // Missing & malformed JSON manifest notes return clean empty lists
+        val emptyNotes = AppUpdateInfo.parseReleaseNotes("")
+        assertTrue(emptyNotes.first.isEmpty() && emptyNotes.second.isEmpty() && emptyNotes.third.isEmpty())
+        val rawJsonNotes = AppUpdateInfo.parseReleaseNotes("""{"versionCode": 17, "bad": true}""")
+        assertTrue(rawJsonNotes.first.isEmpty() && rawJsonNotes.second.isEmpty() && rawJsonNotes.third.isEmpty())
+        assertNull(AppUpdateInfo.fromJson("{not-json"))
+        assertEquals(GitHubReleasesParseResult.InvalidJson, AppUpdateInfo.fromGitHubReleasesJson("{bad", "Release", 15, "1.3.0"))
+    }
+
+    @Test
+    fun downloadCoordinatorAndMonotonicTracker_preventDuplicatesAndBackwardJumps() {
+        val coordinator = DownloadSessionCoordinator()
+        val s1 = coordinator.tryStart("17:https://example.com/v1.3.5.apk")
+        assertNotNull(s1)
+        // Duplicate download attempt rejected cleanly while active
+        assertNull(coordinator.tryStart("17:https://example.com/v1.3.5.apk"))
+
+        assertEquals(93, coordinator.acceptProgress(s1!!, 93))
+        // Backward jump from 93 -> 59 is clamped cleanly to 93
+        assertEquals(93, coordinator.acceptProgress(s1, 59))
+        coordinator.finish(s1)
+
+        // Explicit retry creates a fresh session that starts from 0 while ignoring stale s1 callbacks
+        val s2 = coordinator.tryStart("17:https://example.com/v1.3.5.apk")
+        assertNotNull(s2)
+        assertNull(coordinator.acceptProgress(s1, 80))
+        assertEquals(12, coordinator.acceptProgress(s2!!, 12))
+        coordinator.finish(s2)
+
+        val tracker = MonotonicProgressTracker()
+        assertEquals(40, tracker.update(400L, 1000L)?.percent)
+        assertEquals(93, tracker.update(930L, 1000L)?.percent)
+        assertNull(tracker.update(590L, 1000L))
+        assertEquals(100, tracker.update(1000L, 1000L)?.percent)
+
+        val unknownLenTracker = MonotonicProgressTracker()
+        val snap = unknownLenTracker.update(256_000L, -1L)
+        assertTrue(snap != null && snap.isIndeterminate && snap.bytesDownloaded == 256_000L)
     }
 }

@@ -288,6 +288,12 @@ fun AnalyticsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
+        if (com.ninemoonsmusic.dbmeter.data.ads.AdsManager.isAdsEnabled()) {
+            com.ninemoonsmusic.dbmeter.ui.components.AnalyticsNativeAdCard(
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+        }
+
         // Export Report Action
         GlassButton(
             onClick = { onExportSession(uiState.selectedSessionId) },
