@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.NoCell
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -125,6 +126,14 @@ fun PrivacyPolicyScreen(
             title = "4. Advertising SDK, Consent & Updates",
             description = "The app displays Google AdMob banner (History) and native (Analytics) ads outside live Meter measurements and never adds third-party behavioral analytics SDKs. Google AdMob and Google UMP may process device identifiers, IP-based coarse location, and consent state in accordance with your privacy choices. Where required by regional law, you can manage or withdraw consent below.",
             icon = Icons.Default.NoCell
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        PrivacyPointLiquidCard(
+            title = "5. Global Sound News Public Feeds",
+            description = "When you open Global Sound News, the app fetches verified public RSS and Atom feeds over HTTPS and caches short summaries locally for offline reading. Global Sound News never requests location permissions, never accesses your microphone, requires no user account, and performs no personal tracking.",
+            icon = Icons.Default.Public
         )
 
         if (isPrivacyOptionsRequired && activity != null) {

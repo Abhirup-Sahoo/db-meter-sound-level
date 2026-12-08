@@ -2,6 +2,7 @@ package com.ninemoonsmusic.dbmeter.data.ads
 
 import android.app.Activity
 import android.content.Context
+import android.util.Log
 import android.view.ViewGroup
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdLoader
@@ -23,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -55,7 +57,9 @@ object AdMobPolicy {
         bannerUnitId: String = BuildConfig.ADMOB_BANNER_AD_UNIT_ID,
         nativeUnitId: String = BuildConfig.ADMOB_NATIVE_AD_UNIT_ID
     ): Boolean {
-        return enableAdsFlag && bannerUnitId.isNotBlank() && nativeUnitId.isNotBlank()
+        return enableAdsFlag &&
+            AdMobDiagnosticsClassifier.isWellFormedUnitId(bannerUnitId) &&
+            AdMobDiagnosticsClassifier.isWellFormedUnitId(nativeUnitId)
     }
 
     fun isTestAdMode(
@@ -82,15 +86,19 @@ object AdMobPolicy {
 }
 
 /**
- * Central lifecycle-safe Google Mobile Ads + UMP Consent coordinator.
+ * Central lifecycle-safe Google Mobile Ads + UMP Consent coordinator with developer diagnostics.
  *
  * - Debug builds serve Google's official sample/test IDs with `"Test Ad"` indicators.
- * - Release builds serve configured production AdMob IDs without test badges, while still honoring
- *   registered physical test device hashes (`RequestConfiguration.setTestDeviceIds`).
- * - Requests UMP consent before initializing SDK or loading ads; tracks privacy options requirement.
+ * - Release builds serve configured production AdMob IDs from untracked `local.properties`,
+ *   failing safely if any required ID is absent.
+ * - Requests UMP consent before initializing SDK or loading ads; tracks privacy options state.
+ * - Avoids continuous retry hammering on NO_FILL via explicit retry cooldown windows.
  * - Retains strictly `applicationContext` to eliminate `Activity` memory leaks.
  */
 object AdsManager {
+
+    private const val TAG = "AdMobDiag"
+    private const val RETRY_COOLDOWN_MS = 60_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sdkInitialized = AtomicBoolean(false)
@@ -116,11 +124,52 @@ object AdsManager {
     )
     val nativeState: StateFlow<NativeAdState> = _nativeState.asStateFlow()
 
+    private val initialBannerUnit = BuildConfig.ADMOB_BANNER_AD_UNIT_ID
+    private val initialNativeUnit = BuildConfig.ADMOB_NATIVE_AD_UNIT_ID
+    private val initialEnabled = AdMobPolicy.isAdsEnabled()
+    private val initialDiagCode = if (initialEnabled) AdDiagnosticCode.SDK_NOT_INITIALIZED else AdDiagnosticCode.ADS_DISABLED
+
+    private val _diagnostics = MutableStateFlow(
+        AdMobDiagnosticsSnapshot(
+            buildTypeLabel = BuildConfig.BUILD_TYPE,
+            isAdsEnabled = initialEnabled,
+            isTestAdMode = AdMobPolicy.isTestAdMode(),
+            isSdkInitialized = false,
+            adapterStatusSummary = if (initialEnabled) "Awaiting UMP consent / MobileAds.initialize()" else "Ads disabled (no production IDs configured)",
+            consentStatusLabel = "UNKNOWN",
+            canRequestAds = false,
+            privacyOptionsRequired = false,
+            registeredTestDevicesCount = AdMobPolicy.parseTestDeviceIds().size,
+            bannerDiagnostic = AdFormatDiagnostic(
+                formatName = "Adaptive Banner (History)",
+                requestStatus = if (initialEnabled) "Idle" else "Disabled",
+                diagnosticCode = initialDiagCode,
+                usingTestAdUnit = AdMobDiagnosticsClassifier.isGoogleDemoUnit(initialBannerUnit),
+                adUnitSummary = AdMobDiagnosticsClassifier.redactUnitId(initialBannerUnit)
+            ),
+            nativeDiagnostic = AdFormatDiagnostic(
+                formatName = "Native Advanced (Analytics)",
+                requestStatus = if (initialEnabled) "Idle" else "Disabled",
+                diagnosticCode = initialDiagCode,
+                usingTestAdUnit = AdMobDiagnosticsClassifier.isGoogleDemoUnit(initialNativeUnit),
+                adUnitSummary = AdMobDiagnosticsClassifier.redactUnitId(initialNativeUnit)
+            ),
+            accountEligibility = AccountEligibilityAssessment()
+        )
+    )
+    val diagnostics: StateFlow<AdMobDiagnosticsSnapshot> = _diagnostics.asStateFlow()
+
     @Volatile
     private var cachedBannerAdView: AdView? = null
 
     @Volatile
     private var lastBannerWidthDp: Int = 0
+
+    @Volatile
+    private var lastBannerFailureMs: Long = 0L
+
+    @Volatile
+    private var lastNativeFailureMs: Long = 0L
 
     @Volatile
     private var activeNativeAd: NativeAd? = null
@@ -157,16 +206,20 @@ object AdsManager {
                     consentFlowStarted.set(false)
                     return@requestConsentInfoUpdate
                 }
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
                     consentFlowStarted.set(false)
+                    if (formError != null) {
+                        Log.w(TAG, "UMP form result: ${formError.errorCode} ${formError.message}")
+                    }
                     updateConsentFlags(consentInfo)
                     if (consentInfo.canRequestAds()) {
                         initializeMobileAdsIfConsented(appContext)
                     }
                 }
             },
-            {
+            { requestError ->
                 consentFlowStarted.set(false)
+                Log.w(TAG, "UMP consent update error: ${requestError.errorCode} ${requestError.message}")
                 updateConsentFlags(consentInfo)
                 if (consentInfo.canRequestAds()) {
                     initializeMobileAdsIfConsented(appContext)
@@ -189,9 +242,24 @@ object AdsManager {
     }
 
     private fun updateConsentFlags(consentInfo: ConsentInformation) {
-        _canRequestAds.value = consentInfo.canRequestAds()
-        _isPrivacyOptionsRequired.value =
+        val canRequest = consentInfo.canRequestAds()
+        val privacyRequired =
             consentInfo.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+        val consentLabel = when (consentInfo.consentStatus) {
+            ConsentInformation.ConsentStatus.OBTAINED -> "OBTAINED"
+            ConsentInformation.ConsentStatus.REQUIRED -> "REQUIRED"
+            ConsentInformation.ConsentStatus.NOT_REQUIRED -> "NOT_REQUIRED"
+            else -> "UNKNOWN"
+        }
+        _canRequestAds.value = canRequest
+        _isPrivacyOptionsRequired.value = privacyRequired
+        _diagnostics.update { snap ->
+            snap.copy(
+                consentStatusLabel = consentLabel,
+                canRequestAds = canRequest,
+                privacyOptionsRequired = privacyRequired
+            )
+        }
     }
 
     private fun initializeMobileAdsIfConsented(appContext: Context) {
@@ -207,19 +275,57 @@ object AdsManager {
                         .build()
                     MobileAds.setRequestConfiguration(requestConfig)
                 }
-                MobileAds.initialize(appContext) {
+                MobileAds.initialize(appContext) { initStatus ->
                     sdkInitialized.set(true)
                     _isSdkReady.value = true
+                    val adaptersSummary = initStatus.adapterStatusMap.entries.joinToString("; ") { (name, status) ->
+                        val shortName = name.substringAfterLast('.')
+                        "$shortName=${status.initializationState.name}"
+                    }.ifBlank { "Initialized (no extra adapters)" }
+                    Log.i(
+                        TAG,
+                        "MobileAds initialized. build=${BuildConfig.BUILD_TYPE} adapters=[$adaptersSummary] " +
+                            "accountRestriction=${AccountEligibilityAssessment().preferredDistributionStore} (Limited Serving)"
+                    )
+                    _diagnostics.update { snap ->
+                        snap.copy(
+                            isSdkInitialized = true,
+                            adapterStatusSummary = adaptersSummary,
+                            bannerDiagnostic = if (snap.bannerDiagnostic.diagnosticCode == AdDiagnosticCode.SDK_NOT_INITIALIZED) {
+                                snap.bannerDiagnostic.copy(
+                                    diagnosticCode = AdDiagnosticCode.READY,
+                                    requestStatus = "Idle (SDK Ready)"
+                                )
+                            } else {
+                                snap.bannerDiagnostic
+                            },
+                            nativeDiagnostic = if (snap.nativeDiagnostic.diagnosticCode == AdDiagnosticCode.SDK_NOT_INITIALIZED) {
+                                snap.nativeDiagnostic.copy(
+                                    diagnosticCode = AdDiagnosticCode.READY,
+                                    requestStatus = "Idle (SDK Ready)"
+                                )
+                            } else {
+                                snap.nativeDiagnostic
+                            }
+                        )
+                    }
                 }
-            }.onFailure {
+            }.onFailure { err ->
                 sdkInitializing.set(false)
+                Log.e(TAG, "MobileAds.initialize failed: ${err.message}")
+                _diagnostics.update { snap ->
+                    snap.copy(
+                        isSdkInitialized = false,
+                        adapterStatusSummary = "Initialization error: ${err.message}"
+                    )
+                }
             }
         }
     }
 
     /**
      * Returns the shared cached [AdView] for the History screen without issuing duplicate requests
-     * when UMP consent permits requesting ads; returns null when disabled or consent not yet granted.
+     * or tight retry loops when NO_FILL/account restrictions occur.
      */
     fun acquireBannerAdView(context: Context, widthDp: Int): AdView? {
         if (!isAdsEnabled() || !_canRequestAds.value) return null
@@ -230,7 +336,8 @@ object AdsManager {
         val existing = cachedBannerAdView
         if (existing != null && lastBannerWidthDp == boundedWidth) {
             (existing.parent as? ViewGroup)?.removeView(existing)
-            if (_bannerState.value is BannerAdState.Failed) {
+            val nowMs = System.currentTimeMillis()
+            if (_bannerState.value is BannerAdState.Failed && (nowMs - lastBannerFailureMs) >= RETRY_COOLDOWN_MS) {
                 requestBannerLoad(existing)
             }
             return existing
@@ -247,10 +354,49 @@ object AdsManager {
             adListener = object : AdListener() {
                 override fun onAdLoaded() {
                     _bannerState.value = BannerAdState.Loaded
+                    val respSummary = responseInfo?.toString()?.take(320)
+                    _diagnostics.update { snap ->
+                        snap.copy(
+                            bannerDiagnostic = snap.bannerDiagnostic.copy(
+                                requestStatus = "Loaded",
+                                diagnosticCode = AdDiagnosticCode.READY,
+                                loadAdErrorCode = null,
+                                errorDomain = null,
+                                errorMessage = null,
+                                responseInfoSummary = respSummary,
+                                updatedAtMs = System.currentTimeMillis()
+                            )
+                        )
+                    }
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
+                    lastBannerFailureMs = System.currentTimeMillis()
+                    val code = AdMobDiagnosticsClassifier.classifyLoadAdError(
+                        errorCode = error.code,
+                        consentGranted = _canRequestAds.value,
+                        sdkInitialized = sdkInitialized.get(),
+                        errorMessage = error.message
+                    )
+                    Log.w(
+                        TAG,
+                        "Banner failed: code=${error.code} (${code.label}) domain=${error.domain} msg=${error.message}. " +
+                            "Note: Production serving is also gated by AdMob account review / Uptodown store eligibility."
+                    )
                     _bannerState.value = BannerAdState.Failed("Banner ad unavailable (${error.code})")
+                    _diagnostics.update { snap ->
+                        snap.copy(
+                            bannerDiagnostic = snap.bannerDiagnostic.copy(
+                                requestStatus = "Failed",
+                                diagnosticCode = code,
+                                loadAdErrorCode = error.code,
+                                errorDomain = error.domain,
+                                errorMessage = error.message,
+                                responseInfoSummary = error.responseInfo?.toString()?.take(320),
+                                updatedAtMs = lastBannerFailureMs
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -264,6 +410,14 @@ object AdsManager {
     private fun requestBannerLoad(adView: AdView) {
         if (_bannerState.value is BannerAdState.Loading || !_canRequestAds.value) return
         _bannerState.value = BannerAdState.Loading
+        _diagnostics.update { snap ->
+            snap.copy(
+                bannerDiagnostic = snap.bannerDiagnostic.copy(
+                    requestStatus = "Loading",
+                    updatedAtMs = System.currentTimeMillis()
+                )
+            )
+        }
         scope.launch {
             val request = AdRequest.Builder().build()
             withContext(Dispatchers.Main) {
@@ -278,34 +432,82 @@ object AdsManager {
         if (!isAdsEnabled() || !_canRequestAds.value) return
         val appContext = context.applicationContext
         initializeMobileAdsIfConsented(appContext)
+        val nowMs = System.currentTimeMillis()
         when (_nativeState.value) {
             is NativeAdState.Loading, is NativeAdState.Loaded -> return
+            is NativeAdState.Failed -> if ((nowMs - lastNativeFailureMs) < RETRY_COOLDOWN_MS) return
             else -> Unit
         }
 
         _nativeState.value = NativeAdState.Loading
+        _diagnostics.update { snap ->
+            snap.copy(
+                nativeDiagnostic = snap.nativeDiagnostic.copy(
+                    requestStatus = "Loading",
+                    updatedAtMs = nowMs
+                )
+            )
+        }
+
         scope.launch {
             val request = AdRequest.Builder().build()
-            val loader = AdLoader.Builder(appContext, BuildConfig.ADMOB_NATIVE_AD_UNIT_ID)
-                .forNativeAd { ad ->
-                    val previous = activeNativeAd
-                    activeNativeAd = ad
-                    previous?.destroy()
-                    _nativeState.value = NativeAdState.Loaded(ad)
-                }
-                .withAdListener(object : AdListener() {
-                    override fun onAdFailedToLoad(error: LoadAdError) {
-                        _nativeState.value = NativeAdState.Failed("Native ad unavailable (${error.code})")
-                    }
-                })
-                .withNativeAdOptions(
-                    NativeAdOptions.Builder()
-                        .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_RIGHT)
-                        .build()
-                )
-                .build()
-
             withContext(Dispatchers.Main) {
+                val loader = AdLoader.Builder(appContext, BuildConfig.ADMOB_NATIVE_AD_UNIT_ID)
+                    .forNativeAd { ad ->
+                        val previous = activeNativeAd
+                        activeNativeAd = ad
+                        previous?.destroy()
+                        _nativeState.value = NativeAdState.Loaded(ad)
+                        _diagnostics.update { snap ->
+                            snap.copy(
+                                nativeDiagnostic = snap.nativeDiagnostic.copy(
+                                    requestStatus = "Loaded",
+                                    diagnosticCode = AdDiagnosticCode.READY,
+                                    loadAdErrorCode = null,
+                                    errorDomain = null,
+                                    errorMessage = null,
+                                    responseInfoSummary = ad.responseInfo?.toString()?.take(320),
+                                    updatedAtMs = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                    }
+                    .withAdListener(object : AdListener() {
+                        override fun onAdFailedToLoad(error: LoadAdError) {
+                            lastNativeFailureMs = System.currentTimeMillis()
+                            val code = AdMobDiagnosticsClassifier.classifyLoadAdError(
+                                errorCode = error.code,
+                                consentGranted = _canRequestAds.value,
+                                sdkInitialized = sdkInitialized.get(),
+                                errorMessage = error.message
+                            )
+                            Log.w(
+                                TAG,
+                                "Native failed: code=${error.code} (${code.label}) domain=${error.domain} msg=${error.message}."
+                            )
+                            _nativeState.value = NativeAdState.Failed("Native ad unavailable (${error.code})")
+                            _diagnostics.update { snap ->
+                                snap.copy(
+                                    nativeDiagnostic = snap.nativeDiagnostic.copy(
+                                        requestStatus = "Failed",
+                                        diagnosticCode = code,
+                                        loadAdErrorCode = error.code,
+                                        errorDomain = error.domain,
+                                        errorMessage = error.message,
+                                        responseInfoSummary = error.responseInfo?.toString()?.take(320),
+                                        updatedAtMs = lastNativeFailureMs
+                                    )
+                                )
+                            }
+                        }
+                    })
+                    .withNativeAdOptions(
+                        NativeAdOptions.Builder()
+                            .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_RIGHT)
+                            .build()
+                    )
+                    .build()
+
                 loader.loadAd(request)
             }
         }

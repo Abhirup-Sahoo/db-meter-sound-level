@@ -22,9 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -124,12 +126,19 @@ fun HistoryBannerAdCard(modifier: Modifier = Modifier) {
             }
         }
     } else {
-        // Silent 1dp off-opacity preloader host so AdView initializes without showing an empty black box
+        // Silent zero-height preloader host giving AdView natural adaptive height so AdMob never rejects 1dp constraint
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
                 .alpha(0f)
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(
+                        constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+                    )
+                    layout(placeable.width, 0) {
+                        placeable.place(0, 0)
+                    }
+                }
         ) {
             bannerHost()
         }

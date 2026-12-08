@@ -13,6 +13,9 @@ A native Android sound pressure level (SPL) measurement application built with *
 ## Features
 
 - **Real-Time Acoustic Engine:** Captures 16-bit PCM mono audio across candidate sample rates (`44.1 kHz` primary with fallback rates), computing instantaneous RMS levels, selectable IEC 61672-1 exponential time-weighting (**Fast 125 ms** / **Slow 1000 ms**), and selectable frequency weighting (**Z-Weighted Flat** / **A-Weighted dBA**) entirely in RAM.
+- **Premium Cold-Start Launch Intro:** Plays the approved 1080×1920 Liquid Glass acoustic MP4 animation (`res/raw/intro_animation.mp4`) on cold launch with an instant dark-navy poster frame, **Skip Intro** pill, reduced-motion handling, background/orientation replay guards, and automatic fallback to a 4-stage native Compose Liquid Glass animated gauge if decoding fails.
+- **Global Sound News:** Dedicated acoustic, noise-pollution, hearing-health, and audio-technology RSS/Atom aggregator sourcing 10 verified HTTPS feeds with topic filtering, HTML sanitization, canonical deduplication, local offline JSON cache (`6h` TTL), WorkManager background refresh (`12h`), and external browser source attribution links.
+- **Google AdMob & UMP Integration:** Strictly separates Google official demo units and `"Test Ad"` badges in `debug` from `local.properties`-injected production IDs in `release` (`0.dp` collapse on no-fill, AdMob Native Ad Validator clean, zero ads during live Meter measurement), plus debug-only Developer AdMob Diagnostics.
 - **Advanced Noise Analytics:** Computes logarithmic energy-averaged `LAeq`, `Lmin`, `Lmax`, duration-weighted exceedance percentiles (`L10`, `L50`, `L90`), peak level, exposure timeline graphs, and side-by-side session comparisons.
 - **Live FFT Frequency Analyzer:** Real-time preallocated Hann-windowed Radix-2 FFT (`1024` / `2048` / `4096` bins) with Nyquist-clamped logarithmic frequency plot, parabolic peak cursor, Bass/Mid/Treble band readouts, and Freeze/Resume controls.
 - **PDF & CSV Document Export:** Exports multi-page A4 `PdfDocument` reports and streaming UTF-8 RFC-4180 CSVs (Current Session, Historical Session, or Summary) via Android's Storage Access Framework (`ACTION_CREATE_DOCUMENT`) with zero broad storage permissions.
@@ -37,14 +40,14 @@ A native Android sound pressure level (SPL) measurement application built with *
 | Local Persistence | AndroidX DataStore Preferences (`1.1.1`) + local `.jsonl` sampled dB timelines |
 | Build System | Gradle `8.7` / Android Gradle Plugin `8.5.2` / JVM `17` |
 | Benchmarking | AndroidX Macrobenchmark (`:benchmark` module with `benchmark-macro-junit4:1.3.4`) |
-| Testing | JUnit 4 (`72` JVM unit tests across 15 classes) & AndroidX JUnit4 (`5` instrumented tests) |
+| Testing | JUnit 4 (`85` JVM unit tests across 17 classes) & AndroidX JUnit4 (`9` on-device instrumented tests) |
 
 ---
 
 ## Android Requirements & Liquid Glass Compatibility
 
 - **Application ID:** `com.ninemoonsmusic.dbmeter`
-- **Current Version:** `1.3.5` (`versionCode = 17`, Release Channel: `Release`)
+- **Current Version:** `1.4.0` (`versionCode = 18`, Release Channel: `Release`)
 - **Minimum SDK:** Android `7.0` Nougat (API `24`)
 - **Compile / Target SDK:** Android `17` (API `37`)
 - **Supported ABIs:** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`
@@ -65,7 +68,7 @@ A native Android sound pressure level (SPL) measurement application built with *
 | :--- | :--- |
 | `android.permission.RECORD_AUDIO` | Requested explicitly when measurement starts to read PCM samples into volatile RAM. Audio is never written to disk, recorded, or transmitted. |
 | `android.permission.VIBRATE` | Used only when high-noise threshold haptic vibration alerts are enabled. |
-| `android.permission.INTERNET` & `ACCESS_NETWORK_STATE` | Used for querying the official GitHub Releases API (`api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level/releases`) over HTTPS, loading Google Mobile Ads on History & Analytics, and Google UMP consent checks where required. |
+| `android.permission.INTERNET` & `ACCESS_NETWORK_STATE` | Used for querying the official GitHub Releases API (`api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level/releases`), fetching public Global Sound News RSS/Atom feeds over HTTPS, loading Google Mobile Ads on History & Analytics, and Google UMP consent checks where required. |
 | `android.permission.REQUEST_INSTALL_PACKAGES` | Used only when the user explicitly confirms installing a signature-verified release APK via `FileProvider`. |
 
 No location tracking, audio recording uploads, or custom third-party analytics SDKs exist in the application.

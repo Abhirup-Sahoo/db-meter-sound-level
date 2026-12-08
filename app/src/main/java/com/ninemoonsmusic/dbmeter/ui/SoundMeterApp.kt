@@ -22,14 +22,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.ui.components.AppUpdateDialog
 import com.ninemoonsmusic.dbmeter.ui.components.GlassNavigationBar
 import com.ninemoonsmusic.dbmeter.ui.components.GlassTopBar
 import com.ninemoonsmusic.dbmeter.ui.glass.*
+import com.ninemoonsmusic.dbmeter.ui.intro.StartupIntroOverlay
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 import com.ninemoonsmusic.dbmeter.ui.screens.*
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.AnalyticsViewModel
@@ -38,7 +42,9 @@ import com.ninemoonsmusic.dbmeter.ui.viewmodel.ExportViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.FrequencyAnalyzerViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.HistoryViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.MeterViewModel
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.NewsDetailViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SettingsViewModel
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.SoundNewsViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
 import com.ninemoonsmusic.dbmeter.widget.SoundWidgetContract
 
@@ -52,7 +58,9 @@ fun SoundMeterApp(
     updateViewModel: UpdateViewModel = viewModel(),
     widgetAction: String? = null,
     widgetActionNonce: Int = 0,
-    onWidgetActionConsumed: () -> Unit = {}
+    onWidgetActionConsumed: () -> Unit = {},
+    showStartupIntro: Boolean = false,
+    onStartupIntroFinished: () -> Unit = {}
 ) {
     val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -67,10 +75,15 @@ fun SoundMeterApp(
     ) {
         // Avoid building and immediately tearing down heavy NavHost/AGSL trees before DataStore emits
         if (!updateUiState.isPrefsLoaded) {
-            AmbientGlassBackground(
-                dark = darkTheme,
-                modifier = Modifier.fillMaxSize()
-            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                AmbientGlassBackground(
+                    dark = darkTheme,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (showStartupIntro) {
+                    StartupIntroOverlay(onFinished = onStartupIntroFinished)
+                }
+            }
             return@CompositionLocalProvider
         }
 
@@ -84,6 +97,9 @@ fun SoundMeterApp(
                 WhatsNewScreen(
                     onContinue = { updateViewModel.acknowledgeCurrentVersion() }
                 )
+                if (showStartupIntro) {
+                    StartupIntroOverlay(onFinished = onStartupIntroFinished)
+                }
             }
             return@CompositionLocalProvider
         }
@@ -91,6 +107,8 @@ fun SoundMeterApp(
         val analyticsViewModel: AnalyticsViewModel = viewModel()
         val frequencyAnalyzerViewModel: FrequencyAnalyzerViewModel = viewModel()
         val exportViewModel: ExportViewModel = viewModel()
+        val soundNewsViewModel: SoundNewsViewModel = viewModel()
+        val newsDetailViewModel: NewsDetailViewModel = viewModel()
 
         val navController = rememberNavController()
         val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -141,10 +159,16 @@ fun SoundMeterApp(
             Screen.About.route -> Screen.About
             Screen.Privacy.route -> Screen.Privacy
             Screen.WhatsNew.route -> Screen.WhatsNew
-            else -> Screen.Meter
+            Screen.SoundNews.route -> Screen.SoundNews
+            Screen.AdMobDiagnostics.route -> Screen.AdMobDiagnostics
+            else -> if (currentRoute.startsWith("news_detail/")) Screen.NewsDetail else Screen.Meter
         }
 
-        val hideBars = currentRoute == Screen.Privacy.route || currentRoute == Screen.WhatsNew.route
+        val hideBars = currentRoute == Screen.Privacy.route ||
+            currentRoute == Screen.WhatsNew.route ||
+            currentRoute == Screen.SoundNews.route ||
+            currentRoute == Screen.AdMobDiagnostics.route ||
+            currentRoute.startsWith("news_detail/")
         val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         // Floating dock (64.dp) + vertical dock margin (16.dp) + system gesture/nav inset + breathing room (14.dp)
         val dockClearance = navBarBottomInset + 94.dp
@@ -244,9 +268,46 @@ fun SoundMeterApp(
                                 onNavigateToPrivacy = {
                                     navController.navigate(Screen.Privacy.route)
                                 },
+                                onNavigateToNews = {
+                                    navController.navigate(Screen.SoundNews.route)
+                                },
+                                onNavigateToAdDiagnostics = {
+                                    if (BuildConfig.DEBUG) {
+                                        navController.navigate(Screen.AdMobDiagnostics.route)
+                                    }
+                                },
                                 updateViewModel = updateViewModel,
                                 bottomClearance = dockClearance
                             )
+                        }
+                        composable(Screen.SoundNews.route) {
+                            NewsScreen(
+                                newsViewModel = soundNewsViewModel,
+                                newsDetailViewModel = newsDetailViewModel,
+                                onNavigateBack = { navController.popBackStack() },
+                                onOpenArticle = { article ->
+                                    newsDetailViewModel.setArticle(article)
+                                    navController.navigate(Screen.NewsDetail.routeFor(article.id))
+                                }
+                            )
+                        }
+                        composable(
+                            route = Screen.NewsDetail.route,
+                            arguments = listOf(navArgument("articleId") { type = NavType.StringType })
+                        ) { backStackEntry ->
+                            val articleId = backStackEntry.arguments?.getString("articleId").orEmpty()
+                            NewsDetailScreen(
+                                articleId = articleId,
+                                viewModel = newsDetailViewModel,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
+                        if (BuildConfig.DEBUG) {
+                            composable(Screen.AdMobDiagnostics.route) {
+                                AdMobDiagnosticsScreen(
+                                    onNavigateBack = { navController.popBackStack() }
+                                )
+                            }
                         }
                         composable(Screen.Privacy.route) {
                             PrivacyPolicyScreen(
@@ -265,7 +326,7 @@ fun SoundMeterApp(
             }
 
             // Layer 2: Floating Liquid Glass Bottom Navigation Dock
-            if (!hideBars) {
+            if (!hideBars && !showStartupIntro) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -283,11 +344,18 @@ fun SoundMeterApp(
                     )
                 }
             }
+
+            if (showStartupIntro) {
+                StartupIntroOverlay(
+                    onFinished = onStartupIntroFinished,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         // In-App Update Notification Dialog
         val availableUpdate = updateUiState.updateAvailable
-        if (availableUpdate != null && updateUiState.showUpdateDialog) {
+        if (!showStartupIntro && availableUpdate != null && updateUiState.showUpdateDialog) {
             AppUpdateDialog(
                 updateInfo = availableUpdate,
                 installedVersionCode = updateUiState.installedVersionCode,

@@ -24,6 +24,7 @@ import com.ninemoonsmusic.dbmeter.data.ads.AdsManager
 import com.ninemoonsmusic.dbmeter.data.audio.AudioCaptureManager
 import com.ninemoonsmusic.dbmeter.data.audio.AudioMeterState
 import com.ninemoonsmusic.dbmeter.ui.SoundMeterApp
+import com.ninemoonsmusic.dbmeter.ui.intro.StartupIntroSession
 import com.ninemoonsmusic.dbmeter.ui.theme.SoundDbMeterTheme
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.CalibrationViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.HistoryViewModel
@@ -43,11 +44,16 @@ class MainActivity : ComponentActivity() {
 
     private var pendingWidgetAction by mutableStateOf<String?>(null)
     private var widgetActionNonce by mutableIntStateOf(0)
+    private var showStartupIntro by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         captureWidgetAction(intent)
+        showStartupIntro = StartupIntroSession.tryClaimColdStartIntro(
+            hasSavedInstanceState = savedInstanceState != null,
+            hasWidgetLaunchAction = pendingWidgetAction != null
+        )
         AdsManager.requestConsentAndInitialize(this)
         lifecycleScope.launch(Dispatchers.IO) {
             SoundWidgetUpdater.schedulePeriodicRefresh(applicationContext)
@@ -93,7 +99,9 @@ class MainActivity : ComponentActivity() {
                         updateViewModel = updateViewModel,
                         widgetAction = pendingWidgetAction,
                         widgetActionNonce = widgetActionNonce,
-                        onWidgetActionConsumed = { pendingWidgetAction = null }
+                        onWidgetActionConsumed = { pendingWidgetAction = null },
+                        showStartupIntro = showStartupIntro,
+                        onStartupIntroFinished = { showStartupIntro = false }
                     )
                 }
             }

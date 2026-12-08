@@ -1,0 +1,121 @@
+package com.ninemoonsmusic.dbmeter.ui.viewmodel
+
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.ninemoonsmusic.dbmeter.data.news.NewsRefreshWorker
+import com.ninemoonsmusic.dbmeter.data.news.SoundNewsRepository
+import com.ninemoonsmusic.dbmeter.domain.news.NewsArticle
+import com.ninemoonsmusic.dbmeter.domain.news.NewsCategory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class SoundNewsUiState(
+    val allArticles: List<NewsArticle> = emptyList(),
+    val selectedCategory: NewsCategory? = null,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val isOffline: Boolean = false,
+    val fromCache: Boolean = false,
+    val errorMessage: String? = null,
+    val lastUpdatedMs: Long = 0L,
+    val succeededSources: Int = 0,
+    val failedSources: Int = 0
+) {
+    val filteredArticles: List<NewsArticle>
+        get() = if (selectedCategory == null) {
+            allArticles
+        } else {
+            allArticles.filter { it.category == selectedCategory }
+        }
+
+    val featuredArticle: NewsArticle?
+        get() = filteredArticles.firstOrNull()
+
+    val latestArticles: List<NewsArticle>
+        get() = if (filteredArticles.size > 1) filteredArticles.drop(1) else emptyList()
+}
+
+class SoundNewsViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = SoundNewsRepository(application)
+
+    private val _uiState = MutableStateFlow(SoundNewsUiState(isLoading = true))
+    val uiState: StateFlow<SoundNewsUiState> = _uiState.asStateFlow()
+
+    private var hasInitialized = false
+
+    fun ensureLoaded() {
+        if (hasInitialized) return
+        hasInitialized = true
+        viewModelScope.launch(Dispatchers.IO) {
+            NewsRefreshWorker.schedulePeriodicRefresh(getApplication())
+            val cached = repository.getCachedArticles()
+            if (cached != null && cached.articles.isNotEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        allArticles = cached.articles,
+                        fromCache = true,
+                        isOffline = !isNetworkConnected(),
+                        isLoading = cached.isExpired,
+                        lastUpdatedMs = cached.lastUpdatedMs
+                    )
+                }
+                if (!cached.isExpired) return@launch
+            }
+            fetchInternal(forceRefresh = true)
+        }
+    }
+
+    fun refresh() {
+        if (_uiState.value.isRefreshing || _uiState.value.isLoading) return
+        viewModelScope.launch(Dispatchers.IO) {
+            fetchInternal(forceRefresh = true)
+        }
+    }
+
+    fun selectCategory(category: NewsCategory?) {
+        _uiState.update { it.copy(selectedCategory = category) }
+    }
+
+    private suspend fun fetchInternal(forceRefresh: Boolean) {
+        val hadArticles = _uiState.value.allArticles.isNotEmpty()
+        _uiState.update {
+            it.copy(
+                isLoading = !hadArticles,
+                isRefreshing = hadArticles,
+                isOffline = !isNetworkConnected(),
+                errorMessage = null
+            )
+        }
+        val outcome = repository.loadNews(forceRefresh = forceRefresh)
+        _uiState.update {
+            it.copy(
+                allArticles = outcome.articles,
+                isLoading = false,
+                isRefreshing = false,
+                isOffline = outcome.isOfflineOrNetworkError || !isNetworkConnected(),
+                fromCache = outcome.fromCache,
+                errorMessage = outcome.message,
+                lastUpdatedMs = outcome.lastUpdatedMs,
+                succeededSources = outcome.succeededSources,
+                failedSources = outcome.failedSources
+            )
+        }
+    }
+
+    private fun isNetworkConnected(): Boolean {
+        val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val activeNetwork = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+}

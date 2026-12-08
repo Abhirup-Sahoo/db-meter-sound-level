@@ -1,6 +1,7 @@
 package com.ninemoonsmusic.dbmeter.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -19,6 +20,11 @@ sealed class Screen(
     data object About : Screen("about", "About", Icons.Default.Info)
     data object Privacy : Screen("privacy", "Privacy Policy", Icons.Default.PrivacyTip)
     data object WhatsNew : Screen("whats_new", "What's New", Icons.Default.NewReleases)
+    data object SoundNews : Screen("sound_news", "Global Sound News", Icons.Default.Public)
+    data object NewsDetail : Screen("news_detail/{articleId}", "Article Summary", Icons.AutoMirrored.Filled.Article) {
+        fun routeFor(articleId: String): String = "news_detail/$articleId"
+    }
+    data object AdMobDiagnostics : Screen("admob_diagnostics", "AdMob Diagnostics", Icons.Default.BugReport)
 
     companion object {
         val bottomNavItems: List<Screen>

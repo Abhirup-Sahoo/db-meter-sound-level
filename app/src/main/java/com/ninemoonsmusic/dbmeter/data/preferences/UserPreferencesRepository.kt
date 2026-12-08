@@ -36,6 +36,7 @@ class UserPreferencesRepository(private val context: Context) {
         val UPDATE_CHANNEL = stringPreferencesKey("update_channel")
         val WEIGHTING_MODE = stringPreferencesKey("weighting_mode")
         val HIDE_WIDGET_MEASUREMENTS = booleanPreferencesKey("hide_widget_measurements")
+        val DATA_SCHEMA_VERSION = intPreferencesKey("data_schema_version")
     }
 
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data
@@ -168,13 +169,21 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     /**
-     * One-time non-destructive migration cleaning up deprecated user-editable update URLs
-     * without affecting calibration, history, themes, or alert settings.
+     * Non-destructive upgrade migration: removes deprecated keys and records schema v2
+     * while preserving all calibration offsets, alerts, weighting, themes, and sessions.
      */
     suspend fun clearLegacyUpdateSourceUrl() {
         context.dataStore.edit { preferences ->
             preferences.remove(PreferenceKeys.LEGACY_UPDATE_SOURCE_URL)
+            val existingSchema = preferences[PreferenceKeys.DATA_SCHEMA_VERSION] ?: 1
+            if (existingSchema < CURRENT_DATA_SCHEMA_VERSION) {
+                preferences[PreferenceKeys.DATA_SCHEMA_VERSION] = CURRENT_DATA_SCHEMA_VERSION
+            }
         }
+    }
+
+    companion object {
+        const val CURRENT_DATA_SCHEMA_VERSION = 2
     }
 
     suspend fun updateUpdateChannel(channel: String) {

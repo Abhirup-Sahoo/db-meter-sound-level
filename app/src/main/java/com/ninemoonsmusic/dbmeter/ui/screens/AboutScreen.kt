@@ -9,9 +9,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Warning
@@ -43,6 +45,8 @@ import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
 @Composable
 fun AboutScreen(
     onNavigateToPrivacy: () -> Unit,
+    onNavigateToNews: () -> Unit,
+    onNavigateToAdDiagnostics: () -> Unit = {},
     modifier: Modifier = Modifier,
     updateViewModel: UpdateViewModel = viewModel(),
     bottomClearance: Dp = 120.dp
@@ -102,6 +106,47 @@ fun AboutScreen(
                             fontWeight = FontWeight.Bold,
                             color = ElectricCyan,
                             letterSpacing = 0.2.sp
+                        )
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Global Sound News Entry Card
+        LiquidAboutCard(
+            title = "Global Sound News",
+            icon = Icons.Default.Public
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Stay informed on global environmental noise policies, acoustic research, hearing health exposure advisories, and audio technology breakthroughs from verified public RSS/Atom sources.",
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                GlassButton(
+                    onClick = onNavigateToNews,
+                    isPrimary = true,
+                    accentColor = ElectricCyan,
+                    cornerRadius = GlassTokens.ButtonRadius,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Public,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "OPEN GLOBAL SOUND NEWS",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            color = Color.White
                         )
                     )
                 }
@@ -326,10 +371,35 @@ fun AboutScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    text = "dB Meter – Sound Level is developed by Nine Moons Music. The application requires internet connectivity solely to check for in-app software updates and release notes. All sound level measurements operate strictly on-device in volatile RAM and are never recorded, analyzed for speech, or transmitted.",
+                    text = "dB Meter – Sound Level is developed by Nine Moons Music. The application uses internet access to check for software updates, fetch optional Global Sound News public RSS feeds, and handle Google AdMob / UMP consent outside live measurement. All sound level measurements operate strictly on-device in volatile RAM and are never recorded, analyzed for speech, or transmitted.",
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (BuildConfig.DEBUG) {
+                    GlassButton(
+                        onClick = onNavigateToAdDiagnostics,
+                        isPrimary = false,
+                        cornerRadius = 18.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BugReport,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = ElectricCyan
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "ADMOB DEVELOPER DIAGNOSTICS",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        )
+                    }
+                }
                 GlassButton(
                     onClick = onNavigateToPrivacy,
                     isPrimary = true,

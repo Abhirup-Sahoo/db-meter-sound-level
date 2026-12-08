@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.0] - 2026-12-08 - PREMIUM STARTUP INTRO, GLOBAL SOUND NEWS & ADMOB DIAGNOSTICS (Build 18)
+
+### Added
+- **Premium Liquid Glass Startup Intro (`StartupIntroPolicy.kt`, `StartupIntroOverlay.kt`, `res/raw/intro_animation.mp4`):**
+  - Plays the approved `1080×1920` (`3.92s`) cold-start acoustic gauge MP4 animation over a dark-navy poster backdrop (`#080E1A`) with top-right **Skip Intro** pill, system reduced-motion support, and a 4-stage native Compose Liquid Glass animated fallback on missing/failed decoder playback.
+  - Guarded by `StartupIntroSession` + saved instance checks so it never replays on background resume, orientation change, or widget shortcut launches, and initializes DataStore / measurement / UMP consent concurrently.
+- **Global Sound News (`NewsModels.kt`, `SoundNewsSourceRegistry.kt`, `RssFeedParser.kt`, `NewsCacheManager.kt`, `SoundNewsRepository.kt`, `NewsRefreshWorker.kt`, `SoundNewsViewModel.kt`, `NewsDetailViewModel.kt`, `NewsScreen.kt`, `NewsDetailScreen.kt`):**
+  - Dedicated news hub accessible from **About** (keeping the 5-tab floating Liquid Glass bottom dock intact), covering 7 sound-focused categories across 10 live-verified HTTPS RSS/Atom feeds (`ScienceDaily Acoustics`, `ScienceDaily Hearing & Exposure`, `Phys.org Acoustics`, `Acoustics Today`, `Acoustical Society of America`, `Nature Acoustics`, `Mix Audio Technology`, `European Environment Agency`, `World Health Organization`, `CDC Public Health`).
+  - Topic relevance filtering, HTML/script sanitization, tracking-param canonical URL deduplication, offline disk JSON cache (`6h` TTL), conservative WorkManager `12h` periodic refresh, explicit offline/empty/error states (zero synthetic/fake stories), and external original-article attribution opening.
+- **Developer-Only AdMob & UMP Diagnostics (`AdMobDiagnostics.kt`, `AdMobDiagnosticsScreen.kt`):**
+  - Debug-only diagnostics screen and `[AdMobDiag]` structured logging distinguishing SDK initialization/adapters, UMP consent state, `LoadAdError` codes/messages, and Google Play Console / AdMob account & store-readiness blockers (Uptodown non-supported store restriction, account approval, payment setup).
+
+### Improved
+- **AdMob Adaptive Banner Preloader & Retry Cooldown (`GlassAdComponents.kt`, `AdsManager.kt`):**
+  - Replaced `1.dp` preloader constraint with a zero-height full-adaptive-height layout pass so Google Mobile Ads measures true adaptive banner bounds cleanly before reveal while occupying `0 px` visually until filled.
+  - Added `60s` failure retry cooldown to eliminate tight retry loops on `NO_FILL`, synced SDK-ready diagnostic states cleanly, and failed safely when production IDs are absent.
+- **Upgrade & Privacy Continuity (`UserPreferencesRepository.kt`, `PrivacyPolicyScreen.kt`, `ChangelogProvider.kt`):**
+  - Non-destructive `v1.4.0` (`versionCode = 18`) DataStore schema v2 tracking preserving all calibration offsets, alerts, weighting, themes, widget privacy settings, and `.jsonl` saved sessions; disclosed Global Sound News RSS access cleanly in Privacy Policy.
+
+---
+
 ## [1.3.5] - 2026-12-07 - NEW LOGO, TRANSLUCENT BOTTOM DOCK, ADMOB + UMP & UPDATER VERIFICATION FIX (Build 17)
 
 ### Added
