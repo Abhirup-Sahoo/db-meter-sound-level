@@ -9,14 +9,14 @@ import org.junit.Test
 class StartupIntroTest {
 
     @Test
-    fun resolvePlaybackMode_handlesVideoFallbackReducedMotionAndSkip() {
+    fun resolvePlaybackMode_handlesVideoFallbackReducedMotionWithoutSkip() {
+        assertFalse(IntroPlaybackMode.entries.any { it.name.contains("SKIP", ignoreCase = true) })
         assertEquals(
             IntroPlaybackMode.VIDEO,
             StartupIntroPolicy.resolvePlaybackMode(
                 hasVideoAsset = true,
                 decoderFailed = false,
-                reducedMotionEnabled = false,
-                userSkipped = false
+                reducedMotionEnabled = false
             )
         )
         assertEquals(
@@ -24,8 +24,7 @@ class StartupIntroTest {
             StartupIntroPolicy.resolvePlaybackMode(
                 hasVideoAsset = false,
                 decoderFailed = false,
-                reducedMotionEnabled = false,
-                userSkipped = false
+                reducedMotionEnabled = false
             )
         )
         assertEquals(
@@ -33,8 +32,7 @@ class StartupIntroTest {
             StartupIntroPolicy.resolvePlaybackMode(
                 hasVideoAsset = true,
                 decoderFailed = true,
-                reducedMotionEnabled = false,
-                userSkipped = false
+                reducedMotionEnabled = false
             )
         )
         assertEquals(
@@ -42,17 +40,7 @@ class StartupIntroTest {
             StartupIntroPolicy.resolvePlaybackMode(
                 hasVideoAsset = true,
                 decoderFailed = false,
-                reducedMotionEnabled = true,
-                userSkipped = false
-            )
-        )
-        assertEquals(
-            IntroPlaybackMode.SKIPPED,
-            StartupIntroPolicy.resolvePlaybackMode(
-                hasVideoAsset = true,
-                decoderFailed = false,
-                reducedMotionEnabled = false,
-                userSkipped = true
+                reducedMotionEnabled = true
             )
         )
     }

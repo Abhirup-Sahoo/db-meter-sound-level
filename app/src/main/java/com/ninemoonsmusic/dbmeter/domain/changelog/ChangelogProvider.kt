@@ -15,32 +15,30 @@ data class VersionChangelog(
 
 object ChangelogProvider {
     val CURRENT_VERSION_CHANGELOG = VersionChangelog(
-        versionName = "1.4.0",
-        versionCode = 18,
+        versionName = "1.4.5",
+        versionCode = 19,
         releaseChannel = "Release",
-        releaseDate = "December 8, 2026",
+        releaseDate = "December 9, 2026",
         categories = listOf(
             ChangelogCategory(
                 title = "NEW",
                 items = listOf(
-                    "Cinematic Liquid Glass cold-start launch intro featuring the approved acoustic gauge animation with smooth native fallback and Skip Intro support",
-                    "Global Sound News reader aggregating verified public RSS/Atom feeds on environmental noise, acoustic research, audio technology, and hearing health with offline caching and background refresh",
-                    "Developer AdMob & UMP Diagnostics report distinguishing SDK initialization, consent state, no-fill responses, and store-readiness status"
+                    "Global Sound News moved directly onto the Home screen with a featured story, horizontal latest cards, thumbnail previews, and View All News navigation",
+                    "Integrated Google Ad Inspector launch hook and network-state checks inside Developer AdMob Diagnostics (Debug builds)"
                 )
             ),
             ChangelogCategory(
                 title = "IMPROVED",
                 items = listOf(
-                    "Concurrent startup initialization keeping measurement, UMP consent, and permissions responsive without UI blocking",
-                    "Hardened AdMob banner and native ad lifecycle, safe fallbacks when IDs are absent, and stricter non-repetition on no-fill states",
-                    "Updated Privacy Policy disclosing Global Sound News RSS access alongside on-device audio processing and AdMob/UMP consent"
+                    "Full uninterrupted Liquid Glass startup intro playing the approved acoustic sequence to completion before automatically entering the Meter home screen",
+                    "Isolated Home Sound News recomposition and coroutine thumbnail caching so live audio metering stays smooth"
                 )
             ),
             ChangelogCategory(
                 title = "FIXED",
                 items = listOf(
-                    "Non-destructive upgrade path from v1.3.5 (Build 17) preserving all saved sessions, calibration offsets, alerts, theme, and widget settings",
-                    "Reduced-motion, background resume, and orientation safeguards preventing duplicate startup intro playback"
+                    "Removed Skip Intro UI so cold launch completes the full brand animation cleanly while preventing duplicate playback on resume or rotation",
+                    "Non-destructive upgrade compatibility preserving all v1.4.0 and earlier calibration, alerts, preferences, and saved sessions"
                 )
             )
         )

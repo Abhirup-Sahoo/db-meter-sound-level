@@ -109,6 +109,12 @@ fun SoundMeterApp(
         val exportViewModel: ExportViewModel = viewModel()
         val soundNewsViewModel: SoundNewsViewModel = viewModel()
         val newsDetailViewModel: NewsDetailViewModel = viewModel()
+        val newsUiState by soundNewsViewModel.uiState.collectAsStateWithLifecycle()
+
+        // Start fetching/loading cached Global Sound News asynchronously on IO so Home shows live articles immediately
+        LaunchedEffect(Unit) {
+            soundNewsViewModel.ensureLoaded()
+        }
 
         val navController = rememberNavController()
         val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -206,8 +212,22 @@ fun SoundMeterApp(
                         composable(Screen.Meter.route) {
                             MeterScreen(
                                 viewModel = meterViewModel,
+                                newsUiState = newsUiState,
                                 bottomClearance = dockClearance,
                                 onNavigate = navigateTopLevel,
+                                onViewAllNews = {
+                                    navController.navigate(Screen.SoundNews.route)
+                                },
+                                onOpenArticle = { article ->
+                                    newsDetailViewModel.setArticle(article)
+                                    navController.navigate(Screen.NewsDetail.routeFor(article.id))
+                                },
+                                onOpenOriginalSource = { article ->
+                                    newsDetailViewModel.openOriginalArticle(context, article.originalUrl)
+                                },
+                                onRetryNews = {
+                                    soundNewsViewModel.refresh()
+                                },
                                 pendingStartFromWidget = pendingStartFromWidget,
                                 onWidgetStartHandled = { pendingStartFromWidget = false }
                             )
@@ -267,9 +287,6 @@ fun SoundMeterApp(
                             AboutScreen(
                                 onNavigateToPrivacy = {
                                     navController.navigate(Screen.Privacy.route)
-                                },
-                                onNavigateToNews = {
-                                    navController.navigate(Screen.SoundNews.route)
                                 },
                                 onNavigateToAdDiagnostics = {
                                     if (BuildConfig.DEBUG) {

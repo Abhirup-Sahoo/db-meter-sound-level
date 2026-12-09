@@ -152,10 +152,9 @@ class AdMobPolicyTest {
         )
 
         val account = AccountEligibilityAssessment()
-        assertEquals("Uptodown", account.preferredDistributionStore)
-        assertFalse(account.isPreferredStoreAdMobSupported)
-        assertTrue(account.recordedBlockers.contains(AdDiagnosticCode.LIMITED_AD_SERVING))
-        assertTrue(account.recordedBlockers.contains(AdDiagnosticCode.PAYMENT_SETUP_INCOMPLETE))
-        assertTrue(account.recordedBlockers.contains(AdDiagnosticCode.APP_NOT_APPROVED))
+        assertEquals("Third-party distribution", account.distributionChannel)
+        assertTrue(account.requiresSupportedStoreLink)
+        assertTrue(account.supportedStores.contains("Google Play"))
+        assertTrue(account.note.contains("client SDK integration"))
     }
 }

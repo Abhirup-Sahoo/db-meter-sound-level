@@ -2,6 +2,8 @@ package com.ninemoonsmusic.dbmeter.data.ads
 
 import android.app.Activity
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import android.view.ViewGroup
 import com.google.android.gms.ads.AdListener
@@ -185,6 +187,7 @@ object AdsManager {
     fun requestConsentAndInitialize(activity: Activity) {
         if (!isAdsEnabled()) return
         val appContext = activity.applicationContext
+        refreshNetworkState(appContext)
         val consentInfo = UserMessagingPlatform.getConsentInformation(appContext)
         updateConsentFlags(consentInfo)
 
@@ -241,6 +244,35 @@ object AdsManager {
         }
     }
 
+    /**
+     * Launches Google's on-device Ad Inspector strictly in Debug builds for request/mediation verification.
+     */
+    fun openAdInspector(context: Context, onClosed: (String) -> Unit = {}) {
+        if (!BuildConfig.DEBUG) return
+        val appContext = context.applicationContext
+        refreshNetworkState(appContext)
+        initializeMobileAdsIfConsented(appContext)
+        _diagnostics.update { it.copy(adInspectorStatus = "Opening Ad Inspector…") }
+        MobileAds.openAdInspector(appContext) { error ->
+            val summary = if (error == null) {
+                "Ad Inspector closed cleanly"
+            } else {
+                "Ad Inspector error (${error.code}): ${error.message}"
+            }
+            Log.i(TAG, summary)
+            _diagnostics.update { it.copy(adInspectorStatus = summary) }
+            onClosed(summary)
+        }
+    }
+
+    private fun refreshNetworkState(appContext: Context) {
+        val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val active = cm?.activeNetwork
+        val caps = if (active != null) cm.getNetworkCapabilities(active) else null
+        val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        _diagnostics.update { it.copy(isNetworkConnected = online) }
+    }
+
     private fun updateConsentFlags(consentInfo: ConsentInformation) {
         val canRequest = consentInfo.canRequestAds()
         val privacyRequired =
@@ -284,8 +316,7 @@ object AdsManager {
                     }.ifBlank { "Initialized (no extra adapters)" }
                     Log.i(
                         TAG,
-                        "MobileAds initialized. build=${BuildConfig.BUILD_TYPE} adapters=[$adaptersSummary] " +
-                            "accountRestriction=${AccountEligibilityAssessment().preferredDistributionStore} (Limited Serving)"
+                        "MobileAds initialized. build=${BuildConfig.BUILD_TYPE} adapters=[$adaptersSummary]"
                     )
                     _diagnostics.update { snap ->
                         snap.copy(
@@ -380,8 +411,7 @@ object AdsManager {
                     )
                     Log.w(
                         TAG,
-                        "Banner failed: code=${error.code} (${code.label}) domain=${error.domain} msg=${error.message}. " +
-                            "Note: Production serving is also gated by AdMob account review / Uptodown store eligibility."
+                        "Banner failed: code=${error.code} (${code.label}) domain=${error.domain} msg=${error.message}"
                     )
                     _bannerState.value = BannerAdState.Failed("Banner ad unavailable (${error.code})")
                     _diagnostics.update { snap ->

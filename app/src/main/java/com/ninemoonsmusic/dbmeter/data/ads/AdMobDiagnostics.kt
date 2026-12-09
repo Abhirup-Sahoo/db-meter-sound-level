@@ -11,7 +11,7 @@ enum class AdDiagnosticCode(val label: String, val isAccountRestriction: Boolean
     NETWORK_ERROR("Network Error (Code 2)", isAccountRestriction = false),
     CONSENT_REQUIRED("UMP Consent Required", isAccountRestriction = false),
     APP_NOT_APPROVED("App Requires AdMob Review", isAccountRestriction = true),
-    LIMITED_AD_SERVING("Limited Ad Serving (No Supported Store Linked)", isAccountRestriction = true),
+    LIMITED_AD_SERVING("Limited Ad Serving", isAccountRestriction = true),
     PAYMENT_SETUP_INCOMPLETE("AdMob Payment Setup Incomplete", isAccountRestriction = true)
 }
 
@@ -29,8 +29,8 @@ data class AdFormatDiagnostic(
 )
 
 data class AccountEligibilityAssessment(
-    val preferredDistributionStore: String = "Uptodown",
-    val isPreferredStoreAdMobSupported: Boolean = false,
+    val distributionChannel: String = "Third-party distribution",
+    val requiresSupportedStoreLink: Boolean = true,
     val supportedStores: List<String> = listOf(
         "Google Play",
         "Amazon Appstore",
@@ -39,26 +39,22 @@ data class AccountEligibilityAssessment(
         "VIVO App Store",
         "Xiaomi GetApps"
     ),
-    val recordedBlockers: List<AdDiagnosticCode> = listOf(
-        AdDiagnosticCode.PAYMENT_SETUP_INCOMPLETE,
-        AdDiagnosticCode.APP_NOT_APPROVED,
-        AdDiagnosticCode.LIMITED_AD_SERVING
-    ),
-    val note: String = "Account/dashboard status reflects manual AdMob Console verification: " +
-        "Uptodown is not an AdMob-supported app store for store-link approval, so AdMob limits " +
-        "production serving independently of client SDK configuration."
+    val note: String = "Production ad serving requires publisher account readiness and " +
+        "verification of an AdMob-supported app store listing, independent of client SDK integration."
 )
 
 data class AdMobDiagnosticsSnapshot(
     val buildTypeLabel: String,
     val isAdsEnabled: Boolean,
     val isTestAdMode: Boolean,
+    val isNetworkConnected: Boolean = false,
     val isSdkInitialized: Boolean,
     val adapterStatusSummary: String,
     val consentStatusLabel: String,
     val canRequestAds: Boolean,
     val privacyOptionsRequired: Boolean,
     val registeredTestDevicesCount: Int,
+    val adInspectorStatus: String? = null,
     val bannerDiagnostic: AdFormatDiagnostic,
     val nativeDiagnostic: AdFormatDiagnostic,
     val accountEligibility: AccountEligibilityAssessment

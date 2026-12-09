@@ -50,6 +50,7 @@ import com.ninemoonsmusic.dbmeter.domain.news.NewsCategory
 import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
 import com.ninemoonsmusic.dbmeter.ui.components.GlassTopBar
+import com.ninemoonsmusic.dbmeter.ui.components.NewsThumbnailImage
 import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
@@ -372,6 +373,18 @@ private fun FeaturedArticleCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            if (!article.thumbnailUrl.isNullOrBlank()) {
+                NewsThumbnailImage(
+                    thumbnailUrl = article.thumbnailUrl,
+                    contentDescription = article.headline,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(148.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
             Text(
                 text = article.headline,
                 style = MaterialTheme.typography.titleMedium.copy(
@@ -467,6 +480,17 @@ private fun NewsArticleListCard(
                     color = ElectricCyan
                 )
             )
+            if (!article.thumbnailUrl.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                NewsThumbnailImage(
+                    thumbnailUrl = article.thumbnailUrl,
+                    contentDescription = article.headline,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = article.headline,

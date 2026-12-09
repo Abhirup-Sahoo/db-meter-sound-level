@@ -46,19 +46,27 @@ class V140FeatureInstrumentedTest {
             StartupIntroPolicy.resolvePlaybackMode(
                 hasVideoAsset = true,
                 decoderFailed = true,
-                reducedMotionEnabled = false,
-                userSkipped = false
+                reducedMotionEnabled = false
             )
         )
         assertEquals(
-            IntroPlaybackMode.SKIPPED,
+            IntroPlaybackMode.VIDEO,
             StartupIntroPolicy.resolvePlaybackMode(
                 hasVideoAsset = true,
                 decoderFailed = false,
-                reducedMotionEnabled = false,
-                userSkipped = true
+                reducedMotionEnabled = false
             )
         )
+        assertEquals(
+            IntroPlaybackMode.REDUCED_MOTION,
+            StartupIntroPolicy.resolvePlaybackMode(
+                hasVideoAsset = true,
+                decoderFailed = false,
+                reducedMotionEnabled = true
+            )
+        )
+        assertEquals("Noise & Public Health", NewsCategory.PUBLIC_HEALTH_EXPOSURE.displayName)
+        assertEquals("Government Reports", NewsCategory.GOVERNMENT_REPORTS.displayName)
     }
 
     @Test
@@ -142,11 +150,11 @@ class V140FeatureInstrumentedTest {
 
         repo.updateCalibrationOffset(before.calibrationOffset)
 
-        // Debug app must always use test ads mode and expose store eligibility truthfully
+        // Debug app must always use test ads mode and expose generic distribution diagnostics
         assertTrue(AdsManager.isAdsEnabled())
         assertTrue(AdsManager.isTestAdMode())
         val acct = AccountEligibilityAssessment()
-        assertEquals("Uptodown", acct.preferredDistributionStore)
-        assertFalse(acct.isPreferredStoreAdMobSupported)
+        assertEquals("Third-party distribution", acct.distributionChannel)
+        assertTrue(acct.requiresSupportedStoreLink)
     } }
 }

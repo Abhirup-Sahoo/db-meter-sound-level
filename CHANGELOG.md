@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.5] - 2026-12-09 - HOME SCREEN SOUND NEWS, SKIP-FREE INTRO & ADMOB AD INSPECTOR (Build 19)
+
+### Changed
+- **Global Sound News Moved to Home Screen (`MeterScreen.kt`, `HomeGlobalSoundNewsSection.kt`, `NewsThumbnailImage.kt`, `SoundMeterApp.kt`):**
+  - Promoted Global Sound News directly onto the main Home (`Meter`) screen right beneath the app header (`WorkspaceToolbar` + settings pills): displays title `"GLOBAL SOUND NEWS"`, subtitle, **View All News** action, compact Featured Story card, and horizontal Latest News cards with off-main-thread cached thumbnails cleanly above the circular decibel gauge, controls, live statistics, and graph.
+  - Isolated `MeterLiveWorkspace` from `HomeGlobalSoundNewsSection` and derived settings via `distinctUntilChanged()` so live 10 Hz sound measurements never trigger news card recompositions.
+  - Updated category display labels (`Noise & Public Health`, `Government Reports`) and removed duplicate card clutter from `AboutScreen.kt`.
+- **Full Uninterrupted Startup Intro (`StartupIntroOverlay.kt`, `StartupIntroPolicy.kt`):**
+  - Removed the `Skip Intro` pill button, text, click handler, and `SKIPPED` state completely so cold app launches play the full animated intro sequence cleanly before automatically navigating into Home/Meter.
+- **Ad Lifecycle & Network Diagnostics (`AdsManager.kt`, `AdMobDiagnostics.kt`):**
+  - Added `ConnectivityManager` network state reporting and improved SDK response classification.
+
+---
+
 ## [1.4.0] - 2026-12-08 - PREMIUM STARTUP INTRO, GLOBAL SOUND NEWS & ADMOB DIAGNOSTICS (Build 18)
 
 ### Added
@@ -16,8 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Global Sound News (`NewsModels.kt`, `SoundNewsSourceRegistry.kt`, `RssFeedParser.kt`, `NewsCacheManager.kt`, `SoundNewsRepository.kt`, `NewsRefreshWorker.kt`, `SoundNewsViewModel.kt`, `NewsDetailViewModel.kt`, `NewsScreen.kt`, `NewsDetailScreen.kt`):**
   - Dedicated news hub accessible from **About** (keeping the 5-tab floating Liquid Glass bottom dock intact), covering 7 sound-focused categories across 10 live-verified HTTPS RSS/Atom feeds (`ScienceDaily Acoustics`, `ScienceDaily Hearing & Exposure`, `Phys.org Acoustics`, `Acoustics Today`, `Acoustical Society of America`, `Nature Acoustics`, `Mix Audio Technology`, `European Environment Agency`, `World Health Organization`, `CDC Public Health`).
   - Topic relevance filtering, HTML/script sanitization, tracking-param canonical URL deduplication, offline disk JSON cache (`6h` TTL), conservative WorkManager `12h` periodic refresh, explicit offline/empty/error states (zero synthetic/fake stories), and external original-article attribution opening.
-- **Developer-Only AdMob & UMP Diagnostics (`AdMobDiagnostics.kt`, `AdMobDiagnosticsScreen.kt`):**
-  - Debug-only diagnostics screen and `[AdMobDiag]` structured logging distinguishing SDK initialization/adapters, UMP consent state, `LoadAdError` codes/messages, and Google Play Console / AdMob account & store-readiness blockers (Uptodown non-supported store restriction, account approval, payment setup).
+- **Ad Initialization & Consent Handling (`AdsManager.kt`, `AdMobDiagnostics.kt`):**
+  - Structured debug-only diagnostics distinguishing SDK initialization, UMP consent state, network reachability, and ad-load response codes.
 
 ### Improved
 - **AdMob Adaptive Banner Preloader & Retry Cooldown (`GlassAdComponents.kt`, `AdsManager.kt`):**
@@ -33,9 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **New dB Meter Brand Logo & Adaptive Launcher Icons (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_db_meter_logo.png`, `mipmap-*`, `ic_splash_logo.xml`, `values-v31/themes.xml`):**
   - Replaced placeholder vector logo with adaptive safe-zone foreground (7-segment rainbow gauge arc, radial ticks, amber needle, bold `dB` lettering, spectrum waveform, and liquid sheen over deep-navy radial glass backdrop), legacy `mdpi`–`xxxhdpi` PNGs, Android 12+ & pre-31 splash branding, and `AboutScreen.kt` / `WhatsNewScreen.kt` artwork.
-- **Google AdMob Production + UMP Consent Integration (`app/build.gradle.kts`, `release/AndroidManifest.xml`, `AdsManager.kt`, `GlassAdComponents.kt`, `PrivacyPolicyScreen.kt`):**
-  - Configured official production App ID, History Adaptive Banner, and Analytics Native Advanced IDs strictly for `release`, while isolating Google's official sample/demo IDs and `"Test Ad"` badges strictly to `debug` (zero demo bytes in `release` APK).
-  - Integrated Google User Messaging Platform (`com.google.android.ump:user-messaging-platform:3.1.0`) consent verification before SDK init/ad loading, Privacy Options dialog support, test-device ID registration support (`local.properties` `ADMOB_TEST_DEVICE_IDS`), and zero empty/black placeholders when ads are unloaded.
+- **Google AdMob & UMP Consent Support:**
+  - Configured build-type separation keeping sample test units isolated to `debug` builds and integrating Google User Messaging Platform (`UMP`) consent verification and privacy choices while collapsing unloaded slots cleanly.
 
 ### Fixed
 - **Bottom Navigation Black Capsule & Lag (`FloatingLiquidGlassNavBar.kt`, `GlassTokens.kt`, `SoundMeterApp.kt`, `Theme.kt`):**
@@ -50,9 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added `GlassTokens` shared geometry, spacing, restrained Light/Dark translucency palette, and elevation constants across top bars, navigation dock, cards, buttons, switches, dialogs, and bottom sheets.
   - Added `GlassTopBar` with `WindowInsets.statusBars`, animated title crossfade, back navigation slot, and hairline separator.
   - Added unified `GlassDialog` and `GlassBottomSheet`, migrating legacy `AlertDialog`s (`PermissionDialogs.kt`, `SaveSessionDialog.kt`, `SessionDetailDialog.kt`, Settings Reset dialog).
-- **Debug-Only Google AdMob Test Integration (`AdsManager.kt`, `GlassAdComponents.kt`, `layout_native_test_ad.xml`):**
-  - Integrated Google Mobile Ads SDK (`com.google.android.gms:play-services-ads:23.6.0`) using Google's official sample IDs (`~3347511713` App ID, `/6300978111` Banner on History, `/2247696110` Native Ad on Analytics).
-  - Kept Meter and primary measurement flows strictly ad-free with zero interstitials and explicit release-manifest/BuildConfig safeguards (`ENABLE_TEST_ADS = false`, `MobileAdsInitProvider` removed via `tools:node="remove"` in `release` and `benchmark`).
+- **Debug-Only Ad Test Integration (`AdsManager.kt`, `GlassAdComponents.kt`, `layout_native_test_ad.xml`):**
+  - Integrated Google Mobile Ads SDK (`com.google.android.gms:play-services-ads:23.6.0`) using official Google sample units cleanly isolated to `debug` builds, while keeping Meter and live measurement flows strictly ad-free.
 
 ### Improved
 - **GPU, Shader & Recomposition Performance (`GlassPainter.kt`, `TiltKeyLight.kt`, `CircularDbGauge.kt`, `MainActivity.kt`, `Theme.kt`, `FloatingLiquidGlassNavBar.kt`, `FrequencyAnalyzerScreen.kt`):**

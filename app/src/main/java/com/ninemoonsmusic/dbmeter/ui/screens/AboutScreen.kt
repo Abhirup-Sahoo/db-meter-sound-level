@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Warning
@@ -45,7 +44,6 @@ import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
 @Composable
 fun AboutScreen(
     onNavigateToPrivacy: () -> Unit,
-    onNavigateToNews: () -> Unit,
     onNavigateToAdDiagnostics: () -> Unit = {},
     modifier: Modifier = Modifier,
     updateViewModel: UpdateViewModel = viewModel(),
@@ -106,47 +104,6 @@ fun AboutScreen(
                             fontWeight = FontWeight.Bold,
                             color = ElectricCyan,
                             letterSpacing = 0.2.sp
-                        )
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Global Sound News Entry Card
-        LiquidAboutCard(
-            title = "Global Sound News",
-            icon = Icons.Default.Public
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Stay informed on global environmental noise policies, acoustic research, hearing health exposure advisories, and audio technology breakthroughs from verified public RSS/Atom sources.",
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                GlassButton(
-                    onClick = onNavigateToNews,
-                    isPrimary = true,
-                    accentColor = ElectricCyan,
-                    cornerRadius = GlassTokens.ButtonRadius,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Public,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "OPEN GLOBAL SOUND NEWS",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.6.sp,
-                            color = Color.White
                         )
                     )
                 }

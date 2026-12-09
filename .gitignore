@@ -7,7 +7,7 @@ benchmark/build/
 .cxx/
 .externalNativeBuild/
 
-# IDE & OS metadata
+# IDE, OS & backup metadata
 *.iml
 .idea/
 .DS_Store
@@ -15,10 +15,12 @@ Thumbs.db
 desktop.ini
 *.swp
 *.bak
+*.orig
 *.tmp
+*~
 captures/
 
-# Local configurations, keystores & secrets (NEVER commit)
+# Local configurations, keystores, certificates & secrets (NEVER commit)
 local.properties
 keystore.properties
 release-keystore.jks
@@ -27,13 +29,23 @@ release-keystore.jks
 *.p12
 *.pfx
 *.pem
+*.cer
+*.crt
 .env
 .env.*
 google-services.json
+*firebase*.json
+*service-account*.json
 **/credentials*.json
 **/secrets*.json
 
-# Build artifacts, APKs, logs & checksums
+# Private advertising / monetization configuration & diagnostics
+**/admob*.properties
+**/admob*.json
+**/ads*.properties
+ADMOB_DIAGNOSTICS_*.md
+
+# Build artifacts, APKs, AABs, backups, logs & checksums
 *.apk
 *.ap_
 *.aab
@@ -42,8 +54,9 @@ google-services.json
 Ready APK/
 /release/
 SHA256SUMS.txt
+App_launch_intro_animation_*.mp4
 
-# Local QA / audit / release reports (keep source docs only)
+# Local QA, baseline, compatibility & internal audit reports (keep public source docs only)
 BASELINE_AUDIT_REPORT_*.md
 BASELINE_REPORT_*.md
 FINAL_*_REPORT*.md
@@ -52,6 +65,7 @@ FINAL_BETA_*.md
 PERFORMANCE_REPORT_*.md
 DEVICE_COMPATIBILITY_REPORT_*.md
 MIGRATION_REPORT_*.md
+NEWS_SOURCES_*.md
 UPDATER_HARDENING_REPORT_*.md
 SECURITY_PRIVACY_AUDIT_*.md
 RELEASE_NOTES_*.md

@@ -4,11 +4,9 @@ Thank you for contributing to **dB Meter – Sound Level** (`com.ninemoonsmusic.
 
 ---
 
-## Development Setup
+## Repository Hygiene
 
-1. Install **JDK 17** and Android SDK Platform `37` (`minSdk = 24`).
-2. Clone the repository and open the root directory in Android Studio or build directly with `./gradlew`.
-3. Never commit machine-specific paths (`local.properties`), signing files (`*.jks`, `*.keystore`, `keystore.properties`), build outputs, or APK binaries.
+Never commit machine-specific configuration, signing artifacts, API credentials, private monetization configuration, build outputs, or binary release files.
 
 ---
 
@@ -26,18 +24,9 @@ Thank you for contributing to **dB Meter – Sound Level** (`com.ninemoonsmusic.
 
 Run all checks locally before pushing changes:
 
-1. **Unit Tests (JVM):**
-   ```bash
-   ./gradlew runUnitTests
-   ```
-2. **Debug / Release / Benchmark Builds:**
-   ```bash
-   ./gradlew assembleDebug :benchmark:assembleBenchmark assembleRelease
-   ```
-3. **Android Instrumented Shader Tests (device or API 33+ emulator attached):**
-   ```bash
-   ./gradlew connectedDebugAndroidTest
-   ```
+1. Confirm Kotlin formatting, Compose stability, and Android resource hygiene across affected files.
+2. Verify unit tests cover any modified logic without regressions.
+3. Verify that audio processing remains off the main thread and microphone data stays in memory only.
 4. **Secret & Artifact Hygiene:**
    - Run `git status` and inspect `git diff --cached` before committing to ensure zero `.jks`, `.keystore`, `keystore.properties`, `local.properties`, `.apk`, `.log`, or personal paths are staged.
 

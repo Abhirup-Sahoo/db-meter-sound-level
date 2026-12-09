@@ -6,8 +6,7 @@ package com.ninemoonsmusic.dbmeter.ui.intro
 enum class IntroPlaybackMode {
     VIDEO,
     COMPOSE_FALLBACK,
-    REDUCED_MOTION,
-    SKIPPED
+    REDUCED_MOTION
 }
 
 data class IntroTimelineProgress(
@@ -29,10 +28,8 @@ object StartupIntroPolicy {
     fun resolvePlaybackMode(
         hasVideoAsset: Boolean,
         decoderFailed: Boolean,
-        reducedMotionEnabled: Boolean,
-        userSkipped: Boolean
+        reducedMotionEnabled: Boolean
     ): IntroPlaybackMode {
-        if (userSkipped) return IntroPlaybackMode.SKIPPED
         if (reducedMotionEnabled) return IntroPlaybackMode.REDUCED_MOTION
         return if (hasVideoAsset && !decoderFailed) {
             IntroPlaybackMode.VIDEO

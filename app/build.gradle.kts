@@ -53,8 +53,8 @@ android {
         applicationId = "com.ninemoonsmusic.dbmeter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 18
-        versionName = "1.4.0"
+        versionCode = 19
+        versionName = "1.4.5"
 
         buildConfigField("String", "RELEASE_CHANNEL", "\"Release\"")
         buildConfigField(

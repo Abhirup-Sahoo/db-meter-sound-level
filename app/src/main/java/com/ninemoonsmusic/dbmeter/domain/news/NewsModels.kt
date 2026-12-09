@@ -6,8 +6,8 @@ enum class NewsCategory(val displayName: String) {
     ACOUSTIC_RESEARCH("Acoustic Research"),
     SOUND_TECHNOLOGY("Sound Technology"),
     AUDIO_INNOVATION("Audio Innovation"),
-    PUBLIC_HEALTH_EXPOSURE("Public Health & Noise Exposure"),
-    GOVERNMENT_REPORTS("Government Environmental Reports")
+    PUBLIC_HEALTH_EXPOSURE("Noise & Public Health"),
+    GOVERNMENT_REPORTS("Government Reports")
 }
 
 data class NewsSource(

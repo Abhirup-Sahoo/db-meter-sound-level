@@ -39,6 +39,8 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ninemoonsmusic.dbmeter.data.audio.AudioMeterState
+import com.ninemoonsmusic.dbmeter.domain.model.UserPreferences
+import com.ninemoonsmusic.dbmeter.domain.news.NewsArticle
 import com.ninemoonsmusic.dbmeter.ui.components.*
 import com.ninemoonsmusic.dbmeter.ui.glass.GlassMaterial
 import com.ninemoonsmusic.dbmeter.ui.glass.GlassSurface
@@ -50,21 +52,125 @@ import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelRed
 import com.ninemoonsmusic.dbmeter.ui.theme.OceanBlue
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.MeterViewModel
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.SoundNewsUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.util.Locale
 
 @Composable
 fun MeterScreen(
     viewModel: MeterViewModel,
+    newsUiState: SoundNewsUiState = SoundNewsUiState(isLoading = false),
     modifier: Modifier = Modifier,
     bottomClearance: Dp = 120.dp,
     onNavigate: (Screen) -> Unit = {},
+    onViewAllNews: () -> Unit = {},
+    onOpenArticle: (NewsArticle) -> Unit = {},
+    onOpenOriginalSource: (NewsArticle) -> Unit = {},
+    onRetryNews: () -> Unit = {},
     pendingStartFromWidget: Boolean = false,
     onWidgetStartHandled: () -> Unit = {}
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val dark = isAppDarkTheme()
+    val userPrefs by remember(viewModel) {
+        viewModel.uiState.map { it.userPreferences }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = UserPreferences())
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // 1. Premium dB Meter App Header & Quick Workspace Bar
+        WorkspaceToolbar(
+            currentRoute = Screen.Meter.route,
+            onNavigate = onNavigate
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Floating Status Indicator Pills (recompose strictly on settings change, never 10Hz dB ticks)
+        val pillMaterial = remember(dark) { GlassMaterial.clear(dark) }
+        val activeSpeedLabel = userPrefs.responseSpeed.displayName
+        val activeWeightCode = userPrefs.weightingMode.code
+        val activeCalOffset = userPrefs.calibrationOffset
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GlassSurface(
+                material = pillMaterial,
+                cornerRadius = 16.dp,
+                dark = dark,
+                engravedInk = false,
+                modifier = Modifier.wrapContentSize()
+            ) {
+                Text(
+                    text = "$activeSpeedLabel • $activeWeightCode-Wt",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.5.dp)
+                )
+            }
+            GlassSurface(
+                material = pillMaterial,
+                cornerRadius = 16.dp,
+                dark = dark,
+                engravedInk = false,
+                modifier = Modifier.wrapContentSize()
+            ) {
+                Text(
+                    text = String.format(Locale.US, "Cal: %+.1f dB", activeCalOffset),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.5.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 2 & 3. Global Sound News Featured Section + Horizontal Latest Cards
+        HomeGlobalSoundNewsSection(
+            newsUiState = newsUiState,
+            onViewAllNews = onViewAllNews,
+            onOpenArticle = onOpenArticle,
+            onOpenOriginalSource = onOpenOriginalSource,
+            onRetry = onRetryNews
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 4, 5 & 6. Isolated Live Measurement Workspace (Gauge -> Controls -> Stats & Graph)
+        MeterLiveWorkspace(
+            viewModel = viewModel,
+            context = context,
+            pendingStartFromWidget = pendingStartFromWidget,
+            onWidgetStartHandled = onWidgetStartHandled
+        )
+
+        // Exact WindowInsets + Floating Dock bottom clearance
+        Spacer(modifier = Modifier.height(bottomClearance))
+    }
+}
+
+@Composable
+private fun MeterLiveWorkspace(
+    viewModel: MeterViewModel,
+    context: android.content.Context,
+    pendingStartFromWidget: Boolean,
+    onWidgetStartHandled: () -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     var showRationaleDialog by remember { mutableStateOf(false) }
     var showPermanentlyDeniedDialog by remember { mutableStateOf(false) }
@@ -114,63 +220,10 @@ fun MeterScreen(
     }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WorkspaceToolbar(
-            currentRoute = Screen.Meter.route,
-            onNavigate = onNavigate
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Floating Status Indicator Pills (Clear compose-glass surfaces)
-        val pillMaterial = remember(dark) { GlassMaterial.clear(dark) }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GlassSurface(
-                material = pillMaterial,
-                cornerRadius = 16.dp,
-                dark = dark,
-                engravedInk = false,
-                modifier = Modifier.wrapContentSize()
-            ) {
-                Text(
-                    text = "${uiState.userPreferences.responseSpeed.displayName} • ${uiState.userPreferences.weightingMode.code}-Wt",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.5.dp)
-                )
-            }
-            GlassSurface(
-                material = pillMaterial,
-                cornerRadius = 16.dp,
-                dark = dark,
-                engravedInk = false,
-                modifier = Modifier.wrapContentSize()
-            ) {
-                Text(
-                    text = String.format(Locale.US, "Cal: %+.1f dB", uiState.userPreferences.calibrationOffset),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.5.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Floating Optical Lens Circular dB Gauge
+        // 4. Main Sound Measurement Gauge + Category Card
         CircularDbGauge(
             currentDb = uiState.reading.currentDb,
             category = uiState.reading.category,
@@ -179,25 +232,14 @@ fun MeterScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Noise Level Category Glass Card
         NoiseLevelCard(
             category = uiState.reading.category,
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Restrained Liquid Glass MIN / AVG / MAX Statistics Grid
-        StatisticsGrid(
-            minDb = uiState.reading.minDb,
-            avgDb = uiState.reading.avgDb,
-            maxDb = uiState.reading.maxDb,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Liquid Glass Control Action Buttons Row
+        // 5. Measurement Controls Row
         val isRunning = uiState.meterState == AudioMeterState.RUNNING
         val isCompactWidth = LocalConfiguration.current.screenWidthDp < 360
         val iconBtnSize = if (isCompactWidth) 42.dp else 50.dp
@@ -310,7 +352,7 @@ fun MeterScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         // Active Threshold Alert / Error / Session Saved Status Banners
         AnimatedVisibility(visible = uiState.isAlertActive && !uiState.alertMessage.isNullOrBlank()) {
@@ -421,7 +463,16 @@ fun MeterScreen(
             }
         }
 
-        // Realtime Decibel Graph inside frosted compose-glass panel (fully clear of dock)
+        // 6. Live Statistics & Realtime Decibel Graph
+        StatisticsGrid(
+            minDb = uiState.reading.minDb,
+            avgDb = uiState.reading.avgDb,
+            maxDb = uiState.reading.maxDb,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
         RealtimeDbGraph(
             history = uiState.graphHistory,
             minDb = uiState.reading.minDb,
@@ -432,9 +483,6 @@ fun MeterScreen(
                 .fillMaxWidth()
                 .height(172.dp)
         )
-
-        // Exact WindowInsets + Floating Dock bottom clearance
-        Spacer(modifier = Modifier.height(bottomClearance))
     }
 
     if (showRationaleDialog) {

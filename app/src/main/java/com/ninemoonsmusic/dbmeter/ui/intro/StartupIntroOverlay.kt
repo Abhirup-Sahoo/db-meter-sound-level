@@ -15,24 +15,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,11 +66,10 @@ private const val TAG = "StartupIntro"
 /**
  * Full-screen midnight-navy Liquid Glass cold-start intro.
  *
- * - Plays the approved `res/raw/intro_animation.mp4` video when available and hardware-decodable.
+ * - Plays the approved `res/raw/intro_animation.mp4` video completely and automatically enters Home/Meter.
  * - Falls back automatically to the 4-stage native Compose Liquid Glass animation if the video asset
  *   is missing or fails to decode.
  * - Respects Android system reduced-motion settings cleanly.
- * - Provides an always-accessible `"Skip Intro"` glass capsule without delaying initialization.
  */
 @Composable
 fun StartupIntroOverlay(
@@ -93,7 +83,6 @@ fun StartupIntroOverlay(
         context.resources.getIdentifier("intro_animation", "raw", context.packageName)
     }
     var decoderFailed by remember { mutableStateOf(false) }
-    var userSkipped by remember { mutableStateOf(false) }
     var isVideoRenderingReady by remember { mutableStateOf(false) }
     var completionDispatched by remember { mutableStateOf(false) }
 
@@ -110,13 +99,11 @@ fun StartupIntroOverlay(
     val mode = StartupIntroPolicy.resolvePlaybackMode(
         hasVideoAsset = videoResId != 0,
         decoderFailed = decoderFailed,
-        reducedMotionEnabled = reducedMotion,
-        userSkipped = userSkipped
+        reducedMotionEnabled = reducedMotion
     )
 
     LaunchedEffect(mode) {
         when (mode) {
-            IntroPlaybackMode.SKIPPED -> finishIntro()
             IntroPlaybackMode.REDUCED_MOTION -> {
                 delay(StartupIntroPolicy.REDUCED_MOTION_DURATION_MS)
                 finishIntro()
@@ -168,37 +155,6 @@ fun StartupIntroOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (isVideoRenderingReady) 1f else 0f)
-            )
-        }
-
-        // Top-right Liquid Glass Skip Intro pill
-        val skipShape = RoundedCornerShape(24.dp)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(top = 14.dp, end = 16.dp)
-                .clip(skipShape)
-                .background(Color(0x6612223C), skipShape)
-                .border(1.dp, ElectricCyan.copy(alpha = 0.42f), skipShape)
-                .clickable { userSkipped = true }
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-        ) {
-            Text(
-                text = "Skip Intro",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.3.sp
-                ),
-                color = Color.White
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = "Skip Intro",
-                tint = ElectricCyan,
-                modifier = Modifier.size(15.dp)
             )
         }
 
