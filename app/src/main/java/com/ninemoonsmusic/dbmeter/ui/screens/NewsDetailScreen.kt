@@ -1,9 +1,12 @@
 package com.ninemoonsmusic.dbmeter.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,17 +31,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
-import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
 import com.ninemoonsmusic.dbmeter.ui.components.GlassTopBar
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
-import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
+import com.ninemoonsmusic.dbmeter.ui.components.LiquidGlassButton
+import com.ninemoonsmusic.dbmeter.ui.components.LiquidGlassSurface
+import com.ninemoonsmusic.dbmeter.ui.components.NewsThumbnailImage
+import com.ninemoonsmusic.dbmeter.ui.components.OpticSurfaceStyle
+import com.ninemoonsmusic.dbmeter.ui.components.liquidEntrance
+import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
+import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.NewsDetailViewModel
 
 @Composable
@@ -48,6 +56,8 @@ fun NewsDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val isDark = isAppDarkTheme()
+    val accent = if (isDark) OpticTokens.DarkTealPrimary else OpticTokens.LightTealPrimary
 
     LaunchedEffect(articleId) {
         viewModel.loadArticleById(articleId)
@@ -60,18 +70,17 @@ fun NewsDetailScreen(
     ) {
         GlassTopBar(
             title = "Article Summary",
+            subtitle = uiState.article?.category?.displayName,
             onNavigateBack = onNavigateBack
         )
 
         when {
             uiState.isLoading -> {
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = ElectricCyan)
+                    CircularProgressIndicator(color = accent)
                 }
             }
 
@@ -83,22 +92,32 @@ fun NewsDetailScreen(
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = GlassTokens.CardRadius
+                    LiquidGlassSurface(
+                        cornerRadius = OpticTokens.ExpressiveHeroRadius,
+                        accentColor = LevelOrange,
+                        dark = isDark,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Text(
                                 text = "Article Not Found",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Return to Global Sound News and refresh the feed to reload this story.",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "This cached article is no longer available. Return to Global Sound News to refresh.",
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            LiquidGlassButton(onClick = onNavigateBack, isPrimary = true, accentColor = accent) {
+                                Text("Back to News", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -110,109 +129,122 @@ fun NewsDetailScreen(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = GlassTokens.HeroRadius,
-                        accentColor = ElectricCyan,
-                        backdrop = null
+                    if (!article.thumbnailUrl.isNullOrBlank()) {
+                        LiquidGlassSurface(
+                            cornerRadius = OpticTokens.ExpressiveHeroRadius,
+                            accentColor = accent,
+                            dark = isDark,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .liquidEntrance(index = 0)
+                        ) {
+                            NewsThumbnailImage(
+                                thumbnailUrl = article.thumbnailUrl,
+                                contentDescription = article.headline,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(16f / 9f)
+                                    .clip(RoundedCornerShape(26.dp))
+                            )
+                        }
+                    }
+
+                    LiquidGlassSurface(
+                        cornerRadius = OpticTokens.ExpressiveHeroRadius,
+                        accentColor = accent,
+                        style = OpticSurfaceStyle.CLEAR_LIQUID,
+                        elevation = 0.dp,
+                        dark = isDark,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidEntrance(index = 1)
                     ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(ElectricCyan.copy(alpha = 0.16f))
+                                    .background(accent.copy(alpha = if (isDark) 0.18f else 0.12f))
+                                    .border(0.75.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = article.category.displayName.uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = ElectricCyan
-                                    )
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.7.sp
+                                    ),
+                                    color = accent
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
-
                             Text(
                                 text = article.headline,
-                                style = MaterialTheme.typography.titleLarge.copy(
+                                style = MaterialTheme.typography.headlineSmall.copy(
                                     fontWeight = FontWeight.Bold,
-                                    lineHeight = 28.sp
+                                    lineHeight = 30.sp
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
-                            Spacer(modifier = Modifier.height(10.dp))
-
                             val regionSuffix = article.region?.let { " • $it" }.orEmpty()
                             Text(
-                                text = "Source: ${article.sourceName}$regionSuffix",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = ElectricCyan
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Published: ${article.publishedDateLabel}",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "${article.sourceName}$regionSuffix • ${article.publishedDateLabel}",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+                            )
 
                             Text(
                                 text = article.summary,
-                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
-                            Spacer(modifier = Modifier.height(14.dp))
-
                             Text(
-                                text = "This preview displays only the concise feed abstract and source attribution. Read the full reporting directly at the original publisher link below.",
-                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                                text = "Concise in-app digest from ${article.sourceName}. Open the publisher's page to read the full report.",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+
+                            if (!uiState.openErrorMessage.isNullOrBlank()) {
+                                Text(
+                                    text = uiState.openErrorMessage!!,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+
+                            LiquidGlassButton(
+                                onClick = { viewModel.openOriginalArticle(context, article.originalUrl) },
+                                isPrimary = true,
+                                accentColor = accent,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Open Original Article",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
-                    }
-
-                    uiState.openErrorMessage?.let { err ->
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    GlassButton(
-                        onClick = { viewModel.openOriginalArticle(context, article.originalUrl) },
-                        isPrimary = true,
-                        accentColor = ElectricCyan,
-                        cornerRadius = GlassTokens.ButtonRadius,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "OPEN ORIGINAL ARTICLE",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
-                                color = Color.White
-                            )
-                        )
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))

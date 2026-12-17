@@ -76,6 +76,7 @@ class V140FeatureInstrumentedTest {
         assertTrue(SoundNewsSourceRegistry.verifiedSources.all { it.feedUrl.startsWith("https://") })
 
         File(context.filesDir, "sound_news_cache.json").delete()
+        File(context.filesDir, "news_notification_state.json").delete()
 
         val testSource = NewsSource(
             id = "inst_test_src",
@@ -126,6 +127,7 @@ class V140FeatureInstrumentedTest {
 
         // With no cache and failing network, returns 0 articles (no fake news)
         File(context.filesDir, "sound_news_cache.json").delete()
+        File(context.filesDir, "news_notification_state.json").delete()
         val offlineEmpty = repo.loadNews(forceRefresh = true)
         assertTrue(offlineEmpty.articles.isEmpty())
         assertTrue(offlineEmpty.isOfflineOrNetworkError)

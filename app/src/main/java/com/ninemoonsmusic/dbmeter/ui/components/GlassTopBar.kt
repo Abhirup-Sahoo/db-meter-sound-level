@@ -1,17 +1,21 @@
 package com.ninemoonsmusic.dbmeter.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,14 +25,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassIconButton
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassSurface
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
 
 /**
- * Unified Liquid Glass top bar shared across every primary and secondary screen.
- *
- * Applies lightweight translucent tint and a restrained 1px bottom hairline reflection
- * without placing expensive blur behind the system status bar.
+ * Native Optical Liquid Glass Top App Bar (`REGULAR` preset).
  */
 @Composable
 fun GlassTopBar(
@@ -39,87 +43,87 @@ fun GlassTopBar(
     trailingContent: (@Composable RowScope.() -> Unit)? = null
 ) {
     val dark = isAppDarkTheme()
+    val accent = if (dark) NativeLiquidGlassTokens.CyanAccent else NativeLiquidGlassTokens.LightCyanAccent
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(GlassTokens.topBarBackground(dark))
-            .windowInsetsPadding(WindowInsets.statusBars)
+    NativeLiquidGlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        preset = NativeLiquidGlassPreset.REGULAR,
+        cornerRadius = 0.dp,
+        useLiveBackdrop = true,
+        dark = dark
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(GlassTokens.TopBarHeight)
-                .padding(horizontal = 12.dp)
+                .windowInsetsPadding(WindowInsets.statusBars)
         ) {
-            if (onNavigateBack != null) {
-                IconButton(
-                    onClick = onNavigateBack,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-
-            Column(
+            Row(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = if (onNavigateBack != null || trailingContent != null) 48.dp else 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                AnimatedContent(
-                    targetState = title,
-                    transitionSpec = {
-                        fadeIn(tween(130)) togetherWith fadeOut(tween(90))
-                    },
-                    label = "glassTopBarTitle"
-                ) { currentTitle ->
-                    Text(
-                        text = currentTitle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 19.sp,
-                            letterSpacing = (-0.25).sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            if (trailingContent != null) {
                 Row(
-                    modifier = Modifier.align(Alignment.CenterEnd),
                     verticalAlignment = Alignment.CenterVertically,
-                    content = trailingContent
-                )
-            }
-        }
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (onNavigateBack != null) {
+                        NativeLiquidGlassIconButton(
+                            onClick = onNavigateBack,
+                            accentColor = accent,
+                            cornerRadius = 15.dp,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = NativeLiquidGlassTokens.primaryInk(dark),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                    }
 
-        HorizontalDivider(
-            thickness = 0.75.dp,
-            color = GlassTokens.topBarHairline(dark)
-        )
+                    Column(verticalArrangement = Arrangement.Center) {
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.0.sp
+                                ),
+                                color = accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.25).sp
+                            ),
+                            color = NativeLiquidGlassTokens.primaryInk(dark),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (trailingContent != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        content = trailingContent
+                    )
+                }
+            }
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = if (dark) androidx.compose.ui.graphics.Color(0x28FFFFFF) else androidx.compose.ui.graphics.Color(0x220F172A)
+            )
+        }
     }
 }

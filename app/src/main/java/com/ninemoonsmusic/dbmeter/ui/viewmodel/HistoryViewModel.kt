@@ -67,4 +67,11 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         soundHistoryRepository.clear()
         refreshWindowData()
     }
+
+    fun clearAllSavedSessions() {
+        viewModelScope.launch {
+            savedSessionRepository.clearAllSessions()
+            _uiState.update { it.copy(selectedSessionDetails = null) }
+        }
+    }
 }

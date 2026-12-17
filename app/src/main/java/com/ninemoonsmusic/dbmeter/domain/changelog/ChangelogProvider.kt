@@ -15,30 +15,29 @@ data class VersionChangelog(
 
 object ChangelogProvider {
     val CURRENT_VERSION_CHANGELOG = VersionChangelog(
-        versionName = "1.4.5",
-        versionCode = 19,
+        versionName = "1.4.9",
+        versionCode = 21,
         releaseChannel = "Release",
-        releaseDate = "December 9, 2026",
+        releaseDate = "December 16, 2026",
         categories = listOf(
             ChangelogCategory(
                 title = "NEW",
                 items = listOf(
-                    "Global Sound News moved directly onto the Home screen with a featured story, horizontal latest cards, thumbnail previews, and View All News navigation",
-                    "Integrated Google Ad Inspector launch hook and network-state checks inside Developer AdMob Diagnostics (Debug builds)"
+                    "Native Optical Liquid Glass design system (`Regular`, `Clear`, and `Crystal` presets) with AGSL Snell rim refraction, spectral dispersion, Fresnel reflections, and contact rim shadows on Android 13+",
+                    "Crystal optical glass showcase gauge, magnifying optical slider thumb, floating tab & navigation droplet with jelly spring physics, and dedicated Global Sound News view"
                 )
             ),
             ChangelogCategory(
                 title = "IMPROVED",
                 items = listOf(
-                    "Full uninterrupted Liquid Glass startup intro playing the approved acoustic sequence to completion before automatically entering the Meter home screen",
-                    "Isolated Home Sound News recomposition and coroutine thumbnail caching so live audio metering stays smooth"
+                    "Progressive native hardware rendering across API 24–30 Canvas, API 31–32 RenderEffect, and API 33+ AGSL without WebView wrappers or frame-blocking blur stacks",
+                    "Interactive touch-glow illumination, spring modal transitions, and isolated 10 Hz sound level measurement rendering"
                 )
             ),
             ChangelogCategory(
                 title = "FIXED",
                 items = listOf(
-                    "Removed Skip Intro UI so cold launch completes the full brand animation cleanly while preventing duplicate playback on resume or rotation",
-                    "Non-destructive upgrade compatibility preserving all v1.4.0 and earlier calibration, alerts, preferences, and saved sessions"
+                    "Idle and stopped gauge states consistently show -- dB with preserved calibration, saved history, alerts, and user preferences across non-destructive upgrades"
                 )
             )
         )

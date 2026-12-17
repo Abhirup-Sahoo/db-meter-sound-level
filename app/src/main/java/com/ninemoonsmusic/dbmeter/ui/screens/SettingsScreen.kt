@@ -1,8 +1,12 @@
 package com.ninemoonsmusic.dbmeter.ui.screens
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,8 +17,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness4
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,13 +35,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ninemoonsmusic.dbmeter.data.news.NewsNotificationManager
+import com.ninemoonsmusic.dbmeter.data.news.NotificationPostEligibility
 import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
 import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
 import com.ninemoonsmusic.dbmeter.domain.model.WeightingMode
 import com.ninemoonsmusic.dbmeter.ui.components.*
 import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
+import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SettingsViewModel
 import com.ninemoonsmusic.dbmeter.widget.SoundWidgetReceiver
 import com.ninemoonsmusic.dbmeter.widget.SoundWidgetRepository
@@ -46,11 +61,40 @@ fun SettingsScreen(
     bottomClearance: Dp = 120.dp
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val widgetRepository = remember(context) { SoundWidgetRepository(context) }
     val widgetState by widgetRepository.stateFlow.collectAsStateWithLifecycle(initialValue = SoundWidgetState())
     var widgetPinStatus by remember { mutableStateOf<String?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
+    var notifEligibility by remember {
+        mutableStateOf(NewsNotificationManager.checkEligibility(context, preferences.newsNotificationsEnabled))
+    }
+    var channelBlocked by remember { mutableStateOf(NewsNotificationManager.isChannelBlocked(context)) }
+    val refreshNotifStatus = remember(context) {
+        { enabled: Boolean ->
+            notifEligibility = NewsNotificationManager.checkEligibility(context, enabled)
+            channelBlocked = NewsNotificationManager.isChannelBlocked(context)
+        }
+    }
+    LaunchedEffect(preferences.newsNotificationsEnabled) {
+        refreshNotifStatus(preferences.newsNotificationsEnabled)
+    }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshNotifStatus(preferences.newsNotificationsEnabled)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val newsNotifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        viewModel.markNewsNotificationPermissionPrompted()
+        refreshNotifStatus(viewModel.preferences.value.newsNotificationsEnabled)
+    }
 
     Column(
         modifier = modifier
@@ -70,17 +114,18 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(14.dp))
-                GlassSegmentedControl(
-                    items = listOf(ResponseSpeed.FAST, ResponseSpeed.SLOW),
-                    selectedItem = preferences.responseSpeed,
-                    onItemSelected = { viewModel.setResponseSpeed(it) },
+                GlassToggle(
+                    options = listOf(ResponseSpeed.FAST, ResponseSpeed.SLOW),
+                    selected = preferences.responseSpeed,
+                    onSelect = { viewModel.setResponseSpeed(it) },
+                    label = { speed ->
+                        when (speed) {
+                            ResponseSpeed.FAST -> "Fast (125 ms)"
+                            ResponseSpeed.SLOW -> "Slow (1000 ms)"
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
-                ) { speed ->
-                    when (speed) {
-                        ResponseSpeed.FAST -> "Fast (125 ms)"
-                        ResponseSpeed.SLOW -> "Slow (1000 ms)"
-                    }
-                }
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
@@ -94,17 +139,18 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                GlassSegmentedControl(
-                    items = listOf(WeightingMode.Z_WEIGHTED, WeightingMode.A_WEIGHTED),
-                    selectedItem = preferences.weightingMode,
-                    onItemSelected = { viewModel.setWeightingMode(it) },
+                GlassToggle(
+                    options = listOf(WeightingMode.Z_WEIGHTED, WeightingMode.A_WEIGHTED),
+                    selected = preferences.weightingMode,
+                    onSelect = { viewModel.setWeightingMode(it) },
+                    label = { mode ->
+                        when (mode) {
+                            WeightingMode.Z_WEIGHTED -> "Z-Weighted (Flat)"
+                            WeightingMode.A_WEIGHTED -> "A-Weighted (dBA)"
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
-                ) { mode ->
-                    when (mode) {
-                        WeightingMode.Z_WEIGHTED -> "Z-Weighted (Flat)"
-                        WeightingMode.A_WEIGHTED -> "A-Weighted (dBA)"
-                    }
-                }
+                )
             }
         }
 
@@ -140,59 +186,163 @@ fun SettingsScreen(
                     )
                 }
 
-                if (preferences.alertEnabled) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "Threshold: ${preferences.alertThresholdDb.toInt()} dB",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                        color = ElectricCyan
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    GlassSlider(
-                        value = preferences.alertThresholdDb,
-                        onValueChange = { viewModel.setAlertThresholdDb(it) },
-                        valueRange = 40f..120f,
-                        steps = 15,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                androidx.compose.animation.AnimatedVisibility(visible = preferences.alertEnabled) {
+                    Column {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Threshold: ${preferences.alertThresholdDb.toInt()} dB",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            color = ElectricCyan
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        GlassSlider(
+                            value = preferences.alertThresholdDb,
+                            onValueChange = { viewModel.setAlertThresholdDb(it) },
+                            valueRange = 40f..120f,
+                            steps = 15,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Cooldown: ${preferences.alertCooldownSeconds}s",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                        color = ElectricCyan
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    GlassSlider(
-                        value = preferences.alertCooldownSeconds.toFloat(),
-                        onValueChange = { viewModel.setAlertCooldownSeconds(it.toInt()) },
-                        valueRange = 1f..10f,
-                        steps = 8,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Cooldown: ${preferences.alertCooldownSeconds}s",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            color = ElectricCyan
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        GlassSlider(
+                            value = preferences.alertCooldownSeconds.toFloat(),
+                            onValueChange = { viewModel.setAlertCooldownSeconds(it.toInt()) },
+                            valueRange = 1f..10f,
+                            steps = 8,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Haptic Vibration Alert",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Vibrate device when threshold is exceeded",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Haptic Vibration Alert",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Vibrate device when threshold is exceeded",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            GlassSwitch(
+                                checked = preferences.alertVibrationEnabled,
+                                onCheckedChange = { viewModel.setAlertVibrationEnabled(it) }
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        GlassSwitch(
-                            checked = preferences.alertVibrationEnabled,
-                            onCheckedChange = { viewModel.setAlertVibrationEnabled(it) }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Card 2b: Global Sound News Notifications
+        LiquidSettingsGroupCard(
+            title = "Global Sound News",
+            icon = Icons.Default.Public
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "News Notifications",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Notify when periodic 12-hour refreshes discover new verified stories (Android schedule varies with battery & connectivity).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    GlassSwitch(
+                        checked = preferences.newsNotificationsEnabled,
+                        onCheckedChange = { enabled ->
+                            viewModel.setNewsNotificationsEnabled(enabled)
+                            refreshNotifStatus(enabled)
+                            if (enabled &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !NewsNotificationManager.hasPostNotificationsPermission(context) &&
+                                !preferences.newsNotificationPermissionPrompted
+                            ) {
+                                newsNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
+                    )
+                }
+
+                if (preferences.newsNotificationsEnabled &&
+                    (notifEligibility == NotificationPostEligibility.PERMISSION_DENIED ||
+                        notifEligibility == NotificationPostEligibility.SYSTEM_NOTIFICATIONS_BLOCKED ||
+                        channelBlocked)
+                ) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    GlassNotificationBanner(
+                        title = "System Permission Required",
+                        message = if (channelBlocked || notifEligibility == NotificationPostEligibility.SYSTEM_NOTIFICATIONS_BLOCKED) {
+                            "Global Sound News alerts are muted in Android Settings."
+                        } else {
+                            "Allow notifications so new stories appear in your shade."
+                        },
+                        icon = Icons.Default.NotificationsOff,
+                        accentColor = LevelOrange,
+                        actionLabel = "Open Settings",
+                        onAction = {
+                            NewsNotificationManager.openChannelOrAppNotificationSettings(context)
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Channel: Global Sound News",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        val statusText = when {
+                            !preferences.newsNotificationsEnabled -> "Disabled in app Settings"
+                            channelBlocked -> "Muted in Android channel settings"
+                            notifEligibility == NotificationPostEligibility.PERMISSION_DENIED -> "Android permission denied"
+                            notifEligibility == NotificationPostEligibility.SYSTEM_NOTIFICATIONS_BLOCKED -> "Blocked at OS level"
+                            else -> "Active • 12-hour WorkManager schedule"
+                        }
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = { NewsNotificationManager.openChannelOrAppNotificationSettings(context) }
+                    ) {
+                        Text(
+                            text = "Channel Settings",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = ElectricCyan
                         )
                     }
                 }
@@ -213,18 +363,26 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                GlassSegmentedControl(
-                    items = ThemeMode.entries,
-                    selectedItem = preferences.themeMode,
-                    onItemSelected = { viewModel.setThemeMode(it) },
+                GlassToggle(
+                    options = ThemeMode.entries,
+                    selected = preferences.themeMode,
+                    onSelect = { viewModel.setThemeMode(it) },
+                    label = { mode ->
+                        when (mode) {
+                            ThemeMode.SYSTEM -> "System"
+                            ThemeMode.LIGHT -> "Light"
+                            ThemeMode.DARK -> "Dark"
+                        }
+                    },
+                    icon = { mode ->
+                        when (mode) {
+                            ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                            ThemeMode.LIGHT -> Icons.Rounded.LightMode
+                            ThemeMode.DARK -> Icons.Rounded.DarkMode
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
-                ) { mode ->
-                    when (mode) {
-                        ThemeMode.SYSTEM -> "System"
-                        ThemeMode.LIGHT -> "Light"
-                        ThemeMode.DARK -> "Dark"
-                    }
-                }
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(
@@ -339,17 +497,22 @@ fun SettingsScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
+                    val isWidgetIdle = widgetState.meterStatus == "IDLE" && widgetState.latestDb <= 0f
                     Text(
-                        text = if (previewMasked) "--.- dB (Hidden)" else String.format(Locale.US, "%.1f dB • %s", widgetState.latestDb, widgetState.categoryTitle),
+                        text = when {
+                            previewMasked -> "-- dB (Hidden)"
+                            isWidgetIdle -> "-- dB • Ready"
+                            else -> String.format(Locale.US, "%.1f dB • %s", widgetState.latestDb, widgetState.categoryTitle)
+                        },
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = if (previewMasked) {
-                            "Privacy mode active. Tap widget to open dB Meter."
-                        } else {
-                            String.format(
+                        text = when {
+                            previewMasked -> "Privacy mode active. Tap widget to open dB Meter."
+                            isWidgetIdle -> "Min --  •  Avg --  •  Max --"
+                            else -> String.format(
                                 Locale.US,
                                 "Min %.1f  •  Avg %.1f  •  Max %.1f",
                                 widgetState.minDb,
@@ -411,9 +574,10 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        GlassButton(
+        SmokedGlassButton(
             onClick = { showResetDialog = true },
             isPrimary = false,
+            isDestructive = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
@@ -423,8 +587,7 @@ fun SettingsScreen(
                 text = "RESET ALL SETTINGS TO DEFAULTS",
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = MaterialTheme.colorScheme.error
+                    letterSpacing = 0.8.sp
                 )
             )
         }
@@ -433,44 +596,17 @@ fun SettingsScreen(
     }
 
     if (showResetDialog) {
-        GlassDialog(
-            onDismissRequest = { showResetDialog = false },
-            accentColor = MaterialTheme.colorScheme.error
-        ) {
-            Text(
-                text = "Reset Settings?",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "This will restore all audio response, alert, and appearance preferences to their factory default settings.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(onClick = { showResetDialog = false }) {
-                    Text("Cancel")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
-                    onClick = {
-                        viewModel.resetToDefaults()
-                        showResetDialog = false
-                    }
-                ) {
-                    Text(
-                        text = "Reset",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
+        GlassConfirmDialog(
+            title = "Reset Settings?",
+            message = "This will restore all audio response, alert, and appearance preferences to their factory default settings.",
+            confirmLabel = "Reset",
+            onConfirm = {
+                viewModel.resetToDefaults()
+                showResetDialog = false
+            },
+            onDismiss = { showResetDialog = false },
+            isDestructive = true
+        )
     }
 }
 
@@ -487,13 +623,13 @@ private fun LiquidSettingsGroupCard(
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 14.dp)
+                modifier = Modifier.padding(bottom = 10.dp)
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = ElectricCyan,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
@@ -502,6 +638,11 @@ private fun LiquidSettingsGroupCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+            )
+            Spacer(modifier = Modifier.height(14.dp))
             content()
         }
     }

@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
 import com.ninemoonsmusic.dbmeter.data.ads.AdsManager
 import com.ninemoonsmusic.dbmeter.data.audio.AudioCaptureManager
 import com.ninemoonsmusic.dbmeter.data.audio.AudioMeterState
+import com.ninemoonsmusic.dbmeter.data.news.NewsNotificationManager
+import com.ninemoonsmusic.dbmeter.data.news.NewsRefreshWorker
 import com.ninemoonsmusic.dbmeter.ui.SoundMeterApp
 import com.ninemoonsmusic.dbmeter.ui.intro.StartupIntroSession
 import com.ninemoonsmusic.dbmeter.ui.theme.SoundDbMeterTheme
@@ -44,19 +46,27 @@ class MainActivity : ComponentActivity() {
 
     private var pendingWidgetAction by mutableStateOf<String?>(null)
     private var widgetActionNonce by mutableIntStateOf(0)
+    private var pendingNewsArticleId by mutableStateOf<String?>(null)
+    private var pendingOpenNewsFeed by mutableStateOf(false)
+    private var newsActionNonce by mutableIntStateOf(0)
     private var showStartupIntro by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         captureWidgetAction(intent)
+        captureNewsNotificationIntent(intent)
         showStartupIntro = StartupIntroSession.tryClaimColdStartIntro(
             hasSavedInstanceState = savedInstanceState != null,
-            hasWidgetLaunchAction = pendingWidgetAction != null
+            hasWidgetLaunchAction = pendingWidgetAction != null ||
+                pendingNewsArticleId != null ||
+                pendingOpenNewsFeed
         )
         AdsManager.requestConsentAndInitialize(this)
         lifecycleScope.launch(Dispatchers.IO) {
             SoundWidgetUpdater.schedulePeriodicRefresh(applicationContext)
+            NewsNotificationManager.ensureChannel(applicationContext)
+            NewsRefreshWorker.schedulePeriodicRefresh(applicationContext)
         }
 
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
@@ -100,6 +110,13 @@ class MainActivity : ComponentActivity() {
                         widgetAction = pendingWidgetAction,
                         widgetActionNonce = widgetActionNonce,
                         onWidgetActionConsumed = { pendingWidgetAction = null },
+                        newsArticleId = pendingNewsArticleId,
+                        openNewsFeed = pendingOpenNewsFeed,
+                        newsActionNonce = newsActionNonce,
+                        onNewsActionConsumed = {
+                            pendingNewsArticleId = null
+                            pendingOpenNewsFeed = false
+                        },
                         showStartupIntro = showStartupIntro,
                         onStartupIntroFinished = { showStartupIntro = false }
                     )
@@ -112,6 +129,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         captureWidgetAction(intent)
+        captureNewsNotificationIntent(intent)
     }
 
     override fun onDestroy() {
@@ -126,5 +144,21 @@ class MainActivity : ComponentActivity() {
         pendingWidgetAction = action
         widgetActionNonce++
         intent.removeExtra(SoundWidgetContract.EXTRA_WIDGET_ACTION)
+    }
+
+    private fun captureNewsNotificationIntent(intent: Intent?) {
+        if (intent == null) return
+        val articleId = intent.getStringExtra(NewsNotificationManager.EXTRA_NEWS_ARTICLE_ID)
+        val openFeed = intent.getBooleanExtra(NewsNotificationManager.EXTRA_OPEN_NEWS_FEED, false)
+        if (!articleId.isNullOrBlank()) {
+            pendingNewsArticleId = articleId
+            pendingOpenNewsFeed = false
+            newsActionNonce++
+            intent.removeExtra(NewsNotificationManager.EXTRA_NEWS_ARTICLE_ID)
+        } else if (openFeed) {
+            pendingOpenNewsFeed = true
+            newsActionNonce++
+            intent.removeExtra(NewsNotificationManager.EXTRA_OPEN_NEWS_FEED)
+        }
     }
 }

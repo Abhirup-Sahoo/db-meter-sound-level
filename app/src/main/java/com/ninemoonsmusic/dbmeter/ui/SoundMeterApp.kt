@@ -1,8 +1,11 @@
 package com.ninemoonsmusic.dbmeter.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -15,8 +18,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,10 +36,16 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.ui.components.AppUpdateDialog
-import com.ninemoonsmusic.dbmeter.ui.components.GlassNavigationBar
 import com.ninemoonsmusic.dbmeter.ui.components.GlassTopBar
 import com.ninemoonsmusic.dbmeter.ui.glass.*
 import com.ninemoonsmusic.dbmeter.ui.intro.StartupIntroOverlay
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.LocalNativeGlassBackdrop
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassBackground
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassNavigation
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.nativeGlassBackdropLive
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.nativeGlassBackdropStatic
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.rememberNativeGlassBackdrop
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 import com.ninemoonsmusic.dbmeter.ui.screens.*
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.AnalyticsViewModel
@@ -59,6 +71,10 @@ fun SoundMeterApp(
     widgetAction: String? = null,
     widgetActionNonce: Int = 0,
     onWidgetActionConsumed: () -> Unit = {},
+    newsArticleId: String? = null,
+    openNewsFeed: Boolean = false,
+    newsActionNonce: Int = 0,
+    onNewsActionConsumed: () -> Unit = {},
     showStartupIntro: Boolean = false,
     onStartupIntroFinished: () -> Unit = {}
 ) {
@@ -66,17 +82,21 @@ fun SoundMeterApp(
     val context = LocalContext.current
 
     val darkTheme = isAppDarkTheme()
+    val reducedMotion = rememberPrefersReducedMotion()
     val ambientBackdrop = rememberGlassBackdrop()
+    val nativeBackdrop = rememberNativeGlassBackdrop()
     val roomLight = rememberTiltKeyLight()
 
     CompositionLocalProvider(
         LocalAmbientGlassBackdrop provides ambientBackdrop,
-        LocalTiltKeyLight provides roomLight
+        LocalNativeGlassBackdrop provides nativeBackdrop,
+        LocalTiltKeyLight provides roomLight,
+        LocalPrefersReducedMotion provides reducedMotion
     ) {
         // Avoid building and immediately tearing down heavy NavHost/AGSL trees before DataStore emits
         if (!updateUiState.isPrefsLoaded) {
             Box(modifier = Modifier.fillMaxSize()) {
-                AmbientGlassBackground(
+                NativeLiquidGlassBackground(
                     dark = darkTheme,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -87,10 +107,15 @@ fun SoundMeterApp(
             return@CompositionLocalProvider
         }
 
+        var bypassWhatsNewForDeepLink by remember { mutableStateOf(false) }
+        if (!newsArticleId.isNullOrBlank() || openNewsFeed || widgetAction != null) {
+            bypassWhatsNewForDeepLink = true
+        }
+
         // First-launch What's New experience rendered over real Ambient Liquid Glass backdrop
-        if (updateUiState.shouldShowWhatsNew) {
+        if (updateUiState.shouldShowWhatsNew && !bypassWhatsNewForDeepLink) {
             Box(modifier = Modifier.fillMaxSize()) {
-                AmbientGlassBackground(
+                NativeLiquidGlassBackground(
                     dark = darkTheme,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -110,6 +135,7 @@ fun SoundMeterApp(
         val soundNewsViewModel: SoundNewsViewModel = viewModel()
         val newsDetailViewModel: NewsDetailViewModel = viewModel()
         val newsUiState by soundNewsViewModel.uiState.collectAsStateWithLifecycle()
+        val settingsPreferences by settingsViewModel.preferences.collectAsStateWithLifecycle()
 
         // Start fetching/loading cached Global Sound News asynchronously on IO so Home shows live articles immediately
         LaunchedEffect(Unit) {
@@ -155,6 +181,27 @@ fun SoundMeterApp(
             }
         }
 
+        LaunchedEffect(newsArticleId, openNewsFeed, newsActionNonce, updateUiState.shouldShowWhatsNew, bypassWhatsNewForDeepLink) {
+            if ((!updateUiState.shouldShowWhatsNew || bypassWhatsNewForDeepLink) && (newsArticleId != null || openNewsFeed)) {
+                if (!newsArticleId.isNullOrBlank()) {
+                    val matched = newsUiState.allArticles.firstOrNull { it.id == newsArticleId }
+                    if (matched != null) {
+                        newsDetailViewModel.setArticle(matched)
+                    } else {
+                        newsDetailViewModel.loadArticleById(newsArticleId)
+                    }
+                    navController.navigate(Screen.NewsDetail.routeFor(newsArticleId)) {
+                        launchSingleTop = true
+                    }
+                } else if (openNewsFeed) {
+                    navController.navigate(Screen.SoundNews.route) {
+                        launchSingleTop = true
+                    }
+                }
+                onNewsActionConsumed()
+            }
+        }
+
         val currentScreen = when (currentRoute) {
             Screen.Analytics.route -> Screen.Analytics
             Screen.FrequencyAnalyzer.route -> Screen.FrequencyAnalyzer
@@ -175,21 +222,42 @@ fun SoundMeterApp(
             currentRoute == Screen.SoundNews.route ||
             currentRoute == Screen.AdMobDiagnostics.route ||
             currentRoute.startsWith("news_detail/")
-        val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        // Floating dock (64.dp) + vertical dock margin (16.dp) + system gesture/nav inset + breathing room (14.dp)
-        val dockClearance = navBarBottomInset + 94.dp
+        val density = LocalDensity.current
+        // Match NativeLiquidGlassNavigation's exact system inset + vertical padding (10dp top + 10dp bottom) + dock height (66dp)
+        val dockSystemInsetBottom = WindowInsets.navigationBars
+            .union(WindowInsets.displayCutout)
+            .asPaddingValues()
+            .calculateBottomPadding()
+        val defaultDockTotalHeight = dockSystemInsetBottom + NativeLiquidGlassTokens.NavDockHeight + 20.dp
+        var measuredDockHeightDp by remember { mutableStateOf<Dp?>(null) }
+        // Actual measured dock container height + 12.dp clear breathing gap above dock pill (zero inset double-counting)
+        val dockClearance = (measuredDockHeightDp ?: defaultDockTotalHeight) + 12.dp
+        val livePageBackdrop = rememberNativeGlassBackdrop()
+        val liveDockCaptureEnabled = !hideBars && !showStartupIntro
 
         Box(modifier = Modifier.fillMaxSize()) {
-            // Layer 0 ONLY: Recorded once per theme/size into ambientBackdrop for optical gauge & dock.
-            AmbientGlassBackground(
-                dark = darkTheme,
+            // Layer 0 + Layer 1: Draws directly to window while capturing ONLY the bottom dock strip
+            // into livePageBackdrop (disabled automatically on full-screen routes like Global Sound News).
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .glassBackdrop(ambientBackdrop)
-            )
+                    .graphicsLayer()
+                    .nativeGlassBackdropLive(
+                        backdrop = livePageBackdrop,
+                        enabled = liveDockCaptureEnabled,
+                        bottomCaptureHeight = dockClearance + 96.dp
+                    )
+            ) {
+                // Layer 0: Static Native Liquid Glass acoustic backdrop recorded once per size/theme change
+                NativeLiquidGlassBackground(
+                    dark = darkTheme,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nativeGlassBackdropStatic(nativeBackdrop, stateKey = darkTheme)
+                )
 
-            // Layer 1: Main Screen Content
-            Scaffold(
+                // Layer 1: Main Screen Content
+                Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
@@ -201,10 +269,29 @@ fun SoundMeterApp(
                     NavHost(
                         navController = navController,
                         startDestination = Screen.Meter.route,
-                        enterTransition = { fadeIn(animationSpec = tween(durationMillis = 140, delayMillis = 60)) },
-                        exitTransition = { fadeOut(animationSpec = tween(durationMillis = 80)) },
-                        popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 140, delayMillis = 60)) },
-                        popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 80)) },
+                        enterTransition = {
+                            if (reducedMotion) {
+                                EnterTransition.None
+                            } else {
+                                fadeIn(animationSpec = tween(durationMillis = 100)) +
+                                    scaleIn(
+                                        initialScale = 0.99f,
+                                        animationSpec = tween(durationMillis = 110)
+                                    )
+                            }
+                        },
+                        exitTransition = {
+                            if (reducedMotion) ExitTransition.None
+                            else fadeOut(animationSpec = tween(durationMillis = 70))
+                        },
+                        popEnterTransition = {
+                            if (reducedMotion) EnterTransition.None
+                            else fadeIn(animationSpec = tween(durationMillis = 100))
+                        },
+                        popExitTransition = {
+                            if (reducedMotion) ExitTransition.None
+                            else fadeOut(animationSpec = tween(durationMillis = 70))
+                        },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = if (hideBars) 0.dp else innerPadding.calculateTopPadding())
@@ -213,6 +300,11 @@ fun SoundMeterApp(
                             MeterScreen(
                                 viewModel = meterViewModel,
                                 newsUiState = newsUiState,
+                                newsNotificationsEnabled = settingsPreferences.newsNotificationsEnabled,
+                                newsNotificationPermissionPrompted = settingsPreferences.newsNotificationPermissionPrompted,
+                                onMarkNewsPermissionPrompted = {
+                                    settingsViewModel.markNewsNotificationPermissionPrompted()
+                                },
                                 bottomClearance = dockClearance,
                                 onNavigate = navigateTopLevel,
                                 onViewAllNews = {
@@ -340,24 +432,28 @@ fun SoundMeterApp(
                             )
                         }
                     }
+                }
             }
 
-            // Layer 2: Floating Liquid Glass Bottom Navigation Dock
+            // Layer 2: Floating Native Liquid Glass Bottom Navigation Dock (Proof-of-Concept)
             if (!hideBars && !showStartupIntro) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .windowInsetsPadding(
-                            WindowInsets.navigationBars.union(
-                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
+                        .graphicsLayer()
+                        .onSizeChanged { size ->
+                            val hDp = with(density) { size.height.toDp() }
+                            if (hDp > 0.dp && measuredDockHeightDp != hDp) {
+                                measuredDockHeightDp = hDp
+                            }
+                        }
                 ) {
-                    GlassNavigationBar(
+                    NativeLiquidGlassNavigation(
                         currentRoute = currentRoute,
-                        onNavigate = navigateTopLevel
+                        onNavigate = navigateTopLevel,
+                        backdrop = livePageBackdrop,
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
             }
@@ -382,10 +478,14 @@ fun SoundMeterApp(
                 downloadedBytes = updateUiState.downloadedBytes,
                 totalBytes = updateUiState.totalBytes,
                 isDownloadIndeterminate = updateUiState.isDownloadIndeterminate,
+                downloadSpeedBytesPerSec = updateUiState.downloadSpeedBytesPerSec,
                 verificationStatus = updateUiState.verificationStatus,
                 statusMessage = updateUiState.statusMessage,
                 onUpdateNow = {
                     updateViewModel.downloadAndInstallUpdate(context, availableUpdate)
+                },
+                onCancelDownload = {
+                    updateViewModel.cancelDownload()
                 },
                 onDismiss = {
                     updateViewModel.dismissUpdateDialog()

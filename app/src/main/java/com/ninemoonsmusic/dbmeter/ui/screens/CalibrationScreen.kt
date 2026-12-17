@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,6 +28,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
+import com.ninemoonsmusic.dbmeter.ui.components.GlassConfirmDialog
 import com.ninemoonsmusic.dbmeter.ui.components.GlassSlider
 import com.ninemoonsmusic.dbmeter.ui.theme.CoralRed
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
@@ -41,6 +43,7 @@ fun CalibrationScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showResetConfirm by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -62,7 +65,7 @@ fun CalibrationScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        // Calibration Offset Frosted Glass Card with Refractive Lens Slider
+        // Calibration Offset Optical Glass Card with Accessible Reference Slider
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             cornerRadius = 24.dp
@@ -109,12 +112,32 @@ fun CalibrationScreen(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("-30 dB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("0 dB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("+30 dB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = "-30 dB",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "0 dB",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "+30 dB",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -145,7 +168,7 @@ fun CalibrationScreen(
                         Text("-1", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                     }
                     GlassButton(
-                        onClick = { viewModel.resetCalibration() },
+                        onClick = { showResetConfirm = true },
                         isPrimary = false,
                         cornerRadius = 14.dp,
                         modifier = Modifier
@@ -255,7 +278,7 @@ fun CalibrationScreen(
                         imageVector = if (uiState.isTesting) Icons.Default.Stop else Icons.Default.Mic,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint = Color.White
+                        tint = LocalContentColor.current
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -263,7 +286,7 @@ fun CalibrationScreen(
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
-                            color = Color.White
+                            color = LocalContentColor.current
                         )
                     )
                 }
@@ -286,7 +309,7 @@ fun CalibrationScreen(
                 imageVector = if (uiState.saveSuccess) Icons.Default.Check else Icons.Default.Save,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = Color.White
+                tint = LocalContentColor.current
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
@@ -294,7 +317,7 @@ fun CalibrationScreen(
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
-                    color = Color.White
+                    color = LocalContentColor.current
                 )
             )
         }
@@ -319,14 +342,35 @@ fun CalibrationScreen(
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = "How to calibrate: Place your phone next to a certified reference sound level meter or calibrated sound source (e.g., in a quiet bedroom ~30 dB or quiet conversation ~60 dB). Adjust the refractive glass slider until the displayed level matches the reference reading, then tap Save Calibration.",
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "How to calibrate: Place your phone's microphone next to a calibrated reference sound level meter in the same sound field. Compare readings under stable sound conditions, adjust the calibration offset until both readings match, and save the calibration. Approximate room noise or normal conversation levels are not reliable calibration references.",
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Note: Smartphone microphones are not certified Class 1 or Class 2 sound level meters; hardware response and automatic gain control vary by device.",
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                    )
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(bottomClearance))
+    }
+
+    if (showResetConfirm) {
+        GlassConfirmDialog(
+            title = "Reset Calibration?",
+            message = "Restore microphone calibration offset to 0.0 dB? Saved sessions and measurement history are preserved.",
+            confirmLabel = "Reset Offset",
+            onConfirm = {
+                viewModel.resetCalibration()
+                showResetConfirm = false
+            },
+            onDismiss = { showResetConfirm = false },
+            isDestructive = true
+        )
     }
 }

@@ -132,7 +132,7 @@ fun PrivacyPolicyScreen(
 
         PrivacyPointLiquidCard(
             title = "5. Global Sound News Public Feeds",
-            description = "When you open Global Sound News, the app fetches verified public RSS and Atom feeds over HTTPS and caches short summaries locally for offline reading. Global Sound News never requests location permissions, never accesses your microphone, requires no user account, and performs no personal tracking.",
+            description = "When you open Global Sound News or enable periodic news alerts, the app fetches verified public RSS and Atom feeds over HTTPS and caches short summaries locally for offline reading. Global Sound News never requests location permissions, never accesses your microphone, requires no user account, and performs no personal tracking.",
             icon = Icons.Default.Public
         )
 

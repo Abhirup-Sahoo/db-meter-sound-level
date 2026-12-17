@@ -11,7 +11,9 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import com.ninemoonsmusic.dbmeter.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -50,7 +52,8 @@ data class DownloadProgressSnapshot(
     val bytesDownloaded: Long = 0L,
     val totalBytes: Long = -1L,
     val isIndeterminate: Boolean = false,
-    val phase: DownloadPhase = DownloadPhase.IDLE
+    val phase: DownloadPhase = DownloadPhase.IDLE,
+    val bytesPerSecond: Long = 0L
 )
 
 /**
@@ -61,7 +64,7 @@ class MonotonicProgressTracker {
     private var maxPercentEmitted: Int = -1
     private var lastBytesSnapshot: Long = 0L
 
-    fun update(bytesDownloaded: Long, totalBytes: Long): DownloadProgressSnapshot? {
+    fun update(bytesDownloaded: Long, totalBytes: Long, bytesPerSecond: Long = 0L): DownloadProgressSnapshot? {
         if (bytesDownloaded < 0L) return null
         if (totalBytes <= 0L) {
             if (bytesDownloaded - lastBytesSnapshot >= INDETERMINATE_STEP_BYTES || lastBytesSnapshot == 0L) {
@@ -71,7 +74,8 @@ class MonotonicProgressTracker {
                     bytesDownloaded = bytesDownloaded,
                     totalBytes = -1L,
                     isIndeterminate = true,
-                    phase = DownloadPhase.DOWNLOADING
+                    phase = DownloadPhase.DOWNLOADING,
+                    bytesPerSecond = bytesPerSecond
                 )
             }
             return null
@@ -87,7 +91,8 @@ class MonotonicProgressTracker {
                 bytesDownloaded = bytesDownloaded,
                 totalBytes = totalBytes,
                 isIndeterminate = false,
-                phase = DownloadPhase.DOWNLOADING
+                phase = DownloadPhase.DOWNLOADING,
+                bytesPerSecond = bytesPerSecond
             )
         }
         return null
@@ -369,10 +374,12 @@ class ApkDownloadAndVerifier(
 
                 val digest = MessageDigest.getInstance("SHA-256")
                 var totalRead = 0L
+                val downloadStartNs = System.nanoTime()
                 connection.inputStream.use { input ->
                     FileOutputStream(partFile).use { output ->
                         val buffer = ByteArray(16384)
                         while (true) {
+                            coroutineContext.ensureActive()
                             val read = input.read(buffer)
                             if (read == -1) break
                             totalRead += read
@@ -381,7 +388,13 @@ class ApkDownloadAndVerifier(
                             }
                             digest.update(buffer, 0, read)
                             output.write(buffer, 0, read)
-                            tracker.update(totalRead, expectedBytes)?.let(onProgress)
+                            val elapsedNs = (System.nanoTime() - downloadStartNs).coerceAtLeast(1L)
+                            val speedBps = if (elapsedNs >= 150_000_000L) {
+                                (totalRead * 1_000_000_000L) / elapsedNs
+                            } else {
+                                0L
+                            }
+                            tracker.update(totalRead, expectedBytes, speedBps)?.let(onProgress)
                         }
                         output.flush()
                     }
@@ -473,6 +486,9 @@ class ApkDownloadAndVerifier(
                 verifiedVersionName = archiveMeta.versionName,
                 verifiedVersionCode = archiveMeta.versionCode
             )
+        } catch (c: CancellationException) {
+            partFile.delete()
+            throw c
         } catch (_: SocketTimeoutException) {
             partFile.delete()
             ApkPrepareResult.Failed("Download timed out while fetching APK.")

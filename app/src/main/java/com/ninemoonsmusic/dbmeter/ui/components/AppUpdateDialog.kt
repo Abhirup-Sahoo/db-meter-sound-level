@@ -28,6 +28,9 @@ import com.ninemoonsmusic.dbmeter.data.update.AppUpdateInfo
 import com.ninemoonsmusic.dbmeter.data.update.DownloadPhase
 import com.ninemoonsmusic.dbmeter.data.update.UpdateEligibility
 import com.ninemoonsmusic.dbmeter.ui.glass.LocalAmbientGlassBackdrop
+import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
 import com.ninemoonsmusic.dbmeter.ui.theme.CoralRed
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelGreen
@@ -44,9 +47,11 @@ fun AppUpdateDialog(
     downloadedBytes: Long = 0L,
     totalBytes: Long = -1L,
     isDownloadIndeterminate: Boolean = false,
+    downloadSpeedBytesPerSec: Long = 0L,
     verificationStatus: String? = null,
     statusMessage: String? = null,
     onUpdateNow: () -> Unit,
+    onCancelDownload: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val eligibility = if (installedVersionCode > 0L) {
@@ -75,8 +80,8 @@ fun AppUpdateDialog(
                     .wrapContentHeight(),
                 contentAlignment = Alignment.Center
             ) {
-                LiquidGlassCard(
-                    shape = RoundedCornerShape(26.dp),
+                NativeLiquidGlassCard(
+                    preset = NativeLiquidGlassPreset.REGULAR,
                     cornerRadius = 26.dp,
                     accentColor = if (updateInfo.isMandatory) CoralRed else ElectricCyan,
                     useLiveBackdrop = false,
@@ -230,36 +235,100 @@ fun AppUpdateDialog(
 
                         if (isDownloading) {
                             Spacer(modifier = Modifier.height(12.dp))
-                            if (isDownloadIndeterminate || downloadPhase == DownloadPhase.CONNECTING || downloadPhase == DownloadPhase.VERIFYING) {
-                                LinearProgressIndicator(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                    color = ElectricCyan
+                            val isIndet = isDownloadIndeterminate ||
+                                downloadPhase == DownloadPhase.CONNECTING ||
+                                downloadPhase == DownloadPhase.VERIFYING
+                            val fraction = (downloadProgressPercent.coerceIn(0, 100)) / 100f
+                            val speedLabel = OpticInteractionPolicy.formatDownloadSpeed(downloadSpeedBytesPerSec)
+                            val sizeLabel = if (totalBytes > 0L) {
+                                String.format(
+                                    Locale.US,
+                                    "%.1f / %.1f MB",
+                                    downloadedBytes / (1024.0 * 1024.0),
+                                    totalBytes / (1024.0 * 1024.0)
                                 )
+                            } else if (downloadedBytes > 0L) {
+                                String.format(Locale.US, "%.1f MB", downloadedBytes / (1024.0 * 1024.0))
                             } else {
-                                LinearProgressIndicator(
-                                    progress = { (downloadProgressPercent.coerceIn(0, 100)) / 100f },
+                                ""
+                            }
+
+                            SmokedGlassSurface(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 18.dp,
+                                accentColor = ElectricCyan,
+                                elevation = 3.dp
+                            ) {
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                    color = ElectricCyan
-                                )
+                                        .padding(14.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        GlassProgressIndicator(
+                                            progress = fraction,
+                                            indeterminate = isIndet,
+                                            style = GlassProgressStyle.CircularRing,
+                                            accentColor = ElectricCyan,
+                                            modifier = Modifier.size(54.dp)
+                                        ) {
+                                            Text(
+                                                text = when {
+                                                    downloadPhase == DownloadPhase.CONNECTING -> "..."
+                                                    downloadPhase == DownloadPhase.VERIFYING -> "CHK"
+                                                    isIndet -> "..."
+                                                    else -> "$downloadProgressPercent%"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 11.sp
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = when (downloadPhase) {
+                                                    DownloadPhase.CONNECTING -> "Connecting to release server..."
+                                                    DownloadPhase.VERIFYING -> "Verifying APK & signature..."
+                                                    DownloadPhase.READY -> "Ready to install"
+                                                    else -> "Downloading APK"
+                                                },
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (sizeLabel.isNotEmpty() || speedLabel.isNotEmpty()) {
+                                                Spacer(modifier = Modifier.height(3.dp))
+                                                Text(
+                                                    text = listOf(sizeLabel, speedLabel)
+                                                        .filter { it.isNotEmpty() }
+                                                        .joinToString(" • "),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    GlassProgressIndicator(
+                                        progress = fraction,
+                                        indeterminate = isIndet,
+                                        style = GlassProgressStyle.LinearPill,
+                                        accentColor = ElectricCyan
+                                    )
+                                }
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            val progressLabel = when {
-                                downloadPhase == DownloadPhase.CONNECTING -> "Connecting to release server..."
-                                downloadPhase == DownloadPhase.VERIFYING -> "Verifying APK package, build & signature..."
-                                totalBytes > 0L -> "Downloading APK ($downloadProgressPercent%)..."
-                                else -> String.format(Locale.US, "Downloading APK (%.1f MB)...", downloadedBytes / (1024.0 * 1024.0))
-                            }
-                            Text(
-                                text = progressLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         } else if (!verificationStatus.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(
@@ -310,12 +379,27 @@ fun AppUpdateDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            if (!updateInfo.isMandatory) {
-                                LiquidGlassButton(
+                            if (isDownloading && onCancelDownload != null) {
+                                SmokedGlassButton(
+                                    onClick = onCancelDownload,
+                                    isPrimary = false,
+                                    isDestructive = true,
+                                    cornerRadius = OpticTokens.ButtonRadius,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text(
+                                        text = "Cancel Download",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                            } else if (!updateInfo.isMandatory) {
+                                SmokedGlassButton(
                                     onClick = onDismiss,
                                     enabled = !isDownloading,
                                     isPrimary = false,
-                                    shape = RoundedCornerShape(16.dp),
+                                    cornerRadius = OpticTokens.ButtonRadius,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -331,34 +415,36 @@ fun AppUpdateDialog(
                             }
 
                             if (canOfferInstall) {
-                                LiquidGlassButton(
+                                SmokedGlassButton(
                                     onClick = onUpdateNow,
                                     enabled = !isDownloading,
                                     isPrimary = true,
                                     accentColor = if (updateInfo.isMandatory) CoralRed else ElectricCyan,
-                                    shape = RoundedCornerShape(16.dp),
+                                    cornerRadius = OpticTokens.ButtonRadius,
                                     modifier = Modifier
-                                        .weight(if (updateInfo.isMandatory) 1f else 1.2f)
+                                        .weight(if (updateInfo.isMandatory && !isDownloading) 1f else 1.2f)
                                         .height(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Download,
                                         contentDescription = null,
-                                        tint = Color.White,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = when {
-                                            isDownloading -> "DOWNLOADING..."
+                                            isDownloading -> when (downloadPhase) {
+                                                DownloadPhase.VERIFYING -> "VERIFYING..."
+                                                else -> "DOWNLOADING..."
+                                            }
                                             downloadPhase == DownloadPhase.FAILED -> "RETRY UPDATE"
                                             else -> "UPDATE NOW"
                                         },
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = 0.5.sp,
-                                            color = Color.White
-                                        )
+                                            letterSpacing = 0.5.sp
+                                        ),
+                                        maxLines = 1
                                     )
                                 }
                             }

@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
+import com.ninemoonsmusic.dbmeter.ui.components.GlassProgressIndicator
+import com.ninemoonsmusic.dbmeter.ui.components.GlassProgressStyle
 import com.ninemoonsmusic.dbmeter.ui.components.WorkspaceToolbar
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 import com.ninemoonsmusic.dbmeter.ui.theme.*
@@ -161,11 +163,13 @@ fun ExportScreen(
         }
 
         if (uiState.isExporting) {
-            LinearProgressIndicator(
+            GlassProgressIndicator(
+                progress = 0f,
+                indeterminate = true,
+                style = GlassProgressStyle.LinearPill,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                color = ElectricCyan
+                    .padding(bottom = 12.dp)
             )
         }
 

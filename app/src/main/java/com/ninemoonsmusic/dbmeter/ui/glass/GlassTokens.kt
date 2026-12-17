@@ -31,32 +31,32 @@ object GlassTokens {
     val DarkSelectionFill = Color(0xFF109EB3)
     val LightSelectionFill = Color(0xFF007B8E)
 
-    // Surface Alphas
+    // Surface Alphas (translucent Expressive Liquid Glass letting Layer-0 blooms shine through)
     fun surfaceTopAlpha(dark: Boolean, elevated: Boolean = false): Float = when {
-        dark && elevated -> 0.78f
-        dark -> 0.66f
-        elevated -> 0.90f
-        else -> 0.82f
+        dark && elevated -> 0.58f
+        dark -> 0.48f
+        elevated -> 0.88f
+        else -> 0.78f
     }
 
     fun surfaceBottomAlpha(dark: Boolean, elevated: Boolean = false): Float = when {
-        dark && elevated -> 0.68f
-        dark -> 0.54f
-        elevated -> 0.82f
-        else -> 0.72f
+        dark && elevated -> 0.50f
+        dark -> 0.40f
+        elevated -> 0.80f
+        else -> 0.68f
     }
 
-    fun edgeHighlightAlpha(dark: Boolean): Float = if (dark) 0.24f else 0.76f
+    fun edgeHighlightAlpha(dark: Boolean): Float = if (dark) 0.36f else 0.84f
 
-    fun borderBottomAlpha(dark: Boolean): Float = if (dark) 0.08f else 0.22f
+    fun borderBottomAlpha(dark: Boolean): Float = if (dark) 0.12f else 0.24f
 
-    fun specularSheenAlpha(dark: Boolean): Float = if (dark) 0.11f else 0.42f
+    fun specularSheenAlpha(dark: Boolean): Float = if (dark) 0.18f else 0.52f
 
     fun dialogScrimColor(dark: Boolean): Color =
         if (dark) Color(0xAA04070D) else Color(0x660F172A)
 
     fun topBarBackground(dark: Boolean): Color =
-        if (dark) Color(0xCC0D1829) else Color(0xDDF4F8FE)
+        if (dark) Color(0x9E0D1829) else Color(0xCEF4F8FE)
 
     fun topBarHairline(dark: Boolean): Color =
         if (dark) Color(0x22FFFFFF) else Color(0x280F172A)

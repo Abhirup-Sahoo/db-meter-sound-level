@@ -14,6 +14,8 @@ import com.ninemoonsmusic.dbmeter.data.update.DownloadPhase
 import com.ninemoonsmusic.dbmeter.data.update.PackageMetadataReader
 import com.ninemoonsmusic.dbmeter.data.update.UpdateCheckResult
 import com.ninemoonsmusic.dbmeter.data.update.UpdateEligibility
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -77,6 +79,7 @@ data class UpdateUiState(
     val downloadedBytes: Long = 0L,
     val totalBytes: Long = -1L,
     val isDownloadIndeterminate: Boolean = false,
+    val downloadSpeedBytesPerSec: Long = 0L,
     val verificationStatus: String? = null,
     val updateAvailable: AppUpdateInfo? = null,
     val showUpdateDialog: Boolean = false,
@@ -91,6 +94,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     private val apkVerifier = ApkDownloadAndVerifier(allowLocalhostHttp = false)
     private val checkMutex = Mutex()
     private val downloadCoordinator = DownloadSessionCoordinator()
+    private var activeDownloadJob: Job? = null
 
     private val installedMetadata = PackageMetadataReader.readInstalledMetadata(application)
 
@@ -269,7 +273,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
         val releaseKey = "${updateInfo.versionCode}:${updateInfo.downloadUrl}"
         val sessionId = downloadCoordinator.tryStart(releaseKey) ?: return
 
-        viewModelScope.launch {
+        activeDownloadJob = viewModelScope.launch {
             try {
                 _uiState.update {
                     it.copy(
@@ -281,6 +285,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                         downloadedBytes = 0L,
                         totalBytes = -1L,
                         isDownloadIndeterminate = true,
+                        downloadSpeedBytesPerSec = 0L,
                         verificationStatus = null,
                         statusMessage = "Connecting to GitHub release asset..."
                     )
@@ -300,6 +305,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                                     downloadedBytes = snapshot.bytesDownloaded,
                                     totalBytes = snapshot.totalBytes,
                                     isDownloadIndeterminate = snapshot.isIndeterminate,
+                                    downloadSpeedBytesPerSec = snapshot.bytesPerSecond,
                                     verificationStatus = when (snapshot.phase) {
                                         DownloadPhase.VERIFYING -> "Verifying APK package, build & signing certificate..."
                                         DownloadPhase.READY -> "Signature & package verified"
@@ -317,6 +323,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                                 downloadProgressPercent = 100,
                                 downloadPhase = DownloadPhase.READY,
                                 isDownloadIndeterminate = false,
+                                downloadSpeedBytesPerSec = 0L,
                                 verificationStatus = "Verified v${result.verifiedVersionName ?: updateInfo.versionName} (Build ${result.verifiedVersionCode}) • Signature matched",
                                 statusMessage = "Update verified. Launching installer..."
                             )
@@ -337,6 +344,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                             it.copy(
                                 isDownloading = false,
                                 downloadPhase = DownloadPhase.READY,
+                                downloadSpeedBytesPerSec = 0L,
                                 verificationStatus = "APK verified • Unknown apps permission needed",
                                 statusMessage = "Enable 'Install unknown apps' in Settings, then tap UPDATE NOW again."
                             )
@@ -352,16 +360,35 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                                 downloadProgressPercent = 0,
                                 downloadPhase = DownloadPhase.FAILED,
                                 isDownloadIndeterminate = false,
+                                downloadSpeedBytesPerSec = 0L,
                                 verificationStatus = result.reason,
                                 statusMessage = result.reason
                             )
                         }
                     }
                 }
+            } catch (_: CancellationException) {
+                _uiState.update {
+                    it.copy(
+                        isDownloading = false,
+                        downloadProgressPercent = 0,
+                        downloadPhase = DownloadPhase.IDLE,
+                        downloadedBytes = 0L,
+                        isDownloadIndeterminate = false,
+                        downloadSpeedBytesPerSec = 0L,
+                        verificationStatus = "Download cancelled",
+                        statusMessage = "Update download cancelled."
+                    )
+                }
             } finally {
+                activeDownloadJob = null
                 downloadCoordinator.finish(sessionId)
             }
         }
+    }
+
+    fun cancelDownload() {
+        activeDownloadJob?.cancel()
     }
 
     fun dismissUpdateDialog() {

@@ -2,14 +2,16 @@ package com.ninemoonsmusic.dbmeter.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Liquid Glass Accent Palette (ColorOS 17 + iOS Liquid Glass)
+// SONIC FLOW — Organic Swiss Motion Palette (Dark Navy + Cyan, Teal & Restrained Violet)
 val ElectricCyan = Color(0xFF00D5E8)
-val ElectricCyanGlow = Color(0x6600D5E8)
-val OceanBlue = Color(0xFF3988FF)
-val MintGreen = Color(0xFF43D9A3)
-val LiquidViolet = Color(0xFF9875F5)
+val ElectricCyanGlow = Color(0x5200D5E8)
+val SonicTeal = Color(0xFF14B8AD)
+val OceanBlue = Color(0xFF3182F6)
+val MintGreen = Color(0xFF39D99B)
+val LiquidViolet = Color(0xFF8B74F9)
+val SonicViolet = LiquidViolet
 val WarmAmber = Color(0xFFFFB547)
-val CoralRed = Color(0xFFFF626F)
+val CoralRed = Color(0xFFFF5E6B)
 
 // Backwards compatibility aliases
 val CyanPrimary = ElectricCyan
@@ -19,29 +21,29 @@ val AquamorphicCyanGlow = ElectricCyanGlow
 val AquamorphicBlue = OceanBlue
 val AquamorphicEmerald = MintGreen
 
-// Dark Liquid Glass Palette (Obsidian Glass)
-val DarkBackground = Color(0xFF090D14)
-val DarkSurface = Color(0xFF101724)
-val DarkSurfaceElevated = Color(0xFF162032)
-val DarkSurfaceVariant = Color(0xFF1C273B)
-val DarkBorder = Color(0x2EFFFFFF)
-val DarkBorderGlow = Color(0x4D00D5E8)
-val DarkOutline = Color(0x29435B7A)
+// Dark SONIC FLOW Swiss Foundation (Deep Navy Slate)
+val DarkBackground = Color(0xFF070C16)
+val DarkSurface = Color(0xFF0E1627)
+val DarkSurfaceElevated = Color(0xFF141F35)
+val DarkSurfaceVariant = Color(0xFF1A2741)
+val DarkBorder = Color(0x284A638D)
+val DarkBorderGlow = Color(0x5200D5E8)
+val DarkOutline = Color(0xFF233452)
 
-// Light Liquid Glass Palette (Frosted Porcelain Glass)
-val LightBackground = Color(0xFFF2F5FA)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceElevated = Color(0xFFF7FAFD)
-val LightSurfaceVariant = Color(0xFFE8EEF5)
-val LightBorder = Color(0x4DFFFFFF)
-val LightBorderGlow = Color(0x3300D5E8)
-val LightOutline = Color(0xFFD6DFE8)
+// Light SONIC FLOW Architectural Paper Foundation
+val LightBackground = Color(0xFFEFF3F8)
+val LightSurface = Color(0xFFFAFCFF)
+val LightSurfaceElevated = Color(0xFFF3F7FC)
+val LightSurfaceVariant = Color(0xFFE3ECF5)
+val LightBorder = Color(0x33142B48)
+val LightBorderGlow = Color(0x40007B8E)
+val LightOutline = Color(0xFFCBD6E4)
 
-// Acoustic Sound Level Colors (Vibrant, high contrast)
-val LevelGreen = Color(0xFF43D9A3)
-val LevelBlue = Color(0xFF3988FF)
+// Acoustic Sound Level Colors (High-contrast Swiss instrumentation scale)
+val LevelGreen = Color(0xFF39D99B)
+val LevelBlue = Color(0xFF3182F6)
 val LevelCyan = Color(0xFF00D5E8)
 val LevelYellow = Color(0xFFFFB547)
-val LevelAmber = Color(0xFFFF9533)
-val LevelOrange = Color(0xFFFF6F3C)
-val LevelRed = Color(0xFFFF626F)
+val LevelAmber = Color(0xFFFF9233)
+val LevelOrange = Color(0xFFFF6D3A)
+val LevelRed = Color(0xFFFF5E6B)

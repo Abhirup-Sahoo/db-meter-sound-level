@@ -46,6 +46,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setNewsNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updateNewsNotificationsEnabled(enabled)
+        }
+    }
+
+    fun markNewsNotificationPermissionPrompted() {
+        viewModelScope.launch {
+            preferencesRepository.markNewsNotificationPermissionPrompted()
+        }
+    }
+
     fun setThemeMode(theme: ThemeMode) {
         viewModelScope.launch {
             preferencesRepository.updateThemeMode(theme)

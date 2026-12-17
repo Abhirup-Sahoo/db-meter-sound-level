@@ -368,9 +368,22 @@ private fun LiveFftSpectrumCanvas(
                         isAntiAlias = true
                     }
                     val fillBrush = Brush.verticalGradient(
-                        colors = listOf(ElectricCyan.copy(alpha = 0.42f), OceanBlue.copy(alpha = 0.08f), Color.Transparent),
+                        colors = listOf(
+                            ElectricCyan.copy(alpha = 0.36f),
+                            com.ninemoonsmusic.dbmeter.ui.theme.SonicViolet.copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
                         startY = padT,
                         endY = size.height - padB
+                    )
+                    val spectrumBrush = Brush.horizontalGradient(
+                        colors = listOf(
+                            com.ninemoonsmusic.dbmeter.ui.theme.SonicTeal,
+                            ElectricCyan,
+                            com.ninemoonsmusic.dbmeter.ui.theme.SonicViolet
+                        ),
+                        startX = padL,
+                        endX = padL + chartW
                     )
                     val strokeStyle = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                     val linePath = Path()
@@ -435,7 +448,7 @@ private fun LiveFftSpectrumCanvas(
                             fillPath.close()
 
                             drawPath(fillPath, fillBrush)
-                            drawPath(linePath, ElectricCyan, style = strokeStyle)
+                            drawPath(linePath, brush = spectrumBrush, style = strokeStyle)
                         }
 
                         // Peak Marker

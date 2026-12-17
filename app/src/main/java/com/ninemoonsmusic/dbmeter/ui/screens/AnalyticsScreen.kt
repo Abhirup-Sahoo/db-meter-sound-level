@@ -14,6 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
@@ -28,9 +31,13 @@ import com.ninemoonsmusic.dbmeter.domain.model.MeasurementSample
 import com.ninemoonsmusic.dbmeter.domain.model.NoiseAnalyticsSummary
 import com.ninemoonsmusic.dbmeter.domain.model.SavedSession
 import com.ninemoonsmusic.dbmeter.domain.model.WeightingMode
+import com.ninemoonsmusic.dbmeter.ui.components.GlassActionFeedback
 import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
+import com.ninemoonsmusic.dbmeter.ui.components.OpticInteractionPolicy
+import com.ninemoonsmusic.dbmeter.ui.components.SmokedGlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.WorkspaceToolbar
+import com.ninemoonsmusic.dbmeter.ui.components.rememberLiquidCopyFeedback
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 import com.ninemoonsmusic.dbmeter.ui.theme.*
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.AnalyticsViewModel
@@ -103,6 +110,20 @@ fun AnalyticsScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        val (copyController, copyFeedback) = rememberLiquidCopyFeedback()
+        val laeqFormatted = activeSummary.laeqDb?.takeIf { it.isFinite() && it > 0f }?.let {
+            String.format(Locale.US, "%.1f dB", it)
+        }
+        val summaryCopyPayload = OpticInteractionPolicy.formatAnalyticsSummaryCopy(
+            sessionTitle = if (isLiveMode) "Live Analytics" else (uiState.selectedSavedSession?.name ?: "Saved Session"),
+            laeqDb = activeSummary.laeqDb ?: 0f,
+            minDb = activeSummary.lminDb,
+            avgDb = activeSummary.averageDb,
+            maxDb = activeSummary.lmaxDb,
+            peakDb = activeSummary.peakDb,
+            sampleCount = activeSummary.validSampleCount
+        )
+
         // Hero Energy-Averaged LAeq Card (lightweight glass surface for fast scrolling)
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
@@ -133,12 +154,48 @@ fun AnalyticsScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Text(
-                    text = activeSummary.laeqDb?.takeIf { it.isFinite() }?.let {
-                        String.format(Locale.US, "%.1f dB", it)
-                    } ?: "--.- dB",
-                    style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = laeqFormatted ?: "--.- dB",
+                        style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = laeqFormatted != null) {
+                                laeqFormatted?.let { copyController.copyDisplayText(it, "LAeq") }
+                            }
+                    )
+                    if (summaryCopyPayload != null) {
+                        SmokedGlassButton(
+                            onClick = { copyController.copyFormattedSummary(summaryCopyPayload, "summary") },
+                            isPrimary = false,
+                            cornerRadius = 14.dp,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 40.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = "Copy Analytics Summary",
+                                tint = ElectricCyan,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Copy",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
+
+                GlassActionFeedback(
+                    visible = copyFeedback != null,
+                    message = copyFeedback.orEmpty(),
+                    modifier = Modifier.padding(top = 6.dp)
                 )
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -169,15 +226,27 @@ fun AnalyticsScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Lmin / Average / Lmax / Peak Grid
+        // Lmin / Average / Lmax / Peak Grid (tap valid tile to Liquid Copy)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AnalyticsMetricTile("Lmin", fmtDb(activeSummary.lminDb), LevelGreen, Modifier.weight(1f))
-            AnalyticsMetricTile("Average", fmtDb(activeSummary.averageDb), ElectricCyan, Modifier.weight(1f))
-            AnalyticsMetricTile("Lmax", fmtDb(activeSummary.lmaxDb), LevelOrange, Modifier.weight(1f))
-            AnalyticsMetricTile("Peak", fmtDb(activeSummary.peakDb), LevelRed, Modifier.weight(1f))
+            val lminStr = fmtDb(activeSummary.lminDb)
+            val avgStr = fmtDb(activeSummary.averageDb)
+            val lmaxStr = fmtDb(activeSummary.lmaxDb)
+            val peakStr = fmtDb(activeSummary.peakDb)
+            AnalyticsMetricTile("Lmin", lminStr, LevelGreen, Modifier.weight(1f)) {
+                copyController.copyDisplayText(lminStr, "Lmin")
+            }
+            AnalyticsMetricTile("Average", avgStr, ElectricCyan, Modifier.weight(1f)) {
+                copyController.copyDisplayText(avgStr, "Average")
+            }
+            AnalyticsMetricTile("Lmax", lmaxStr, LevelOrange, Modifier.weight(1f)) {
+                copyController.copyDisplayText(lmaxStr, "Lmax")
+            }
+            AnalyticsMetricTile("Peak", peakStr, LevelRed, Modifier.weight(1f)) {
+                copyController.copyDisplayText(peakStr, "Peak")
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -205,9 +274,18 @@ fun AnalyticsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    AnalyticsMetricTile("L10 (10%)", fmtNullableDb(activeSummary.l10Db), LevelOrange, Modifier.weight(1f))
-                    AnalyticsMetricTile("L50 (Median)", fmtNullableDb(activeSummary.l50Db), ElectricCyan, Modifier.weight(1f))
-                    AnalyticsMetricTile("L90 (Floor)", fmtNullableDb(activeSummary.l90Db), LevelGreen, Modifier.weight(1f))
+                    val l10Str = fmtNullableDb(activeSummary.l10Db)
+                    val l50Str = fmtNullableDb(activeSummary.l50Db)
+                    val l90Str = fmtNullableDb(activeSummary.l90Db)
+                    AnalyticsMetricTile("L10 (10%)", l10Str, LevelOrange, Modifier.weight(1f)) {
+                        copyController.copyDisplayText(l10Str, "L10")
+                    }
+                    AnalyticsMetricTile("L50 (Median)", l50Str, ElectricCyan, Modifier.weight(1f)) {
+                        copyController.copyDisplayText(l50Str, "L50")
+                    }
+                    AnalyticsMetricTile("L90 (Floor)", l90Str, LevelGreen, Modifier.weight(1f)) {
+                        copyController.copyDisplayText(l90Str, "L90")
+                    }
                 }
             }
         }
@@ -352,10 +430,18 @@ private fun AnalyticsMetricTile(
     label: String,
     value: String,
     accent: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCopy: (() -> Unit)? = null
 ) {
+    val canCopy = onCopy != null && OpticInteractionPolicy.isCopyableDisplayText(value)
     GlassCard(
-        modifier = modifier,
+        modifier = if (canCopy) {
+            modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { onCopy?.invoke() }
+        } else {
+            modifier
+        },
         cornerRadius = 16.dp,
         backdrop = null
     ) {
@@ -451,9 +537,22 @@ private fun AnalyticsTimelineChart(
                     val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                     val strokeStyle = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                     val fillBrush = Brush.verticalGradient(
-                        colors = listOf(ElectricCyan.copy(alpha = 0.30f), Color.Transparent),
+                        colors = listOf(
+                            ElectricCyan.copy(alpha = 0.28f),
+                            com.ninemoonsmusic.dbmeter.ui.theme.SonicViolet.copy(alpha = 0.08f),
+                            Color.Transparent
+                        ),
                         startY = padT,
                         endY = size.height - padB
+                    )
+                    val traceBrush = Brush.horizontalGradient(
+                        colors = listOf(
+                            com.ninemoonsmusic.dbmeter.ui.theme.SonicTeal,
+                            ElectricCyan,
+                            com.ninemoonsmusic.dbmeter.ui.theme.SonicViolet
+                        ),
+                        startX = padL,
+                        endX = padL + w
                     )
                     val linePath = Path()
                     val fillPath = Path()
@@ -512,7 +611,7 @@ private fun AnalyticsTimelineChart(
                         fillPath.close()
 
                         drawPath(fillPath, fillBrush)
-                        drawPath(linePath, ElectricCyan, style = strokeStyle)
+                        drawPath(linePath, brush = traceBrush, style = strokeStyle)
                     }
                 }
         )

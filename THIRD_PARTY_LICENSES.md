@@ -1,17 +1,23 @@
 # Third-Party Licenses and Attributions
 
 **Application:** dB Meter – Sound Level (`com.ninemoonsmusic.dbmeter`)  
-**Version:** `1.3.0` (Build `13`, `Release`)
+**Version:** `1.4.9` (Build `21`, `Release`)
 
 ---
 
-## 1. Adapted Reference Source Attribution (Apache License 2.0)
+## 1. Adapted Reference Source Attribution
 
 | Component | Source Repository | Author / Maintainer | License | Files Modified / Adapted |
 | :--- | :--- | :--- | :--- | :--- |
+| `the-best-liquid-glass` (v1.2.0 optical physics reference) | https://github.com/lzq20121022-tech/the-best-liquid-glass | `lzq20121022-tech` | MIT License | `NativeLiquidGlassTokens.kt`, `NativeLiquidGlassShaders.kt`, `NativeLiquidGlassEngine.kt`, `NativeLiquidGlassComponents.kt` |
 | `compose-glass` (v1.1.1 reference architecture) | https://github.com/angelomarzocchi/compose-glass | `angelomarzocchi` | Apache License 2.0 | `GlassShaders.kt`, `GlassPainter.kt`, `GlassMaterial.kt`, `GlassBackdrop.kt`, `StillGlassBackdrop.kt`, `TiltKeyLight.kt` |
 
-### Apache 2.0 Compliance Summary
+### MIT Compliance Summary (`the-best-liquid-glass`)
+- **Upstream Code & Math:** Regular / Clear / Crystal optical presets, convex squircle & circular bezel profile parameters, superellipse continuous corner SDF, Snell vector refraction, Fresnel rim reflection, contact shadow rim, spectral dispersion weights, and spring/jelly interaction constants.
+- **Native Android Modifications:** AGSL `RuntimeShader` port, hardware `GraphicsLayer` backdrop recording, Android 12 `RenderEffect` fallback, and API 24–30 optical multi-pass Canvas fallbacks written in Kotlin + Jetpack Compose.
+- **License Preservation:** Complete verbatim MIT copyright and permission notice preserved in Section 4 below and in [`NOTICE`](./NOTICE).
+
+### Apache 2.0 Compliance Summary (`compose-glass`)
 - **Section 4(a) — Copy of License:** Complete verbatim Apache License 2.0 text is provided in Section 3 below.
 - **Section 4(b) — Modification Notices:** Prominent modification notices are preserved at the top of every adapted Kotlin file in `app/src/main/java/com/ninemoonsmusic/dbmeter/ui/glass/` and recorded in [`NOTICE`](./NOTICE).
 - **Section 4(c) & 4(d) — Attribution & Notice Preservation:** Upstream attribution (`angelomarzocchi`, `compose-glass` URL) is preserved in `NOTICE`, `GlassShaders.kt`, `GlassMaterial.kt`, and `GlassBackdrop.kt`.
@@ -232,4 +238,32 @@
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
+```
+
+---
+
+## 4. MIT License (`the-best-liquid-glass`)
+
+```text
+MIT License
+
+Copyright (c) 2026 lzq20121022-tech
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```

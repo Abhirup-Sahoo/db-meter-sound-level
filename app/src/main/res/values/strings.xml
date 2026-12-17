@@ -10,4 +10,6 @@
     <string name="perm_open_settings">Open Settings</string>
     <string name="perm_cancel">Cancel</string>
     <string name="perm_grant">Grant Permission</string>
+    <string name="notif_channel_news_name">Global Sound News</string>
+    <string name="notif_channel_news_desc">Notifications for newly verified acoustic research, environmental noise, and sound technology stories.</string>
 </resources>

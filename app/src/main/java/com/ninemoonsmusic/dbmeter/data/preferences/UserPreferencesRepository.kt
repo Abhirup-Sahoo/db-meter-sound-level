@@ -37,6 +37,8 @@ class UserPreferencesRepository(private val context: Context) {
         val WEIGHTING_MODE = stringPreferencesKey("weighting_mode")
         val HIDE_WIDGET_MEASUREMENTS = booleanPreferencesKey("hide_widget_measurements")
         val DATA_SCHEMA_VERSION = intPreferencesKey("data_schema_version")
+        val NEWS_NOTIFICATIONS_ENABLED = booleanPreferencesKey("news_notifications_enabled")
+        val NEWS_NOTIFICATION_PERMISSION_PROMPTED = booleanPreferencesKey("news_notification_permission_prompted")
     }
 
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data
@@ -74,6 +76,8 @@ class UserPreferencesRepository(private val context: Context) {
             val updateChannel = BuildConfig.RELEASE_CHANNEL
             val weightingMode = WeightingMode.fromCode(preferences[PreferenceKeys.WEIGHTING_MODE])
             val hideWidgetMeasurements = preferences[PreferenceKeys.HIDE_WIDGET_MEASUREMENTS] ?: false
+            val newsNotificationsEnabled = preferences[PreferenceKeys.NEWS_NOTIFICATIONS_ENABLED] ?: true
+            val newsNotificationPermissionPrompted = preferences[PreferenceKeys.NEWS_NOTIFICATION_PERMISSION_PROMPTED] ?: false
 
             UserPreferences(
                 calibrationOffset = calibrationOffset,
@@ -91,7 +95,9 @@ class UserPreferencesRepository(private val context: Context) {
                 lastUpdateCheckTimestamp = lastUpdateCheckTimestamp,
                 lastUpdateCheckStatus = lastUpdateCheckStatus,
                 lastAcknowledgedVersionCode = lastAcknowledgedVersionCode,
-                updateChannel = updateChannel
+                updateChannel = updateChannel,
+                newsNotificationsEnabled = newsNotificationsEnabled,
+                newsNotificationPermissionPrompted = newsNotificationPermissionPrompted
             )
         }
 
@@ -201,6 +207,18 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun updateHideWidgetMeasurements(hidden: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[PreferenceKeys.HIDE_WIDGET_MEASUREMENTS] = hidden
+        }
+    }
+
+    suspend fun updateNewsNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.NEWS_NOTIFICATIONS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun markNewsNotificationPermissionPrompted() {
+        context.dataStore.edit { preferences ->
+            preferences[PreferenceKeys.NEWS_NOTIFICATION_PERMISSION_PROMPTED] = true
         }
     }
 

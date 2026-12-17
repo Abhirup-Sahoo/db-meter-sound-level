@@ -1,27 +1,39 @@
 package com.ninemoonsmusic.dbmeter.ui.components
 
 import android.graphics.Paint
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
-import com.ninemoonsmusic.dbmeter.ui.theme.LevelGreen
-import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
-import com.ninemoonsmusic.dbmeter.ui.theme.LevelYellow
-import com.ninemoonsmusic.dbmeter.ui.theme.OceanBlue
+import com.ninemoonsmusic.dbmeter.ui.theme.MintGreen
+import com.ninemoonsmusic.dbmeter.ui.theme.SonicTeal
+import com.ninemoonsmusic.dbmeter.ui.theme.SonicViolet
+import com.ninemoonsmusic.dbmeter.ui.theme.WarmAmber
 
 /**
- * Liquid Glass Realtime Decibel Area Chart.
- * Renders a rolling waveform inside a translucent frosted compose-glass panel (`GlassCard`)
- * with sharp grid labels, cached brushes/paths, and a luminous tip node.
+ * Native Optical `CLEAR` Liquid Glass Real-Time Acoustic Trace Graph.
  */
 @Composable
 fun RealtimeDbGraph(
@@ -34,173 +46,156 @@ fun RealtimeDbGraph(
     yMin: Float = 30.0f,
     yMax: Float = 110.0f
 ) {
-    val gridLineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-    val textPaintColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+    val isDark = isAppDarkTheme()
+    val gridColor = if (isDark) Color(0x28FFFFFF) else Color(0x260F172A)
+    val labelTextColor = NativeLiquidGlassTokens.secondaryInk(isDark)
+    val accentCyan = if (isDark) ElectricCyan else NativeLiquidGlassTokens.LightCyanAccent
+    val accentTeal = SonicTeal
+    val accentViolet = SonicViolet
+    val minLineColor = MintGreen
+    val avgLineColor = accentCyan
+    val maxLineColor = WarmAmber
 
-    GlassCard(
-        modifier = modifier,
-        cornerRadius = 22.dp,
-        engravedInk = false
+    val gridLevels = remember(yMin, yMax) {
+        val step = 20.0f
+        buildList {
+            var level = yMin
+            while (level <= yMax + 0.1f) {
+                add(level)
+                level += step
+            }
+        }
+    }
+
+    NativeLiquidGlassCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(176.dp),
+        preset = NativeLiquidGlassPreset.CLEAR,
+        cornerRadius = NativeLiquidGlassTokens.CardCornerRadius,
+        accentColor = accentCyan,
+        useLiveBackdrop = true
     ) {
-        Spacer(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawWithCache {
-                    val width = size.width
-                    val height = size.height
-                    val paddingLeft = 40.dp.toPx()
-                    val paddingRight = 14.dp.toPx()
-                    val paddingTop = 14.dp.toPx()
-                    val paddingBottom = 18.dp.toPx()
+        Box(modifier = Modifier.fillMaxSize()) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val leftPad = 36.dp.toPx()
+                        val rightPad = 14.dp.toPx()
+                        val topPad = 14.dp.toPx()
+                        val bottomPad = 14.dp.toPx()
+                        val chartWidth = (size.width - leftPad - rightPad).coerceAtLeast(1f)
+                        val chartHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+                        val range = (yMax - yMin).coerceAtLeast(1f)
 
-                    val chartWidth = (width - paddingLeft - paddingRight).coerceAtLeast(1f)
-                    val chartHeight = (height - paddingTop - paddingBottom).coerceAtLeast(1f)
-                    val yRange = (yMax - yMin).coerceAtLeast(1.0f)
+                        val axisPaint = Paint().apply {
+                            color = labelTextColor.toArgb()
+                            textSize = 9.5f.sp.toPx()
+                            textAlign = Paint.Align.RIGHT
+                            isAntiAlias = true
+                        }
+                        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f), 0f)
+                        val waveStroke = Stroke(
+                            width = 2.4.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                        val waveBrush = Brush.horizontalGradient(
+                            colors = listOf(accentTeal, accentCyan, accentViolet),
+                            startX = leftPad,
+                            endX = leftPad + chartWidth
+                        )
+                        val fillBrush = Brush.verticalGradient(
+                            colors = listOf(
+                                accentCyan.copy(alpha = if (isDark) 0.30f else 0.24f),
+                                accentViolet.copy(alpha = if (isDark) 0.08f else 0.05f),
+                                Color.Transparent
+                            ),
+                            startY = topPad,
+                            endY = topPad + chartHeight
+                        )
 
-                    val gridStrokeWidth = 1.dp.toPx()
-                    val gridLabelOffsetX = paddingLeft - 5.dp.toPx()
-                    val gridLabelOffsetY = 3.dp.toPx()
-                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
-                    val lineStroke = Stroke(width = 2.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    val tipGlowRadius = 9.dp.toPx()
-                    val tipRadius = 5.dp.toPx()
-                    val tipHighlightRadius = 2.dp.toPx()
+                        val smoothPath = Path()
+                        val fillPath = Path()
+                        val pts = ArrayList<Offset>(history.size.coerceAtLeast(2))
 
-                    val textPaint = Paint().apply {
-                        color = textPaintColor
-                        textSize = 9.sp.toPx()
-                        textAlign = Paint.Align.RIGHT
-                        isAntiAlias = true
-                    }
+                        onDrawBehind {
+                            if (showGrid) {
+                                gridLevels.forEach { level ->
+                                    val normalized = ((level - yMin) / range).coerceIn(0f, 1f)
+                                    val y = topPad + chartHeight * (1f - normalized)
+                                    drawLine(
+                                        color = gridColor,
+                                        start = Offset(leftPad, y),
+                                        end = Offset(leftPad + chartWidth, y),
+                                        strokeWidth = 0.85.dp.toPx()
+                                    )
+                                    drawContext.canvas.nativeCanvas.drawText(
+                                        "${level.toInt()}",
+                                        leftPad - 7.dp.toPx(),
+                                        y + 3.dp.toPx(),
+                                        axisPaint
+                                    )
+                                }
+                            }
 
-                    val fillBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            ElectricCyan.copy(alpha = 0.35f),
-                            OceanBlue.copy(alpha = 0.08f),
-                            Color.Transparent
-                        ),
-                        startY = paddingTop,
-                        endY = height - paddingBottom
-                    )
-                    val lineBrush = Brush.horizontalGradient(
-                        colors = listOf(
-                            OceanBlue.copy(alpha = 0.8f),
-                            ElectricCyan
-                        ),
-                        startX = paddingLeft,
-                        endX = width - paddingRight
-                    )
-
-                    val linePath = Path()
-                    val fillPath = Path()
-
-                    fun dbToY(db: Float): Float {
-                        val clamped = db.coerceIn(yMin, yMax)
-                        val normalized = (clamped - yMin) / yRange
-                        return paddingTop + chartHeight * (1.0f - normalized)
-                    }
-
-                    onDrawBehind {
-                        val samples = history
-                        val currentMinDb = minDb
-                        val currentAvgDb = avgDb
-                        val currentMaxDb = maxDb
-
-                        if (showGrid) {
-                            var step = yMin
-                            while (step <= yMax) {
-                                val y = dbToY(step)
+                            fun drawRefLine(value: Float, color: Color) {
+                                if (value <= 0f) return
+                                val normalized = ((value - yMin) / range).coerceIn(0f, 1f)
+                                val y = topPad + chartHeight * (1f - normalized)
                                 drawLine(
-                                    color = gridLineColor,
-                                    start = Offset(paddingLeft, y),
-                                    end = Offset(width - paddingRight, y),
-                                    strokeWidth = gridStrokeWidth
+                                    color = color.copy(alpha = 0.58f),
+                                    start = Offset(leftPad, y),
+                                    end = Offset(leftPad + chartWidth, y),
+                                    strokeWidth = 1.dp.toPx(),
+                                    pathEffect = dashEffect
                                 )
-                                drawContext.canvas.nativeCanvas.drawText(
-                                    "${step.toInt()} dB",
-                                    gridLabelOffsetX,
-                                    y + gridLabelOffsetY,
-                                    textPaint
-                                )
-                                step += 20.0f
                             }
-                        }
+                            drawRefLine(minDb, minLineColor)
+                            drawRefLine(avgDb, avgLineColor)
+                            drawRefLine(maxDb, maxLineColor)
 
-                        if (currentMinDb > 0.0f && currentMaxDb > 0.0f) {
-                            drawLine(
-                                color = LevelGreen.copy(alpha = 0.55f),
-                                start = Offset(paddingLeft, dbToY(currentMinDb)),
-                                end = Offset(width - paddingRight, dbToY(currentMinDb)),
-                                strokeWidth = gridStrokeWidth,
-                                pathEffect = dashEffect
-                            )
-                            drawLine(
-                                color = LevelYellow.copy(alpha = 0.55f),
-                                start = Offset(paddingLeft, dbToY(currentAvgDb)),
-                                end = Offset(width - paddingRight, dbToY(currentAvgDb)),
-                                strokeWidth = gridStrokeWidth,
-                                pathEffect = dashEffect
-                            )
-                            drawLine(
-                                color = LevelOrange.copy(alpha = 0.55f),
-                                start = Offset(paddingLeft, dbToY(currentMaxDb)),
-                                end = Offset(width - paddingRight, dbToY(currentMaxDb)),
-                                strokeWidth = gridStrokeWidth,
-                                pathEffect = dashEffect
-                            )
-                        }
+                            if (history.size >= 2) {
+                                val stepX = chartWidth / (history.size - 1).coerceAtLeast(1)
+                                pts.clear()
+                                history.forEachIndexed { idx, value ->
+                                    val clamped = value.coerceIn(yMin, yMax)
+                                    val normalized = ((clamped - yMin) / range).coerceIn(0f, 1f)
+                                    pts.add(Offset(leftPad + idx * stepX, topPad + chartHeight * (1f - normalized)))
+                                }
 
-                        if (samples.size >= 2) {
-                            val stepX = chartWidth / (samples.size - 1)
-                            linePath.rewind()
-                            fillPath.rewind()
+                                smoothPath.reset()
+                                fillPath.reset()
+                                smoothPath.moveTo(pts.first().x, pts.first().y)
+                                fillPath.moveTo(pts.first().x, topPad + chartHeight)
+                                fillPath.lineTo(pts.first().x, pts.first().y)
 
-                            var lastX = paddingLeft
-                            var lastY = dbToY(samples.first())
+                                for (i in 0 until pts.size - 1) {
+                                    val p0 = pts[i]
+                                    val p1 = pts[i + 1]
+                                    val midX = (p0.x + p1.x) / 2f
+                                    val midY = (p0.y + p1.y) / 2f
+                                    smoothPath.quadraticTo(p0.x, p0.y, midX, midY)
+                                    fillPath.quadraticTo(p0.x, p0.y, midX, midY)
+                                }
 
-                            linePath.moveTo(lastX, lastY)
-                            fillPath.moveTo(lastX, height - paddingBottom)
-                            fillPath.lineTo(lastX, lastY)
+                                val last = pts.last()
+                                smoothPath.lineTo(last.x, last.y)
+                                fillPath.lineTo(last.x, last.y)
+                                fillPath.lineTo(last.x, topPad + chartHeight)
+                                fillPath.close()
 
-                            for (i in 1 until samples.size) {
-                                val currentX = paddingLeft + (i * stepX)
-                                val currentY = dbToY(samples[i])
-                                val midX = (lastX + currentX) / 2.0f
-                                val midY = (lastY + currentY) / 2.0f
+                                drawPath(path = fillPath, brush = fillBrush)
+                                drawPath(path = smoothPath, brush = waveBrush, style = waveStroke)
 
-                                linePath.quadraticTo(lastX, lastY, midX, midY)
-                                fillPath.quadraticTo(lastX, lastY, midX, midY)
-
-                                lastX = currentX
-                                lastY = currentY
+                                drawCircle(color = accentCyan.copy(alpha = 0.34f), radius = 8.dp.toPx(), center = last)
+                                drawCircle(color = Color.White, radius = 4.2.dp.toPx(), center = last)
+                                drawCircle(color = accentCyan, radius = 2.8.dp.toPx(), center = last)
                             }
-
-                            linePath.lineTo(lastX, lastY)
-                            fillPath.lineTo(lastX, lastY)
-                            fillPath.lineTo(lastX, height - paddingBottom)
-                            fillPath.close()
-
-                            drawPath(path = fillPath, brush = fillBrush)
-                            drawPath(path = linePath, brush = lineBrush, style = lineStroke)
-
-                            drawCircle(
-                                color = ElectricCyan.copy(alpha = 0.35f),
-                                radius = tipGlowRadius,
-                                center = Offset(lastX, lastY)
-                            )
-                            drawCircle(
-                                color = ElectricCyan,
-                                radius = tipRadius,
-                                center = Offset(lastX, lastY)
-                            )
-                            drawCircle(
-                                color = Color.White,
-                                radius = tipHighlightRadius,
-                                center = Offset(lastX - 1f, lastY - 1f)
-                            )
                         }
                     }
-                }
-        )
+            )
+        }
     }
 }

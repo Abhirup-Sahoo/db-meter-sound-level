@@ -1,11 +1,14 @@
 package com.ninemoonsmusic.dbmeter.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,428 +16,367 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ninemoonsmusic.dbmeter.domain.news.NewsArticle
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassButton
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SoundNewsUiState
 
 /**
- * Isolated, recomposition-safe Global Sound News module pinned directly to the Home screen.
+ * Compact Global Sound News entry card pinned to the Home/Meter screen.
  *
- * Accepts only [SoundNewsUiState] and stable action callbacks so frequent audio decibel updates
- * on [MeterScreen] never recompose news cards or images.
+ * Designed cleanly so Live Sound Measurement stays primary on Home while giving immediate
+ * one-tap access to the full dedicated editorial [NewsScreen]. Accepts only [SoundNewsUiState]
+ * and stable callbacks so 10 Hz audio measurement ticks never recompose News UI.
  */
 @Composable
 fun HomeGlobalSoundNewsSection(
     newsUiState: SoundNewsUiState,
+    showNotificationOptIn: Boolean = false,
+    onEnableNotifications: () -> Unit = {},
+    onDismissNotificationOptIn: () -> Unit = {},
     onViewAllNews: () -> Unit,
     onOpenArticle: (NewsArticle) -> Unit,
+    @Suppress("UNUSED_PARAMETER")
     onOpenOriginalSource: (NewsArticle) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = isAppDarkTheme()
+    val accent = if (isDark) OpticTokens.DarkTealPrimary else OpticTokens.LightTealPrimary
+    val featured = newsUiState.featuredArticle ?: newsUiState.allArticles.firstOrNull()
+    val storyCount = newsUiState.allArticles.size
+    val cardInteraction = remember { MutableInteractionSource() }
+    val isCardPressed by cardInteraction.collectIsPressedAsState()
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Section Header + View All News pill
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+        AnimatedVisibility(visible = showNotificationOptIn) {
+            SmokedOpticSurface(
+                cornerRadius = 18.dp,
+                accentColor = accent,
+                elevation = 0.dp,
+                dark = isDark,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = Icons.Default.Public,
-                    contentDescription = null,
-                    tint = ElectricCyan,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "GLOBAL SOUND NEWS",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.7.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            val pillShape = RoundedCornerShape(16.dp)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(pillShape)
-                    .background(ElectricCyan.copy(alpha = 0.14f), pillShape)
-                    .clickable(onClick = onViewAllNews)
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = "View All News",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = ElectricCyan
-                    )
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "View All News",
-                    tint = ElectricCyan,
-                    modifier = Modifier.size(13.dp)
-                )
-            }
-        }
-
-        Text(
-            text = "Discover what's happening around the world in sound, acoustics and noise pollution.",
-            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        if (newsUiState.isOffline && newsUiState.allArticles.isNotEmpty()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(LevelOrange.copy(alpha = 0.14f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CloudOff,
-                    contentDescription = null,
-                    tint = LevelOrange,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Offline — displaying locally cached stories.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        when {
-            newsUiState.isLoading && newsUiState.allArticles.isEmpty() -> {
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = GlassTokens.CardRadius,
-                    backdrop = null
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 14.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = ElectricCyan
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Loading verified acoustic & noise pollution feeds…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            newsUiState.allArticles.isEmpty() -> {
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = GlassTokens.CardRadius,
-                    backdrop = null
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Global Sound News Unavailable",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = newsUiState.errorMessage
-                                    ?: "Unable to load sound news right now. Check connection and retry.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        GlassButton(
-                            onClick = onRetry,
-                            isPrimary = true,
-                            accentColor = ElectricCyan,
-                            cornerRadius = GlassTokens.ButtonRadius,
-                            modifier = Modifier.height(38.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Retry",
-                                tint = Color.White,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Retry",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-
-            else -> {
-                val featured = newsUiState.allArticles.first()
-                val horizontalLatest = newsUiState.allArticles.drop(1).take(10)
-
-                HomeFeaturedNewsCard(
-                    article = featured,
-                    onClick = { onOpenArticle(featured) },
-                    onOpenSource = { onOpenOriginalSource(featured) }
-                )
-
-                if (horizontalLatest.isNotEmpty()) {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(vertical = 2.dp)
-                    ) {
-                        items(items = horizontalLatest, key = { it.id }) { article ->
-                            HomeHorizontalNewsCard(
-                                article = article,
-                                onClick = { onOpenArticle(article) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeFeaturedNewsCard(
-    article: NewsArticle,
-    onClick: () -> Unit,
-    onOpenSource: () -> Unit
-) {
-    GlassCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        cornerRadius = GlassTokens.CardRadius,
-        accentColor = ElectricCyan,
-        backdrop = null
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(ElectricCyan.copy(alpha = 0.16f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = "FEATURED • ${article.category.displayName.uppercase()}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            color = ElectricCyan
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onOpenSource)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "Source",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = ElectricCyan
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = "Open Original Article",
-                        tint = ElectricCyan,
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                if (!article.thumbnailUrl.isNullOrBlank()) {
-                    NewsThumbnailImage(
-                        thumbnailUrl = article.thumbnailUrl,
-                        contentDescription = article.headline,
-                        modifier = Modifier
-                            .size(width = 86.dp, height = 68.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = article.headline,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 19.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = article.summary,
-                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = "${article.sourceName} • ${article.publishedDateLabel}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeHorizontalNewsCard(
-    article: NewsArticle,
-    onClick: () -> Unit
-) {
-    GlassCard(
-        modifier = Modifier
-            .width(244.dp)
-            .clickable(onClick = onClick),
-        cornerRadius = 18.dp,
-        backdrop = null
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            if (!article.thumbnailUrl.isNullOrBlank()) {
-                NewsThumbnailImage(
-                    thumbnailUrl = article.thumbnailUrl,
-                    contentDescription = article.headline,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(82.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.NotificationsActive,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Get alerts for verified global sound & noise reports",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SmokedGlassButton(
+                        onClick = onEnableNotifications,
+                        isPrimary = true,
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Text(
+                            text = "Enable",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1
+                        )
+                    }
+                    IconButton(
+                        onClick = onDismissNotificationOptIn,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Dismiss notification opt-in",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
+        }
 
-            Text(
-                text = article.category.displayName.uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    color = ElectricCyan
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = article.headline,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 17.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = article.summary,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "${article.sourceName} • ${article.publishedDateLabel}",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        NativeLiquidGlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            preset = NativeLiquidGlassPreset.CLEAR,
+            cornerRadius = NativeLiquidGlassTokens.HeroCornerRadius,
+            accentColor = accent,
+            useLiveBackdrop = true,
+            onClick = onViewAllNews
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Header strip: Section label + live count / offline status
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Public,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "GLOBAL SOUND NEWS",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.0.sp
+                            ),
+                            color = accent,
+                            maxLines = 1
+                        )
+                    }
+
+                    val isOfflineMode = newsUiState.isOffline || newsUiState.fromCache
+                    val statusBadgeText = when {
+                        newsUiState.isOffline && storyCount > 0 -> "Offline • $storyCount stories"
+                        newsUiState.fromCache && storyCount > 0 -> "Cached • $storyCount stories"
+                        storyCount > 0 -> "$storyCount stories"
+                        newsUiState.isLoading -> "Updating..."
+                        else -> "Unavailable"
+                    }
+                    val statusTint = if (isOfflineMode) LevelOrange else accent
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(statusTint.copy(alpha = if (isDark) 0.16f else 0.11f))
+                            .border(0.75.dp, statusTint.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = statusBadgeText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp
+                            ),
+                            color = statusTint,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Compact featured teaser row OR clean loading/unavailable status
+                when {
+                    featured != null -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onOpenArticle(featured) }
+                                .padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!featured.thumbnailUrl.isNullOrBlank()) {
+                                NewsThumbnailImage(
+                                    thumbnailUrl = featured.thumbnailUrl,
+                                    contentDescription = featured.headline,
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                )
+                            } else {
+                                SmokedOpticSurface(
+                                    modifier = Modifier.size(64.dp),
+                                    cornerRadius = 14.dp,
+                                    accentColor = accent,
+                                    elevation = 2.dp,
+                                    contentAlignment = Alignment.Center,
+                                    dark = isDark
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Public,
+                                        contentDescription = null,
+                                        tint = accent,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = featured.category.displayName.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.6.sp
+                                    ),
+                                    color = accent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = featured.headline,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        lineHeight = 18.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${featured.sourceName} • ${featured.publishedDateLabel}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    newsUiState.isLoading -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = ElectricCyan
+                            )
+                            Text(
+                                text = "Loading acoustic & environmental news...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    else -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WifiOff,
+                                contentDescription = null,
+                                tint = LevelOrange,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = newsUiState.errorMessage
+                                    ?: "No cached sound news available right now.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            SmokedGlassButton(
+                                onClick = onRetry,
+                                isPrimary = false,
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Retry",
+                                    tint = accent,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Retry",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                androidx.compose.material3.HorizontalDivider(
+                    thickness = 0.75.dp,
+                    color = if (isDark) androidx.compose.ui.graphics.Color(0x22FFFFFF) else androidx.compose.ui.graphics.Color(0x1E0F172A)
+                )
+
+                NativeLiquidGlassButton(
+                    onClick = onViewAllNews,
+                    isPrimary = false,
+                    accentColor = accent,
+                    cornerRadius = NativeLiquidGlassTokens.ControlCornerRadius,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Explore Global Sound News",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
         }
     }
 }

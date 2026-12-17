@@ -5,18 +5,28 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -28,6 +38,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -37,8 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ninemoonsmusic.dbmeter.data.audio.AudioMeterState
+import com.ninemoonsmusic.dbmeter.data.news.NewsNotificationManager
+import com.ninemoonsmusic.dbmeter.data.news.NewsNotificationPolicy
 import com.ninemoonsmusic.dbmeter.domain.model.UserPreferences
 import com.ninemoonsmusic.dbmeter.domain.news.NewsArticle
 import com.ninemoonsmusic.dbmeter.ui.components.*
@@ -46,9 +62,13 @@ import com.ninemoonsmusic.dbmeter.ui.glass.GlassMaterial
 import com.ninemoonsmusic.dbmeter.ui.glass.GlassSurface
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelGreen
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
+import com.ninemoonsmusic.dbmeter.ui.theme.SonicViolet
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelRed
 import com.ninemoonsmusic.dbmeter.ui.theme.OceanBlue
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.MeterViewModel
@@ -62,6 +82,9 @@ import java.util.Locale
 fun MeterScreen(
     viewModel: MeterViewModel,
     newsUiState: SoundNewsUiState = SoundNewsUiState(isLoading = false),
+    newsNotificationsEnabled: Boolean = true,
+    newsNotificationPermissionPrompted: Boolean = false,
+    onMarkNewsPermissionPrompted: () -> Unit = {},
     modifier: Modifier = Modifier,
     bottomClearance: Dp = 120.dp,
     onNavigate: (Screen) -> Unit = {},
@@ -73,16 +96,47 @@ fun MeterScreen(
     onWidgetStartHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val dark = isAppDarkTheme()
     val userPrefs by remember(viewModel) {
         viewModel.uiState.map { it.userPreferences }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = UserPreferences())
+    var hasPostNotifPermission by remember {
+        mutableStateOf(NewsNotificationManager.hasPostNotificationsPermission(context))
+    }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasPostNotifPermission = NewsNotificationManager.hasPostNotificationsPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val newsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasPostNotifPermission = granted
+        onMarkNewsPermissionPrompted()
+    }
+    val showNewsOptInBanner = NewsNotificationPolicy.shouldShowInAppNotificationOptIn(
+        sdkInt = Build.VERSION.SDK_INT,
+        hasPostNotificationsPermission = hasPostNotifPermission,
+        alreadyPrompted = newsNotificationPermissionPrompted,
+        newsNotificationsEnabled = newsNotificationsEnabled,
+        hasLoadedNews = newsUiState.allArticles.isNotEmpty()
+    )
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 4.dp,
+                bottom = bottomClearance
+            ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // 1. Premium dB Meter App Header & Quick Workspace Bar
@@ -93,91 +147,167 @@ fun MeterScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Floating Status Indicator Pills (recompose strictly on settings change, never 10Hz dB ticks)
-        val pillMaterial = remember(dark) { GlassMaterial.clear(dark) }
+        // Regular Liquid Glass Telemetry Status Strip (recomputes strictly on settings change)
         val activeSpeedLabel = userPrefs.responseSpeed.displayName
         val activeWeightCode = userPrefs.weightingMode.code
         val activeCalOffset = userPrefs.calibrationOffset
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        val dividerCol = if (dark) Color(0x28FFFFFF) else Color(0x220F172A)
+        NativeLiquidGlassCard(
+            preset = NativeLiquidGlassPreset.REGULAR,
+            cornerRadius = NativeLiquidGlassTokens.ControlCornerRadius,
+            accentColor = ElectricCyan,
+            useLiveBackdrop = true,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            GlassSurface(
-                material = pillMaterial,
-                cornerRadius = 16.dp,
-                dark = dark,
-                engravedInk = false,
-                modifier = Modifier.wrapContentSize()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$activeSpeedLabel • $activeWeightCode-Wt",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.5.dp)
+                    text = activeSpeedLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
-            }
-            GlassSurface(
-                material = pillMaterial,
-                cornerRadius = 16.dp,
-                dark = dark,
-                engravedInk = false,
-                modifier = Modifier.wrapContentSize()
-            ) {
+                Box(
+                    modifier = Modifier
+                        .width(0.85.dp)
+                        .fillMaxHeight()
+                        .background(dividerCol)
+                )
                 Text(
-                    text = String.format(Locale.US, "Cal: %+.1f dB", activeCalOffset),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.5.dp)
+                    text = "$activeWeightCode-Weighting",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = ElectricCyan,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Box(
+                    modifier = Modifier
+                        .width(0.85.dp)
+                        .fillMaxHeight()
+                        .background(dividerCol)
+                )
+                Text(
+                    text = String.format(Locale.US, "Cal %+.1f dB", activeCalOffset),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 2 & 3. Global Sound News Featured Section + Horizontal Latest Cards
-        HomeGlobalSoundNewsSection(
-            newsUiState = newsUiState,
-            onViewAllNews = onViewAllNews,
-            onOpenArticle = onOpenArticle,
-            onOpenOriginalSource = onOpenOriginalSource,
-            onRetry = onRetryNews
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // 4, 5 & 6. Isolated Live Measurement Workspace (Gauge -> Controls -> Stats & Graph)
-        MeterLiveWorkspace(
+        // 2 & 3. Hero Measurement Dial & Controls (10 Hz isolated from Home News)
+        MeterHeroAndControlsSection(
             viewModel = viewModel,
             context = context,
             pendingStartFromWidget = pendingStartFromWidget,
             onWidgetStartHandled = onWidgetStartHandled
         )
 
-        // Exact WindowInsets + Floating Dock bottom clearance
-        Spacer(modifier = Modifier.height(bottomClearance))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 4. Isolated Compact Global Sound News Entry Card (0 Hz during measurement)
+        Box(modifier = Modifier.liquidEntrance(index = 1)) {
+            HomeGlobalSoundNewsSection(
+                newsUiState = newsUiState,
+                showNotificationOptIn = showNewsOptInBanner,
+                onEnableNotifications = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        newsPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        onMarkNewsPermissionPrompted()
+                    }
+                },
+                onDismissNotificationOptIn = onMarkNewsPermissionPrompted,
+                onViewAllNews = onViewAllNews,
+                onOpenArticle = onOpenArticle,
+                onOpenOriginalSource = onOpenOriginalSource,
+                onRetry = onRetryNews
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 5. Live Statistics & Realtime Decibel Graph
+        MeterStatsAndGraphSection(
+            viewModel = viewModel,
+            showGrid = userPrefs.showGraphGrid
+        )
     }
 }
 
 @Composable
-private fun MeterLiveWorkspace(
+private fun MeterDialAndCategorySection(viewModel: MeterViewModel) {
+    val dialState by remember(viewModel) {
+        viewModel.uiState
+            .map { state ->
+                val isIdle = state.meterState == AudioMeterState.IDLE &&
+                    state.reading.currentDb <= 0f
+                Triple(state.reading.currentDb, state.reading.category, isIdle)
+            }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = Triple(0f, com.ninemoonsmusic.dbmeter.domain.model.NoiseCategory.VERY_QUIET, true))
+
+    val (currentDb, category, isIdlePlaceholder) = dialState
+    CircularDbGauge(
+        currentDb = currentDb,
+        category = category,
+        modifier = Modifier.size(244.dp),
+        showIdlePlaceholder = isIdlePlaceholder
+    )
+
+    Spacer(modifier = Modifier.height(6.dp))
+
+    NoiseLevelCard(
+        category = category,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun MeterHeroAndControlsSection(
     viewModel: MeterViewModel,
     context: android.content.Context,
     pendingStartFromWidget: Boolean,
     onWidgetStartHandled: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val discreteState by remember(viewModel) {
+        viewModel.uiState
+            .map { state ->
+                MeterDiscreteControlState(
+                    meterState = state.meterState,
+                    hasHistory = state.graphHistory.isNotEmpty(),
+                    isSavingSession = state.isSavingSession,
+                    isSessionSaved = state.isSessionSaved,
+                    isAlertActive = state.isAlertActive,
+                    alertMessage = state.alertMessage,
+                    errorMessage = state.errorMessage,
+                    sessionSavedMessage = state.sessionSavedMessage
+                )
+            }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = MeterDiscreteControlState())
 
     var showRationaleDialog by remember { mutableStateOf(false) }
     var showPermanentlyDeniedDialog by remember { mutableStateOf(false) }
-    var showSaveDialog by remember { mutableStateOf(false) }
+    var saveDialogSnapshot by remember { mutableStateOf<com.ninemoonsmusic.dbmeter.ui.viewmodel.MeterUiState?>(null) }
 
-    LaunchedEffect(uiState.sessionSavedMessage) {
-        if (uiState.sessionSavedMessage != null) {
+    LaunchedEffect(discreteState.sessionSavedMessage) {
+        if (discreteState.sessionSavedMessage != null) {
             delay(2600L)
             viewModel.clearSessionSavedMessage()
         }
@@ -199,16 +329,18 @@ private fun MeterLiveWorkspace(
         }
     }
 
-    val onStartClick = {
-        val hasPermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
+    val onStartClick = remember(context, viewModel, permissionLauncher) {
+        {
+            val hasPermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
 
-        if (hasPermission) {
-            viewModel.startMeasuring()
-        } else {
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            if (hasPermission) {
+                viewModel.startMeasuring()
+            } else {
+                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
         }
     }
 
@@ -223,24 +355,13 @@ private fun MeterLiveWorkspace(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 4. Main Sound Measurement Gauge + Category Card
-        CircularDbGauge(
-            currentDb = uiState.reading.currentDb,
-            category = uiState.reading.category,
-            modifier = Modifier.size(236.dp)
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        NoiseLevelCard(
-            category = uiState.reading.category,
-            modifier = Modifier.fillMaxWidth()
-        )
+        // 2. Live Circular Gauge & Category Card (strictly isolated 10 Hz leaf)
+        MeterDialAndCategorySection(viewModel = viewModel)
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 5. Measurement Controls Row
-        val isRunning = uiState.meterState == AudioMeterState.RUNNING
+        // 3. Measurement Controls Row (recomputes strictly on discrete state transitions, zero 10 Hz work)
+        val isRunning = discreteState.meterState == AudioMeterState.RUNNING
         val isCompactWidth = LocalConfiguration.current.screenWidthDp < 360
         val iconBtnSize = if (isCompactWidth) 42.dp else 50.dp
         val rowSpacing = if (isCompactWidth) 6.dp else 10.dp
@@ -254,7 +375,7 @@ private fun MeterLiveWorkspace(
         ) {
             GlassButton(
                 onClick = {
-                    when (uiState.meterState) {
+                    when (discreteState.meterState) {
                         AudioMeterState.RUNNING -> viewModel.pauseMeasuring()
                         AudioMeterState.PAUSED, AudioMeterState.IDLE, AudioMeterState.ERROR -> onStartClick()
                     }
@@ -270,11 +391,11 @@ private fun MeterLiveWorkspace(
                     imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = null,
                     modifier = Modifier.size(if (isCompactWidth) 17.dp else 21.dp),
-                    tint = Color.White
+                    tint = LocalContentColor.current
                 )
                 Spacer(modifier = Modifier.width(if (isCompactWidth) 3.dp else 6.dp))
                 Text(
-                    text = when (uiState.meterState) {
+                    text = when (discreteState.meterState) {
                         AudioMeterState.RUNNING -> "PAUSE"
                         AudioMeterState.PAUSED -> "RESUME"
                         else -> "START"
@@ -286,7 +407,7 @@ private fun MeterLiveWorkspace(
                         fontWeight = FontWeight.Bold,
                         fontSize = labelFontSize,
                         letterSpacing = labelLetterSpacing,
-                        color = Color.White
+                        color = LocalContentColor.current
                     )
                 )
             }
@@ -335,154 +456,86 @@ private fun MeterLiveWorkspace(
                 )
             }
 
-            val hasHistory = uiState.graphHistory.isNotEmpty()
+            val canTriggerSave = discreteState.hasHistory && !discreteState.isSavingSession
+            val isSavedState = discreteState.isSessionSaved
+            val magneticScale by animateFloatAsState(
+                targetValue = if (isSavedState) 1.07f else 1.0f,
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                label = "magneticSaveScale"
+            )
+            val saveAccent = if (isSavedState) LevelGreen else ElectricCyan
             GlassIconButton(
-                onClick = { showSaveDialog = true },
-                enabled = hasHistory,
-                modifier = Modifier.size(iconBtnSize),
-                accentColor = ElectricCyan,
+                onClick = {
+                    if (isSavedState) {
+                        viewModel.saveCurrentSession("", "")
+                    } else {
+                        saveDialogSnapshot = viewModel.uiState.value
+                    }
+                },
+                enabled = canTriggerSave,
+                modifier = Modifier
+                    .size(iconBtnSize)
+                    .graphicsLayer {
+                        scaleX = magneticScale
+                        scaleY = magneticScale
+                    },
+                accentColor = saveAccent,
                 cornerRadius = 18.dp
             ) {
-                Icon(
-                    imageVector = Icons.Default.BookmarkBorder,
-                    contentDescription = "Save Session",
-                    tint = if (hasHistory) ElectricCyan else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-                    modifier = Modifier.size(if (isCompactWidth) 19.dp else 21.dp)
-                )
+                AnimatedContent(
+                    targetState = isSavedState,
+                    transitionSpec = {
+                        (fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.8f)) togetherWith
+                            (fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.8f))
+                    },
+                    label = "magneticSaveIcon"
+                ) { saved ->
+                    Icon(
+                        imageVector = if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        contentDescription = if (saved) "Session Saved" else "Save Session",
+                        tint = when {
+                            saved -> LevelGreen
+                            canTriggerSave -> ElectricCyan
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                        },
+                        modifier = Modifier.size(if (isCompactWidth) 19.dp else 21.dp)
+                    )
+                }
             }
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
 
         // Active Threshold Alert / Error / Session Saved Status Banners
-        AnimatedVisibility(visible = uiState.isAlertActive && !uiState.alertMessage.isNullOrBlank()) {
-            GlassCard(
-                cornerRadius = 16.dp,
+        AnimatedVisibility(visible = discreteState.isAlertActive && !discreteState.alertMessage.isNullOrBlank()) {
+            GlassNotificationBanner(
+                title = "Noise Threshold Exceeded",
+                message = discreteState.alertMessage.orEmpty(),
+                icon = Icons.Default.Warning,
                 accentColor = LevelOrange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = LevelOrange,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = uiState.alertMessage.orEmpty(),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
+                modifier = Modifier.padding(top = 10.dp)
+            )
         }
 
-        AnimatedVisibility(visible = !uiState.errorMessage.isNullOrBlank()) {
-            GlassCard(
-                cornerRadius = 16.dp,
+        AnimatedVisibility(visible = !discreteState.errorMessage.isNullOrBlank()) {
+            GlassNotificationBanner(
+                title = "Audio Input Alert",
+                message = discreteState.errorMessage.orEmpty(),
+                icon = Icons.Default.ErrorOutline,
                 accentColor = LevelRed,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ErrorOutline,
-                        contentDescription = null,
-                        tint = LevelRed,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = uiState.errorMessage.orEmpty(),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Dismiss error",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clickable { viewModel.clearError() }
-                    )
-                }
-            }
+                onDismiss = { viewModel.clearError() },
+                modifier = Modifier.padding(top = 10.dp)
+            )
         }
 
-        AnimatedVisibility(visible = !uiState.sessionSavedMessage.isNullOrBlank()) {
-            GlassCard(
-                cornerRadius = 16.dp,
+        AnimatedVisibility(visible = !discreteState.sessionSavedMessage.isNullOrBlank()) {
+            GlassNotificationBanner(
+                title = "Session Saved",
+                message = discreteState.sessionSavedMessage.orEmpty(),
+                icon = Icons.Default.CheckCircle,
                 accentColor = LevelGreen,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-                    .clickable { viewModel.clearSessionSavedMessage() }
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = LevelGreen,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = uiState.sessionSavedMessage.orEmpty(),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
+                onClick = { viewModel.clearSessionSavedMessage() },
+                modifier = Modifier.padding(top = 10.dp)
+            )
         }
-
-        // 6. Live Statistics & Realtime Decibel Graph
-        StatisticsGrid(
-            minDb = uiState.reading.minDb,
-            avgDb = uiState.reading.avgDb,
-            maxDb = uiState.reading.maxDb,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        RealtimeDbGraph(
-            history = uiState.graphHistory,
-            minDb = uiState.reading.minDb,
-            avgDb = uiState.reading.avgDb,
-            maxDb = uiState.reading.maxDb,
-            showGrid = uiState.userPreferences.showGraphGrid,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(172.dp)
-        )
     }
 
     if (showRationaleDialog) {
@@ -508,17 +561,123 @@ private fun MeterLiveWorkspace(
         )
     }
 
-    if (showSaveDialog) {
+    saveDialogSnapshot?.let { snap ->
         SaveSessionDialog(
-            durationSeconds = uiState.elapsedSeconds,
-            minDb = uiState.reading.minDb,
-            avgDb = uiState.reading.avgDb,
-            maxDb = uiState.reading.maxDb,
-            onDismiss = { showSaveDialog = false },
+            durationSeconds = snap.elapsedSeconds,
+            minDb = snap.reading.minDb,
+            avgDb = snap.reading.avgDb,
+            maxDb = snap.reading.maxDb,
+            onDismiss = { saveDialogSnapshot = null },
             onSave = { name, note ->
                 viewModel.saveCurrentSession(name, note)
-                showSaveDialog = false
+                saveDialogSnapshot = null
             }
         )
     }
 }
+
+@Immutable
+private data class MeterDiscreteControlState(
+    val meterState: AudioMeterState = AudioMeterState.IDLE,
+    val hasHistory: Boolean = false,
+    val isSavingSession: Boolean = false,
+    val isSessionSaved: Boolean = false,
+    val isAlertActive: Boolean = false,
+    val alertMessage: String? = null,
+    val errorMessage: String? = null,
+    val sessionSavedMessage: String? = null
+)
+
+@Composable
+private fun MeterStatsAndGraphSection(
+    viewModel: MeterViewModel,
+    showGrid: Boolean
+) {
+    val statsState by remember(viewModel) {
+        viewModel.uiState
+            .map { state ->
+                MeterStatsSnapshot(
+                    minDb = state.reading.minDb,
+                    avgDb = state.reading.avgDb,
+                    maxDb = state.reading.maxDb,
+                    graphHistory = state.graphHistory
+                )
+            }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = MeterStatsSnapshot())
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "LIVE TELEMETRY",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.1.sp
+                ),
+                color = ElectricCyan
+            )
+            Text(
+                text = "TAP VALUE TO COPY",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+
+        StatisticsGrid(
+            minDb = statsState.minDb,
+            avgDb = statsState.avgDb,
+            maxDb = statsState.maxDb,
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidEntrance(index = 2)
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "REAL-TIME TRACE",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.1.sp
+                ),
+                color = SonicViolet
+            )
+            Text(
+                text = "30–110 dB",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+
+        RealtimeDbGraph(
+            history = statsState.graphHistory,
+            minDb = statsState.minDb,
+            avgDb = statsState.avgDb,
+            maxDb = statsState.maxDb,
+            showGrid = showGrid,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(176.dp)
+                .liquidEntrance(index = 3)
+        )
+    }
+}
+
+@Immutable
+private data class MeterStatsSnapshot(
+    val minDb: Float = 0f,
+    val avgDb: Float = 0f,
+    val maxDb: Float = 0f,
+    val graphHistory: List<Float> = emptyList()
+)

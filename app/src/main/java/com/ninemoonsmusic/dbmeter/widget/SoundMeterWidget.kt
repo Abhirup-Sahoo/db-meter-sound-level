@@ -96,7 +96,7 @@ private fun SoundMeterWidgetContent(
     val dbHeadline = when {
         state.hideMeasurements -> "Hidden"
         state.meterStatus == "PERMISSION_REQUIRED" -> "Mic Needed"
-        state.lastUpdatedMs == 0L && state.latestDb <= 0f -> "--.-"
+        state.lastUpdatedMs == 0L && state.latestDb <= 0f -> "--"
         else -> String.format(Locale.US, "%.1f", state.latestDb)
     }
     val statusLabel = when {

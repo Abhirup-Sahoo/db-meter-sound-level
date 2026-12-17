@@ -24,23 +24,41 @@ data class NewsRepositoryResult(
     val succeededSources: Int,
     val failedSources: Int,
     val lastUpdatedMs: Long,
-    val message: String? = null
+    val message: String? = null,
+    val newlyDiscoveredArticles: List<NewsArticle> = emptyList()
 )
 
 /**
  * Coordinates curated RSS/Atom feed loading, deduplication, duplicate-request suppression,
- * and offline-capable disk caching off the main thread.
+ * offline-capable disk caching, and new-article discovery tracking off the main thread.
  */
-class SoundNewsRepository(
-    context: Context,
+class SoundNewsRepository internal constructor(
+    cacheFile: File,
+    notificationStateFile: File,
     private val sources: List<NewsSource> = SoundNewsSourceRegistry.verifiedSources,
     private val feedFetcher: suspend (NewsSource) -> Result<String> = { src -> fetchRssOverHttps(src.feedUrl) }
 ) {
-    private val cacheManager = NewsCacheManager(File(context.filesDir, "sound_news_cache.json"))
+    constructor(
+        context: Context,
+        sources: List<NewsSource> = SoundNewsSourceRegistry.verifiedSources,
+        feedFetcher: suspend (NewsSource) -> Result<String> = { src -> fetchRssOverHttps(src.feedUrl) }
+    ) : this(
+        cacheFile = File(context.filesDir, "sound_news_cache.json"),
+        notificationStateFile = File(context.filesDir, "news_notification_state.json"),
+        sources = sources,
+        feedFetcher = feedFetcher
+    )
+
+    private val cacheManager = NewsCacheManager(cacheFile)
+    private val notificationStateStore = NewsNotificationStateStore(notificationStateFile)
     private val refreshMutex = Mutex()
 
     suspend fun getCachedArticles(): CachedNewsSnapshot? = withContext(Dispatchers.IO) {
-        cacheManager.readCache()
+        val snapshot = cacheManager.readCache()
+        if (snapshot != null && snapshot.articles.isNotEmpty()) {
+            notificationStateStore.seedBaselineIfMissing(snapshot.articles)
+        }
+        snapshot
     }
 
     suspend fun findArticleById(articleId: String): NewsArticle? = withContext(Dispatchers.IO) {
@@ -63,6 +81,13 @@ class SoundNewsRepository(
 
             val outcome = fetchAllFeeds()
             if (outcome.articles.isNotEmpty()) {
+                val cachedBefore = cached?.articles.orEmpty()
+                val discovery = notificationStateStore.evaluateAndRecordDiscovery(
+                    freshArticles = outcome.articles,
+                    isFromCache = false,
+                    cachedArticlesBeforeRefresh = cachedBefore,
+                    nowMs = outcome.fetchedAtMs
+                )
                 cacheManager.writeCache(outcome.articles, outcome.fetchedAtMs)
                 return@withLock NewsRepositoryResult(
                     articles = outcome.articles,
@@ -70,7 +95,8 @@ class SoundNewsRepository(
                     isOfflineOrNetworkError = false,
                     succeededSources = outcome.succeededSources,
                     failedSources = outcome.failedSources,
-                    lastUpdatedMs = outcome.fetchedAtMs
+                    lastUpdatedMs = outcome.fetchedAtMs,
+                    newlyDiscoveredArticles = discovery.newArticles
                 )
             }
 

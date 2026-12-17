@@ -7,10 +7,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -22,9 +22,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ninemoonsmusic.dbmeter.data.repository.HistoryPeriod
 import com.ninemoonsmusic.dbmeter.domain.model.SavedSession
 import com.ninemoonsmusic.dbmeter.ui.components.*
+import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.HistoryViewModel
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,22 +41,44 @@ fun HistoryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val savedSessions by viewModel.savedSessions.collectAsStateWithLifecycle()
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedSession by remember { mutableStateOf<SavedSession?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var debouncedSearchQuery by remember { mutableStateOf("") }
+    var showClearRollingConfirm by remember { mutableStateOf(false) }
+    var showClearSessionsConfirm by remember { mutableStateOf(false) }
+    var holdHintMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(searchQuery) {
+        delay(OpticTokens.SearchDebounceMs)
+        debouncedSearchQuery = searchQuery
+    }
+
+    LaunchedEffect(holdHintMessage) {
+        if (holdHintMessage != null) {
+            delay(2200L)
+            holdHintMessage = null
+        }
+    }
+
+    val historyTabs = remember(savedSessions.size) {
+        listOf(
+            OpticTabItem(id = 0, label = "Rolling History"),
+            OpticTabItem(id = 1, label = "Saved (${savedSessions.size})")
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        GlassSegmentedControl(
-            items = listOf(0, 1),
-            selectedItem = selectedTab,
-            onItemSelected = { selectedTab = it },
+        LiquidSegmentedTabs(
+            items = historyTabs,
+            selectedId = selectedTab,
+            onSelect = { selectedTab = it },
             modifier = Modifier.fillMaxWidth()
-        ) { tabIndex ->
-            if (tabIndex == 0) "Rolling History" else "Saved Sessions (${savedSessions.size})"
-        }
+        )
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -65,14 +89,13 @@ fun HistoryScreen(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                GlassSegmentedControl(
-                    items = HistoryPeriod.entries,
-                    selectedItem = uiState.selectedPeriod,
-                    onItemSelected = { viewModel.setPeriod(it) },
+                GlassToggle(
+                    options = HistoryPeriod.entries,
+                    selected = uiState.selectedPeriod,
+                    onSelect = { viewModel.setPeriod(it) },
+                    label = { period -> period.label },
                     modifier = Modifier.fillMaxWidth()
-                ) { period ->
-                    period.label
-                }
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -86,11 +109,32 @@ fun HistoryScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = "Window Statistics",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Window Statistics",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (uiState.samples.isNotEmpty()) {
+                        SmokedGlassButton(
+                            onClick = { showClearRollingConfirm = true },
+                            isPrimary = false,
+                            isDestructive = true,
+                            cornerRadius = 14.dp,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 40.dp)
+                        ) {
+                            Text(
+                                text = "Clear History",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -104,6 +148,22 @@ fun HistoryScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
         } else {
+            val filteredSessions = remember(savedSessions, debouncedSearchQuery) {
+                if (debouncedSearchQuery.isBlank()) {
+                    savedSessions
+                } else {
+                    val fmt = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+                    savedSessions.filter { session ->
+                        OpticInteractionPolicy.matchesSearchQuery(
+                            debouncedSearchQuery,
+                            session.name,
+                            session.notes,
+                            fmt.format(Date(session.timestampMs))
+                        )
+                    }
+                }
+            }
+
             if (savedSessions.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -145,19 +205,96 @@ fun HistoryScreen(
                     }
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 12.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(savedSessions, key = { it.id }) { session ->
-                        SavedSessionCard(
-                            session = session,
-                            onClick = { selectedSession = session },
-                            onDelete = { viewModel.deleteSession(session.id) }
+                    GlassSearchField(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = "Search sessions, notes...",
+                        resultCountText = if (debouncedSearchQuery.isNotBlank()) "${filteredSessions.size} match" else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SmokedGlassButton(
+                        onClick = { showClearSessionsConfirm = true },
+                        isPrimary = false,
+                        isDestructive = true,
+                        cornerRadius = OpticTokens.CapsuleRadius,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = OpticTokens.SearchFieldHeight)
+                    ) {
+                        Text(
+                            text = "Clear All",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1
                         )
+                    }
+                }
+
+                GlassActionFeedback(
+                    visible = holdHintMessage != null,
+                    message = holdHintMessage.orEmpty(),
+                    isSuccess = false,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                if (filteredSessions.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlassCard(modifier = Modifier.fillMaxWidth(), backdrop = null) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "No matching saved sessions",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "No saved recordings matched \"$debouncedSearchQuery\".",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                SmokedGlassButton(
+                                    onClick = { searchQuery = "" },
+                                    isPrimary = false
+                                ) {
+                                    Text("Clear Search")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp)
+                    ) {
+                        items(filteredSessions, key = { it.id }) { session ->
+                            SavedSessionCard(
+                                session = session,
+                                onClick = { selectedSession = session },
+                                onDelete = { viewModel.deleteSession(session.id) },
+                                onShortTapDeleteHint = {
+                                    holdHintMessage = "Hold Delete button for 0.8s, or open session -> Delete"
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -180,7 +317,40 @@ fun HistoryScreen(
             onExport = {
                 selectedSession = null
                 onExportSession(session)
+            },
+            onDelete = {
+                viewModel.deleteSession(session.id)
+                selectedSession = null
             }
+        )
+    }
+
+    if (showClearRollingConfirm) {
+        GlassConfirmDialog(
+            title = "Delete Rolling History?",
+            message = "Clear the in-memory rolling acoustic graph and window statistics? Saved sessions are kept.",
+            confirmLabel = "Delete History",
+            onConfirm = {
+                viewModel.clearHistory()
+                showClearRollingConfirm = false
+            },
+            onDismiss = { showClearRollingConfirm = false },
+            isDestructive = true
+        )
+    }
+
+    if (showClearSessionsConfirm) {
+        GlassConfirmDialog(
+            title = "Clear Saved Sessions?",
+            message = "Permanently delete all ${savedSessions.size} locally saved sessions and sample records? This cannot be undone.",
+            confirmLabel = "Delete All",
+            onConfirm = {
+                viewModel.clearAllSavedSessions()
+                searchQuery = ""
+                showClearSessionsConfirm = false
+            },
+            onDismiss = { showClearSessionsConfirm = false },
+            isDestructive = true
         )
     }
 }
@@ -189,10 +359,12 @@ fun HistoryScreen(
 private fun SavedSessionCard(
     session: SavedSession,
     onClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onShortTapDeleteHint: () -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("MMM d, yyyy • HH:mm", Locale.getDefault())
-    val dateString = dateFormat.format(Date(session.timestampMs))
+    val dateString = remember(session.timestampMs) {
+        SimpleDateFormat("MMM d, yyyy • HH:mm", Locale.getDefault()).format(Date(session.timestampMs))
+    }
 
     // Uses lightweight glass fallback (backdrop = null) inside LazyColumn for silky 60 FPS scrolling
     GlassCard(
@@ -236,13 +408,11 @@ private fun SavedSessionCard(
                 }
             }
 
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete Session",
-                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
-                )
-            }
+            HoldToDeleteButton(
+                itemLabel = session.name,
+                onConfirmHoldDelete = onDelete,
+                onEarlyReleaseHint = onShortTapDeleteHint
+            )
         }
     }
 }

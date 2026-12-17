@@ -5,6 +5,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -18,12 +22,16 @@ fun SessionDetailDialog(
     session: SavedSession,
     onDismiss: () -> Unit,
     onAnalyze: (() -> Unit)? = null,
-    onExport: (() -> Unit)? = null
+    onExport: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
 ) {
-    val dateFormat = SimpleDateFormat("MMM dd, yyyy • HH:mm:ss", Locale.getDefault())
-    val dateString = dateFormat.format(Date(session.timestampMs))
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    val dateString = remember(session.timestampMs) {
+        val dateFormat = SimpleDateFormat("MMM dd, yyyy • HH:mm:ss", Locale.getDefault())
+        dateFormat.format(Date(session.timestampMs))
+    }
 
-    GlassDialog(onDismissRequest = onDismiss) {
+    LiquidGlassDialog(onDismissRequest = onDismiss) {
         Text(
             text = session.name,
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -88,6 +96,15 @@ fun SessionDetailDialog(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
+            if (onDelete != null) {
+                TextButton(onClick = { showDeleteConfirm = true }) {
+                    Text(
+                        text = "Delete",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
             if (onAnalyze != null) {
                 TextButton(onClick = onAnalyze) {
                     Text("Analyze", fontWeight = FontWeight.Bold)
@@ -102,5 +119,19 @@ fun SessionDetailDialog(
                 Text("Close", fontWeight = FontWeight.Bold)
             }
         }
+    }
+
+    if (showDeleteConfirm && onDelete != null) {
+        GlassConfirmDialog(
+            title = "Delete Saved Session?",
+            message = "Permanently remove \"${session.name}\" and its stored acoustic samples?",
+            confirmLabel = "Delete",
+            onConfirm = {
+                showDeleteConfirm = false
+                onDelete()
+            },
+            onDismiss = { showDeleteConfirm = false },
+            isDestructive = true
+        )
     }
 }

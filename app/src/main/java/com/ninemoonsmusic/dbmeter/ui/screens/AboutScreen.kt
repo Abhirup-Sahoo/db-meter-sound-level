@@ -232,19 +232,19 @@ fun AboutScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Card 1: Real Liquid Glass Architecture & Android Compatibility Disclosure
+        // Card 1: Native Optical Liquid Glass Rendering Architecture
         LiquidAboutCard(
-            title = "Liquid Glass Rendering Engine",
+            title = "Native Optical Liquid Glass Engine",
             icon = Icons.Default.AutoAwesome
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Active Tier: ${activeGlassTierName()}",
+                    text = "Active Tier: ${com.ninemoonsmusic.dbmeter.ui.liquidglass.activeNativeGlassTierName()}",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = ElectricCyan
                 )
                 Text(
-                    text = "dB Meter integrates GPU-accelerated Liquid Glass shaders powered by compose-glass. On Android 13+ (API 33+), custom AGSL RuntimeShaders perform real-time backdrop sampling, edge refraction, chromatic dispersion, tilt-driven key lighting, and internal light scattering.\n\nDevices running Android 12–12L (API 31–32) receive a RenderEffect Gaussian blur frosted fallback, while Android 7–11 (API 24–30) receive lightweight translucent glass surfaces with reflective hairline highlights.",
+                    text = "dB Meter renders native Regular, Clear, and Crystal optical Liquid Glass materials using AGSL Snell-refraction shaders, Gaussian spectral dispersion, Fresnel edge reflections, and contact rim shadows on Android 13+ (API 33+), RenderEffect frosted optics on Android 12 (API 31–32), and multi-pass optical Canvas fallbacks across API 24–30.",
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -402,13 +402,13 @@ private fun LiquidAboutCard(
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = 10.dp)
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = ElectricCyan,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
@@ -417,6 +417,11 @@ private fun LiquidAboutCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
             content()
         }
     }

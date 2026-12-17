@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.9] - 2026-12-17 - NATIVE OPTICAL LIQUID GLASS DOCK, CALIBRATION & METER LAYOUT FIXES, AND SOUND NEWS NOTIFICATIONS (Build 21)
+
+### Added
+- **Native Optical Liquid Glass Engine & Floating Navigation Dock (`ui/liquidglass/*`, `SoundMeterApp.kt`, `NOTICE`, `THIRD_PARTY_LICENSES.md`):**
+  - Ported optical principles from `the-best-liquid-glass` (MIT License) into native Jetpack Compose (`Regular`, `Clear`, and `Crystal` presets) with Android 13+ (`API 33+`) AGSL `RuntimeShader` curved-rim Snell refraction, Gaussian chromatic dispersion, OKLab specular glare, Fresnel reflections, and contact shadows, plus `API 31–32` `RenderEffect` blur and `API 24–30` multi-pass Canvas fallbacks.
+  - Rebuilt `NativeLiquidGlassNavigation` using Two-Pass Optical Glass (`Pass 0` clear-center curved-rim bar over live page backdrop via single-FBO bottom-strip sampling + `Pass 1` lifted `Crystal` optical droplet during press and horizontal slide) with isolated `.graphicsLayer()` RenderNodes.
+- **Global Sound News System Notifications & Dedicated News Screen (`NewsNotificationManager.kt`, `NewsNotificationPolicy.kt`, `NewsNotificationStateStore.kt`, `NewsScreen.kt`, `NewsDetailScreen.kt`):**
+  - Added Android `"Global Sound News"` notification channel, Android 13+ `POST_NOTIFICATIONS` permission flow, Settings toggle, grouped notification digests, duplicate article suppression, and deep-link tap navigation to the target article summary.
+  - Added dedicated editorial Global Sound News hub with featured story, horizontal carousel, category filters, debounced search, and offline/empty/retry handling while keeping Home compact.
+- **OPTIC Micro-Interactions (`OpticGlassComponents.kt`, `OpticInteractionPolicy.kt`, `OpticTokens.kt`):**
+  - Added Liquid Tabs, Magnetic Save, Live Download progress, Liquid Copy (`-- dB` guarded), Live Search, Hold to Delete (with accessible confirmation action), Theme Switch, and Split Confirm dialogs.
+
+### Fixed
+- **Meter Bottom Navigation Overlap (`MeterScreen.kt`, `SoundMeterApp.kt`):**
+  - Applied dynamic bottom clearance from measured dock height and system navigation bar insets so `LIVE TELEMETRY` and the real-time graph scroll cleanly above the floating dock.
+- **Calibration Slider Contrast & Copy (`CalibrationScreen.kt`):**
+  - Upgraded the `-30 dB` to `+30 dB` calibration slider with a visible inactive track, cyan/teal active track, curved `Crystal` thumb, `>= 48 dp` target, and accurate reference sound-level meter calibration instructions.
+
+---
+
 ## [1.4.5] - 2026-12-09 - HOME SCREEN SOUND NEWS, SKIP-FREE INTRO & ADMOB AD INSPECTOR (Build 19)
 
 ### Changed

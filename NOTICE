@@ -1,10 +1,20 @@
 dB Meter – Sound Level
 Nine Moons Music (com.ninemoonsmusic.dbmeter)
 
-This project includes adapted optical glass shader and rendering components
-derived from:
+This project includes adapted optical glass algorithms, presets, and rendering components
+derived from the following open-source repositories:
 
-compose-glass
+1. the-best-liquid-glass
+Repository: https://github.com/lzq20121022-tech/the-best-liquid-glass
+Copyright (c) 2026 lzq20121022-tech
+License: MIT License
+Adaptations: Adapted into `com.ninemoonsmusic.dbmeter.ui.liquidglass` (`NativeLiquidGlassTokens.kt`,
+`NativeLiquidGlassShaders.kt`, `NativeLiquidGlassEngine.kt`, `NativeLiquidGlassComponents.kt`)
+with native Jetpack Compose APIs, Android 13+ AGSL RuntimeShader Snell refraction, Gaussian
+spectral dispersion, Fresnel rim reflection, Regular / Clear / Crystal optical presets, and
+API 24+ progressive fallbacks.
+
+2. compose-glass
 Repository: https://github.com/angelomarzocchi/compose-glass
 Author / Maintainer: angelomarzocchi (https://github.com/angelomarzocchi)
 License: Apache License, Version 2.0

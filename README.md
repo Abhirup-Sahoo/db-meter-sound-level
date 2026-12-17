@@ -4,7 +4,7 @@
 
 **A native Android sound pressure level (SPL) meter, frequency spectrum analyzer, and acoustic research companion crafted with Jetpack Compose and Liquid Glass UI.**
 
-`Android 7.0+ (API 24)` · `Kotlin & Jetpack Compose` · `Material 3` · `Version 1.4.5`
+`Android 7.0+ (API 24)` · `Kotlin & Jetpack Compose` · `Material 3` · `Version 1.4.9`
 
 </div>
 
@@ -20,7 +20,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 
 ## Key Features
 
-- **Home Screen Global Sound News:** Discover curated stories on environmental noise pollution, acoustic research, sound technology, hearing health, and government environmental reports directly at the top of the Home screen—featuring a Featured Story card, horizontal Latest News cards, offline JSON caching, and direct links to original publishers.
+- **Global Sound News & System Notifications:** Dedicated Global Sound News reader and compact Home card with RSS/Atom category filtering, debounced live search, offline JSON caching, original publisher attribution, and opt-in Android system notifications (`POST_NOTIFICATIONS` on Android 13+) with grouped digests and duplicate suppression.
 - **Liquid Glass Startup Intro:** Smooth, uninterrupted cold-start acoustic gauge launch animation with automatic native Compose fallback when hardware decoding is unavailable.
 - **Real-Time Acoustic Engine:** Captures 16-bit PCM mono audio entirely in RAM with selectable IEC 61672-1 exponential time-weighting (**Fast 125 ms** / **Slow 1000 ms**) and frequency weighting (**Z-Weighted Flat** / **A-Weighted dBA**).
 - **Liquid Glass Circular Decibel Gauge:** Floating optical glass dial with 7-stage acoustic sweep arc, `0–120 dB` scale markings, real-time category badge, and progressive hardware-accelerated rendering tiers.
@@ -38,7 +38,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 | :--- | :--- |
 | **Language** | Kotlin `2.0.0` |
 | **UI Framework** | Jetpack Compose (BOM `2024.12.01`) & Material 3 |
-| **Optical Rendering** | Adapted `compose-glass` AGSL `RuntimeShader` + `RenderEffect` + Compose Canvas |
+| **Optical Rendering** | Native AGSL `RuntimeShader` (Snell refraction, OKLab glare, Fresnel, dispersion) + `RenderEffect` + Compose Canvas |
 | **Architecture** | Single-Activity MVVM (`StateFlow` + `collectAsStateWithLifecycle`) & Navigation Compose |
 | **Concurrency & Background** | Kotlin Coroutines (`Dispatchers.IO` / `Default`) & AndroidX WorkManager |
 | **Home Screen Widget** | Jetpack Glance (`glance-appwidget` & `glance-material3`) |
@@ -49,7 +49,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 ## Version & Platform Compatibility
 
 - **Package Name:** `com.ninemoonsmusic.dbmeter`
-- **Current Version:** `1.4.5`
+- **Current Version:** `1.4.9`
 - **Minimum Supported Android:** Android `7.0` Nougat (`API 24`)
 - **Target Android:** Android `17` (`API 37`)
 - **Project Status:** Active Development (Maintained)
@@ -58,7 +58,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 
 | Android API Level | Rendering Tier | Behaviour |
 | :--- | :--- | :--- |
-| **Android 13+ (`API 33+`)** | GPU AGSL Optical Glass | Real-time `RuntimeShader` backdrop refraction, chromatic dispersion, tilt key-lighting, and frosted `RenderEffect` blur |
+| **Android 13+ (`API 33+`)** | GPU AGSL Optical Glass | Native `RuntimeShader` curved-rim Snell refraction, spectral dispersion, OKLab specular glare, Fresnel reflections, and frosted blur (`Regular`, `Clear`, and `Crystal` presets) |
 | **Android 12–12L (`API 31–32`)** | `RenderEffect` Frosted Fallback | Hardware Gaussian blur over sampled backdrop with multi-stop glass tinting |
 | **Android 7–11 (`API 24–30`)** | Lightweight Translucent Glass | Translucent fills, specular sheen highlights, and radial focus glow without costly blur passes |
 
@@ -71,6 +71,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 | `RECORD_AUDIO` | Explicitly requested when starting sound measurement; PCM samples remain strictly in volatile RAM and are never recorded or uploaded |
 | `VIBRATE` | Triggered only when custom high-noise threshold haptic alerts are enabled |
 | `INTERNET` & `ACCESS_NETWORK_STATE` | Used for fetching public Global Sound News RSS/Atom feeds over HTTPS and checking official software releases |
+| `POST_NOTIFICATIONS` | Optional runtime permission on Android 13+ for Global Sound News alerts when enabled in Settings |
 | `REQUEST_INSTALL_PACKAGES` | Used only when the user explicitly confirms installing a verified release update package |
 
 ---
@@ -78,7 +79,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 ## Credits & Acknowledgements
 
 - **UI Aesthetic Inspiration:** Clean open-source project presentation inspired by **Pixel Music**.
-- **Optical Glass Rendering:** Adapted from [`angelomarzocchi/compose-glass`](https://github.com/angelomarzocchi/compose-glass) under the **Apache License, Version 2.0**.
+- **Optical Glass Rendering:** Native Android optical material system adapted from [`lzq20121022-tech/the-best-liquid-glass`](https://github.com/lzq20121022-tech/the-best-liquid-glass) (**MIT License**) and [`angelomarzocchi/compose-glass`](https://github.com/angelomarzocchi/compose-glass) (**Apache License, Version 2.0**).
 - **Attributions & Dependency Notices:** Maintained in [`NOTICE`](./NOTICE) and [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md).
 
 ---

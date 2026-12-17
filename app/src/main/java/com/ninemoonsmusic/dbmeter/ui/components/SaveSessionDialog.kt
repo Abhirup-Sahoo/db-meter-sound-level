@@ -27,7 +27,7 @@ fun SaveSessionDialog(
     var name by remember { mutableStateOf(defaultName) }
     var notes by remember { mutableStateOf("") }
 
-    GlassDialog(onDismissRequest = onDismiss) {
+    LiquidGlassDialog(onDismissRequest = onDismiss) {
         Text(
             text = "Save Measurement Session",
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -69,21 +69,21 @@ fun SaveSessionDialog(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            GlassButton(
+            LiquidGlassButton(
                 onClick = onDismiss,
                 isPrimary = false,
                 modifier = Modifier
                     .weight(1f)
-                    .height(46.dp)
+                    .height(48.dp)
             ) {
                 Text("Cancel", fontWeight = FontWeight.SemiBold)
             }
-            GlassButton(
+            LiquidGlassButton(
                 onClick = { onSave(name.ifBlank { defaultName }, notes) },
                 isPrimary = true,
                 modifier = Modifier
                     .weight(1f)
-                    .height(46.dp)
+                    .height(48.dp)
             ) {
                 Text("Save", fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
             }

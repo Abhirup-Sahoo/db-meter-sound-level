@@ -7,11 +7,11 @@ import org.junit.Test
 class VersionTrackingTest {
 
     @Test
-    fun testCurrentChangelog_matchesTargetVersion145Release() {
+    fun testCurrentChangelog_matchesTargetVersion149Release() {
         val changelog = ChangelogProvider.CURRENT_VERSION_CHANGELOG
 
-        assertEquals("1.4.5", changelog.versionName)
-        assertEquals(19, changelog.versionCode)
+        assertEquals("1.4.9", changelog.versionName)
+        assertEquals(21, changelog.versionCode)
         assertEquals("Release", changelog.releaseChannel)
         assertTrue(changelog.releaseDate.isNotBlank())
 
@@ -22,13 +22,13 @@ class VersionTrackingTest {
 
         val newCategory = changelog.categories.first { it.title == "NEW" }
         assertTrue(newCategory.items.any { it.contains("Global Sound News", ignoreCase = true) })
-        assertTrue(newCategory.items.any { it.contains("Ad Inspector", ignoreCase = true) })
+        assertTrue(newCategory.items.any { it.contains("Liquid Glass", ignoreCase = true) })
     }
 
     @Test
-    fun testVersionUpgradeDetection_v140ToV145Simulation() {
-        val installedVersionBefore = 18
-        val installedVersionAfter = 19
+    fun testVersionUpgradeDetection_v147ToV149Simulation() {
+        val installedVersionBefore = 20
+        val installedVersionAfter = 21
         var lastAcknowledgedVersionCode = installedVersionBefore
 
         fun shouldShowWhatsNew(currentCode: Int, lastAckCode: Int): Boolean {

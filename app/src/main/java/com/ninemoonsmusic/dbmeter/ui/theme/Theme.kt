@@ -14,42 +14,42 @@ import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
 
 private val DarkColorScheme = darkColorScheme(
     primary = ElectricCyan,
-    onPrimary = Color(0xFF031A1F),
-    primaryContainer = Color(0xFF003844),
+    onPrimary = Color(0xFF031820),
+    primaryContainer = Color(0xFF0A2E3D),
     onPrimaryContainer = ElectricCyan,
-    secondary = OceanBlue,
+    secondary = SonicViolet,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFF0C326E),
-    onSecondaryContainer = Color(0xFFD4E3FF),
-    tertiary = MintGreen,
+    secondaryContainer = Color(0xFF231E49),
+    onSecondaryContainer = Color(0xFFDED7FF),
+    tertiary = SonicTeal,
     background = DarkBackground,
-    onBackground = Color(0xFFE5ECF4),
+    onBackground = Color(0xFFF1F5FB),
     surface = DarkSurface,
-    onSurface = Color(0xFFF1F5F9),
+    onSurface = Color(0xFFF3F6FB),
     surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = Color(0xFF8E9BAE),
+    onSurfaceVariant = Color(0xFF93A4C0),
     outline = DarkOutline,
-    outlineVariant = Color(0x1FFFFFFF)
+    outlineVariant = Color(0xFF1A2842)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF007A8A),
+    primary = Color(0xFF007788),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFBCEFF6),
-    onPrimaryContainer = Color(0xFF00353D),
-    secondary = Color(0xFF005DB3),
+    primaryContainer = Color(0xFFC5F0F5),
+    onPrimaryContainer = Color(0xFF003239),
+    secondary = Color(0xFF5D46D6),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD3E4FF),
-    onSecondaryContainer = Color(0xFF001C3D),
-    tertiary = Color(0xFF008552),
+    secondaryContainer = Color(0xFFE7E2FF),
+    onSecondaryContainer = Color(0xFF221368),
+    tertiary = Color(0xFF0B857C),
     background = LightBackground,
-    onBackground = Color(0xFF0F172A),
+    onBackground = Color(0xFF0C1524),
     surface = LightSurface,
-    onSurface = Color(0xFF1E293B),
+    onSurface = Color(0xFF101C2E),
     surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = Color(0xFF64748B),
+    onSurfaceVariant = Color(0xFF526580),
     outline = LightOutline,
-    outlineVariant = Color(0xFFCBD5E1)
+    outlineVariant = Color(0xFFD7E1EE)
 )
 
 @Composable

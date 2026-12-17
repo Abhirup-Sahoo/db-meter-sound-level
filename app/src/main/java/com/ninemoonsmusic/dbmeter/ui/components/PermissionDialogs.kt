@@ -16,7 +16,7 @@ fun PermissionRationaleDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    GlassDialog(onDismissRequest = onDismiss) {
+    LiquidGlassDialog(onDismissRequest = onDismiss) {
         Text(
             text = stringResource(R.string.perm_mic_rationale_title),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -52,7 +52,7 @@ fun PermissionPermanentlyDeniedDialog(
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    GlassDialog(onDismissRequest = onDismiss) {
+    LiquidGlassDialog(onDismissRequest = onDismiss) {
         Text(
             text = stringResource(R.string.perm_mic_denied_title),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),

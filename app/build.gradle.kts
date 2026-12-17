@@ -53,8 +53,8 @@ android {
         applicationId = "com.ninemoonsmusic.dbmeter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 19
-        versionName = "1.4.5"
+        versionCode = 21
+        versionName = "1.4.9"
 
         buildConfigField("String", "RELEASE_CHANNEL", "\"Release\"")
         buildConfigField(
@@ -209,7 +209,10 @@ tasks.register<JavaExec>("runUnitTests") {
         "com.ninemoonsmusic.dbmeter.WidgetStateAndMigrationTest",
         "com.ninemoonsmusic.dbmeter.AdMobPolicyTest",
         "com.ninemoonsmusic.dbmeter.StartupIntroTest",
-        "com.ninemoonsmusic.dbmeter.SoundNewsTest"
+        "com.ninemoonsmusic.dbmeter.SoundNewsTest",
+        "com.ninemoonsmusic.dbmeter.GlobalSoundNewsNotificationTest",
+        "com.ninemoonsmusic.dbmeter.OpticDesignAndInteractionsTest",
+        "com.ninemoonsmusic.dbmeter.NativeLiquidGlassTest"
     )
     classpath = files(
         project.configurations.getByName("debugUnitTestRuntimeClasspath").incoming.artifactView {

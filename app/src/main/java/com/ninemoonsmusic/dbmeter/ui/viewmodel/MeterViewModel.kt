@@ -36,6 +36,8 @@ data class MeterUiState(
     val alertMessage: String? = null,
     val elapsedSeconds: Long = 0L,
     val sessionSavedMessage: String? = null,
+    val isSavingSession: Boolean = false,
+    val isSessionSaved: Boolean = false,
     val sampleRateHz: Int = 44100
 )
 
@@ -55,6 +57,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     private var maxDbSession: Float = 0.0f
     private var sumDbSession: Double = 0.0
     private var countDbSession: Long = 0L
+    private var lastSavedFingerprint: String? = null
 
     private var sessionStartTimeMs: Long = 0L
     private var accumulatedDurationSeconds: Long = 0L
@@ -192,7 +195,8 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
                 alertMessage = if (alertEvent.isAlertActive) {
                     "Alert: Sound level exceeded %.1f dB threshold!".format(prefs.alertThresholdDb)
                 } else null,
-                elapsedSeconds = currentSessionDuration
+                elapsedSeconds = currentSessionDuration,
+                isSessionSaved = false
             )
         }
 
@@ -231,6 +235,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         cachedGraphHistory = emptyList()
         alertDetector.reset()
         analyticsRepository.resetSession()
+        lastSavedFingerprint = null
 
         _uiState.update {
             it.copy(
@@ -239,40 +244,84 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
                 isAlertActive = false,
                 alertMessage = null,
                 elapsedSeconds = 0L,
-                errorMessage = null
+                errorMessage = null,
+                isSavingSession = false,
+                isSessionSaved = false
             )
         }
         publishWidgetSnapshot(forceImmediate = true)
     }
 
     fun saveCurrentSession(sessionName: String, notes: String) {
-        viewModelScope.launch {
-            val state = _uiState.value
-            val summary = analyticsRepository.getCurrentSummary()
-            val samples = analyticsRepository.getCurrentSamplesSnapshot()
-            val duration = maxOf(state.elapsedSeconds, summary.durationMs / 1000L)
+        val stateSnapshot = _uiState.value
+        val summary = analyticsRepository.getCurrentSummary()
+        val duration = maxOf(stateSnapshot.elapsedSeconds, summary.durationMs / 1000L)
+        val effectiveMin = if (summary.validSampleCount > 0) summary.lminDb else stateSnapshot.reading.minDb
+        val effectiveAvg = if (summary.validSampleCount > 0) summary.averageDb else stateSnapshot.reading.avgDb
+        val effectiveMax = if (summary.validSampleCount > 0) summary.lmaxDb else stateSnapshot.reading.maxDb
+        val effectiveSamples = maxOf(countDbSession, summary.validSampleCount.toLong())
+        val fingerprint = com.ninemoonsmusic.dbmeter.ui.components.OpticInteractionPolicy.buildSessionFingerprint(
+            sampleCount = effectiveSamples,
+            durationSeconds = duration.toInt(),
+            minDb = effectiveMin,
+            avgDb = effectiveAvg,
+            maxDb = effectiveMax
+        )
 
-            val session = SavedSession(
-                name = sessionName.ifBlank { "Session" },
-                durationSeconds = duration,
-                minDb = if (summary.validSampleCount > 0) summary.lminDb else state.reading.minDb,
-                avgDb = if (summary.validSampleCount > 0) summary.averageDb else state.reading.avgDb,
-                maxDb = if (summary.validSampleCount > 0) summary.lmaxDb else state.reading.maxDb,
-                notes = notes,
-                laeqDb = summary.laeqDb,
-                l10Db = summary.l10Db,
-                l50Db = summary.l50Db,
-                l90Db = summary.l90Db,
-                peakDb = summary.peakDb.takeIf { it > 0f },
-                sampleCount = samples.size,
-                calibrationOffsetDb = state.userPreferences.calibrationOffset,
-                responseSpeedName = state.userPreferences.responseSpeed.displayName,
-                weightingModeCode = state.userPreferences.weightingMode.code,
-                hasTimeSeries = samples.isNotEmpty()
+        if (!com.ninemoonsmusic.dbmeter.ui.components.OpticInteractionPolicy.canSaveSessionSnapshot(
+                sampleCount = effectiveSamples,
+                isCurrentlySaving = stateSnapshot.isSavingSession,
+                lastSavedFingerprint = lastSavedFingerprint,
+                currentFingerprint = fingerprint
             )
-            savedSessionRepository.saveSession(session, samples)
-            _uiState.update { it.copy(sessionSavedMessage = "Session saved successfully") }
-            publishWidgetSnapshot(forceImmediate = true)
+        ) {
+            if (lastSavedFingerprint == fingerprint && stateSnapshot.isSessionSaved) {
+                _uiState.update { it.copy(sessionSavedMessage = "Current session is already saved") }
+            }
+            return
+        }
+
+        _uiState.update { it.copy(isSavingSession = true) }
+        viewModelScope.launch {
+            try {
+                val samples = analyticsRepository.getCurrentSamplesSnapshot()
+                val session = SavedSession(
+                    name = sessionName.ifBlank { "Session" },
+                    durationSeconds = duration,
+                    minDb = effectiveMin,
+                    avgDb = effectiveAvg,
+                    maxDb = effectiveMax,
+                    notes = notes,
+                    laeqDb = summary.laeqDb,
+                    l10Db = summary.l10Db,
+                    l50Db = summary.l50Db,
+                    l90Db = summary.l90Db,
+                    peakDb = summary.peakDb.takeIf { it > 0f },
+                    sampleCount = samples.size,
+                    calibrationOffsetDb = stateSnapshot.userPreferences.calibrationOffset,
+                    responseSpeedName = stateSnapshot.userPreferences.responseSpeed.displayName,
+                    weightingModeCode = stateSnapshot.userPreferences.weightingMode.code,
+                    hasTimeSeries = samples.isNotEmpty()
+                )
+                savedSessionRepository.saveSession(session, samples)
+                lastSavedFingerprint = fingerprint
+                _uiState.update {
+                    it.copy(
+                        isSavingSession = false,
+                        isSessionSaved = true,
+                        sessionSavedMessage = "Session saved successfully"
+                    )
+                }
+                publishWidgetSnapshot(forceImmediate = true)
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSavingSession = false,
+                        isSessionSaved = false,
+                        errorMessage = "Could not save session: ${e.localizedMessage ?: "Storage error"}"
+                    )
+                }
+            }
         }
     }
 

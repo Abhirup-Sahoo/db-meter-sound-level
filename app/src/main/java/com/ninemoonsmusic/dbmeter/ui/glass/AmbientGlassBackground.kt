@@ -42,14 +42,14 @@ fun AmbientGlassBackground(
                 val topRightBrush = Brush.radialGradient(
                     colors = if (dark) {
                         listOf(
-                            ElectricCyan.copy(alpha = 0.14f),
-                            ElectricCyan.copy(alpha = 0.04f),
+                            ElectricCyan.copy(alpha = 0.24f),
+                            ElectricCyan.copy(alpha = 0.08f),
                             Color.Transparent
                         )
                     } else {
                         listOf(
-                            ElectricCyan.copy(alpha = 0.16f),
-                            ElectricCyan.copy(alpha = 0.05f),
+                            ElectricCyan.copy(alpha = 0.22f),
+                            ElectricCyan.copy(alpha = 0.07f),
                             Color.Transparent
                         )
                     },
@@ -62,14 +62,14 @@ fun AmbientGlassBackground(
                 val midLeftBrush = Brush.radialGradient(
                     colors = if (dark) {
                         listOf(
-                            OceanBlue.copy(alpha = 0.15f),
-                            OceanBlue.copy(alpha = 0.04f),
+                            OceanBlue.copy(alpha = 0.22f),
+                            OceanBlue.copy(alpha = 0.07f),
                             Color.Transparent
                         )
                     } else {
                         listOf(
-                            OceanBlue.copy(alpha = 0.14f),
-                            OceanBlue.copy(alpha = 0.04f),
+                            OceanBlue.copy(alpha = 0.18f),
+                            OceanBlue.copy(alpha = 0.06f),
                             Color.Transparent
                         )
                     },
@@ -82,14 +82,14 @@ fun AmbientGlassBackground(
                 val lowerRightBrush = Brush.radialGradient(
                     colors = if (dark) {
                         listOf(
-                            Color(0xFF0E6E8A).copy(alpha = 0.16f),
-                            Color(0xFF1A3A6E).copy(alpha = 0.06f),
+                            Color(0xFF0E6E8A).copy(alpha = 0.22f),
+                            Color(0xFF1A3A6E).copy(alpha = 0.09f),
                             Color.Transparent
                         )
                     } else {
                         listOf(
-                            ElectricCyan.copy(alpha = 0.12f),
-                            OceanBlue.copy(alpha = 0.06f),
+                            ElectricCyan.copy(alpha = 0.16f),
+                            OceanBlue.copy(alpha = 0.08f),
                             Color.Transparent
                         )
                     },

@@ -6,7 +6,9 @@ import android.content.ContentResolver
 import android.provider.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -35,6 +37,7 @@ class GlassBackdrop internal constructor(internal val layer: GraphicsLayer) {
 
 /** Provides the Layer-0 ambient background backdrop to descendant screens. */
 val LocalAmbientGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
+val LocalPrefersReducedMotion = staticCompositionLocalOf<Boolean?> { null }
 
 /**
  * Explicit dark/light theme flag derived from MaterialTheme's active ColorScheme rather than
@@ -49,6 +52,7 @@ fun isAppDarkTheme(): Boolean =
  */
 @Composable
 fun rememberPrefersReducedMotion(): Boolean {
+    LocalPrefersReducedMotion.current?.let { return it }
     val context = LocalContext.current
     return remember(context) {
         runCatching {
@@ -75,6 +79,32 @@ fun Modifier.glassBackdrop(backdrop: GlassBackdrop): Modifier = this
         backdrop.layer.record { this@drawWithContent.drawContent() }
         drawLayer(backdrop.layer)
     }
+
+private class StaticBackdropCache {
+    var recordedSize: IntSize = IntSize.Zero
+    var recordedForKey: Any? = Any()
+}
+
+/**
+ * Records a static Layer-0 ambient subtree into [backdrop] strictly when layout size or [stateKey]
+ * changes, preventing redundant full-screen 1080p FBO re-recordings during 10 Hz meter updates or scrolls.
+ */
+fun Modifier.glassBackdropStatic(backdrop: GlassBackdrop, stateKey: Any? = null): Modifier = composed {
+    val cache = remember { StaticBackdropCache() }
+    this
+        .onGloballyPositioned { backdrop.origin = it.positionInRoot() }
+        .drawWithContent {
+            val intWidth = kotlin.math.ceil(size.width).toInt().coerceAtLeast(1)
+            val intHeight = kotlin.math.ceil(size.height).toInt().coerceAtLeast(1)
+            val currentSize = IntSize(intWidth, intHeight)
+            if (cache.recordedSize != currentSize || cache.recordedForKey != stateKey) {
+                backdrop.layer.record { this@drawWithContent.drawContent() }
+                cache.recordedSize = currentSize
+                cache.recordedForKey = stateKey
+            }
+            drawLayer(backdrop.layer)
+        }
+}
 
 internal fun backdropBaseColor(dark: Boolean): Color =
     if (dark) Color(0xFF080C13) else Color(0xFFEEF3FA)

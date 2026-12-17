@@ -45,5 +45,7 @@ data class UserPreferences(
     val lastUpdateCheckTimestamp: Long = 0L,
     val lastUpdateCheckStatus: String = "Not checked yet",
     val lastAcknowledgedVersionCode: Int = 0,
-    val updateChannel: String = "Release"
+    val updateChannel: String = "Release",
+    val newsNotificationsEnabled: Boolean = true,
+    val newsNotificationPermissionPrompted: Boolean = false
 )
