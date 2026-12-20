@@ -37,7 +37,7 @@ import com.ninemoonsmusic.dbmeter.R
 import com.ninemoonsmusic.dbmeter.data.ads.AdsManager
 import com.ninemoonsmusic.dbmeter.data.ads.BannerAdState
 import com.ninemoonsmusic.dbmeter.data.ads.NativeAdState
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.WarmAmber
@@ -108,7 +108,7 @@ fun HistoryBannerAdCard(modifier: Modifier = Modifier) {
             modifier = modifier
                 .fillMaxWidth()
                 .animateContentSize(animationSpec = tween(180)),
-            cornerRadius = GlassTokens.CardRadius,
+            cornerRadius = AppGlassTokens.CardRadius,
             backdrop = null
         ) {
             Column(
@@ -172,12 +172,12 @@ fun AnalyticsNativeAdCard(modifier: Modifier = Modifier) {
     val dark = isAppDarkTheme()
     val primaryTextArgb = MaterialTheme.colorScheme.onSurface.toArgb()
     val secondaryTextArgb = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
-    val ctaFillArgb = (if (dark) GlassTokens.DarkSelectionFill else GlassTokens.LightSelectionFill).toArgb()
+    val ctaFillArgb = (if (dark) AppGlassTokens.DarkSelectionFill else AppGlassTokens.LightSelectionFill).toArgb()
     val isTestMode = AdsManager.isTestAdMode()
 
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        cornerRadius = GlassTokens.CardRadius,
+        cornerRadius = AppGlassTokens.CardRadius,
         backdrop = null
     ) {
         Column(

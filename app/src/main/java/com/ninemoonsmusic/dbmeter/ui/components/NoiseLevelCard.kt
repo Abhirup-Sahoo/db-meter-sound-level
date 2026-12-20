@@ -23,12 +23,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ninemoonsmusic.dbmeter.domain.model.NoiseCategory
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 
 /**
- * Native Optical `CLEAR` Liquid Glass Card displaying the active sound classification,
+ * Glass backed card displaying the active sound classification,
  * calibrated decibel band, real-world references, and safety guidance.
  */
 @Composable
@@ -37,10 +37,10 @@ fun NoiseLevelCard(
     modifier: Modifier = Modifier
 ) {
     val dark = isAppDarkTheme()
-    NativeLiquidGlassCard(
+    AppGlassCard(
         modifier = modifier.fillMaxWidth(),
-        preset = NativeLiquidGlassPreset.CLEAR,
-        cornerRadius = NativeLiquidGlassTokens.CardCornerRadius,
+        preset = AppGlassPreset.CLEAR,
+        cornerRadius = AppGlassTokens.CardCornerRadius,
         accentColor = category.color,
         useLiveBackdrop = true
     ) {
@@ -74,7 +74,7 @@ fun NoiseLevelCard(
                     text = "${category.minDb.toInt()}–${category.maxDb.toInt()} dB",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        color = NativeLiquidGlassTokens.secondaryInk(dark)
+                        color = AppGlassTokens.secondaryInk(dark)
                     )
                 )
             }
@@ -87,7 +87,7 @@ fun NoiseLevelCard(
             Text(
                 text = category.description,
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp),
-                color = NativeLiquidGlassTokens.primaryInk(dark)
+                color = AppGlassTokens.primaryInk(dark)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -96,7 +96,7 @@ fun NoiseLevelCard(
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp
                 ),
-                color = NativeLiquidGlassTokens.secondaryInk(dark)
+                color = AppGlassTokens.secondaryInk(dark)
             )
         }
     }

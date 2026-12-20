@@ -7,6 +7,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
 import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
+import com.ninemoonsmusic.dbmeter.domain.model.UpdateChannel
 import com.ninemoonsmusic.dbmeter.domain.model.UserPreferences
 import com.ninemoonsmusic.dbmeter.domain.model.WeightingMode
 import kotlinx.coroutines.flow.Flow
@@ -73,7 +74,9 @@ class UserPreferencesRepository(private val context: Context) {
             val lastUpdateCheckTimestamp = preferences[PreferenceKeys.LAST_UPDATE_CHECK_TIMESTAMP] ?: 0L
             val lastUpdateCheckStatus = preferences[PreferenceKeys.LAST_UPDATE_CHECK_STATUS] ?: "Not checked yet"
             val lastAcknowledgedVersionCode = preferences[PreferenceKeys.LAST_ACKNOWLEDGED_VERSION_CODE] ?: 0
-            val updateChannel = BuildConfig.RELEASE_CHANNEL
+            val updateChannel = UpdateChannel.fromApiName(
+                preferences[PreferenceKeys.UPDATE_CHANNEL] ?: BuildConfig.RELEASE_CHANNEL
+            ).apiName
             val weightingMode = WeightingMode.fromCode(preferences[PreferenceKeys.WEIGHTING_MODE])
             val hideWidgetMeasurements = preferences[PreferenceKeys.HIDE_WIDGET_MEASUREMENTS] ?: false
             val newsNotificationsEnabled = preferences[PreferenceKeys.NEWS_NOTIFICATIONS_ENABLED] ?: true
@@ -193,8 +196,9 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     suspend fun updateUpdateChannel(channel: String) {
+        val normalized = UpdateChannel.fromApiName(channel).apiName
         context.dataStore.edit { preferences ->
-            preferences[PreferenceKeys.UPDATE_CHANNEL] = channel
+            preferences[PreferenceKeys.UPDATE_CHANNEL] = normalized
         }
     }
 

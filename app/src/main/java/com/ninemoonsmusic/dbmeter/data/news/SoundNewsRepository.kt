@@ -54,7 +54,7 @@ class SoundNewsRepository internal constructor(
     private val refreshMutex = Mutex()
 
     suspend fun getCachedArticles(): CachedNewsSnapshot? = withContext(Dispatchers.IO) {
-        val snapshot = cacheManager.readCache()
+        val snapshot = readRelevantCache()
         if (snapshot != null && snapshot.articles.isNotEmpty()) {
             notificationStateStore.seedBaselineIfMissing(snapshot.articles)
         }
@@ -62,12 +62,12 @@ class SoundNewsRepository internal constructor(
     }
 
     suspend fun findArticleById(articleId: String): NewsArticle? = withContext(Dispatchers.IO) {
-        cacheManager.readCache()?.articles?.firstOrNull { it.id == articleId }
+        readRelevantCache()?.articles?.firstOrNull { it.id == articleId }
     }
 
     suspend fun loadNews(forceRefresh: Boolean): NewsRepositoryResult = withContext(Dispatchers.IO) {
         refreshMutex.withLock {
-            val cached = cacheManager.readCache()
+            val cached = readRelevantCache()
             if (!forceRefresh && cached != null && !cached.isExpired && cached.articles.isNotEmpty()) {
                 return@withLock NewsRepositoryResult(
                     articles = cached.articles,
@@ -157,6 +157,16 @@ class SoundNewsRepository internal constructor(
             succeededSources = succeeded,
             failedSources = failed,
             fetchedAtMs = nowMs
+        )
+    }
+
+    private fun readRelevantCache(): CachedNewsSnapshot? = cacheManager.readCache()?.let { snapshot ->
+        snapshot.copy(
+            articles = RssFeedParser.deduplicateAndSort(
+                snapshot.articles.filter { article ->
+                    RssFeedParser.isRelevantSoundResearchStory(article.headline, article.summary)
+                }
+            )
         )
     }
 

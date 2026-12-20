@@ -3,7 +3,7 @@ package com.ninemoonsmusic.dbmeter.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 
@@ -40,6 +40,6 @@ fun WorkspaceToolbar(
             }
         },
         modifier = modifier,
-        accentColor = if (isDark) OpticTokens.DarkTealPrimary else OpticTokens.LightTealPrimary
+        accentColor = if (isDark) AppGlassTokens.DarkTealPrimary else AppGlassTokens.LightTealPrimary
     )
 }

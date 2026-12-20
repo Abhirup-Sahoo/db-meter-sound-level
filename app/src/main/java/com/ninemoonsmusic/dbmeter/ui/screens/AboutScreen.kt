@@ -19,6 +19,9 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,21 +39,27 @@ import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.R
 import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
-import com.ninemoonsmusic.dbmeter.ui.glass.activeGlassTierName
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassDialog
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.GlassQualityName
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassShaderIssue
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
+import com.ninemoonsmusic.dbmeter.domain.model.UpdateChannel
 
 @Composable
 fun AboutScreen(
     onNavigateToPrivacy: () -> Unit,
-    onNavigateToAdDiagnostics: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onNavigateToAdDiagnostics: () -> Unit = {},
     updateViewModel: UpdateViewModel = viewModel(),
     bottomClearance: Dp = 120.dp
 ) {
     val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val preferences by updateViewModel.preferences.collectAsStateWithLifecycle()
+    var showBetaConfirmation by remember { mutableStateOf(false) }
+    var showReleaseConfirmation by remember { mutableStateOf(false) }
+    val selectedChannel = UpdateChannel.fromApiName(updateUiState.activeUpdateChannel)
     val displayedUpdateStatus = updateUiState.statusMessage
         ?: preferences?.lastUpdateCheckStatus
         ?: "Ready to check for updates"
@@ -99,7 +108,7 @@ fun AboutScreen(
                         .padding(horizontal = 14.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "Version ${updateUiState.installedVersionName} (Build ${updateUiState.installedVersionCode}) • ${BuildConfig.RELEASE_CHANNEL}",
+                        text = "Version ${updateUiState.installedVersionName} (Build ${updateUiState.installedVersionCode}) • ${selectedChannel.displayName}",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = ElectricCyan,
@@ -135,11 +144,118 @@ fun AboutScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Surface(
+                        color = ElectricCyan.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = selectedChannel.activeBadgeText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.6.sp
+                            ),
+                            color = ElectricCyan,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = BuildConfig.RELEASE_CHANNEL,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = ElectricCyan
+                        text = "Update Channel",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    GlassButton(
+                        onClick = {
+                            if (selectedChannel == UpdateChannel.RELEASE) {
+                                showBetaConfirmation = true
+                            } else {
+                                showReleaseConfirmation = true
+                            }
+                        },
+                        enabled = !updateUiState.isChecking && !updateUiState.isDownloading,
+                        isPrimary = false,
+                        cornerRadius = AppGlassTokens.ButtonRadius,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text(
+                            text = selectedChannel.switchActionLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
+
+                if (showBetaConfirmation) {
+                    AppGlassDialog(
+                        onDismissRequest = { showBetaConfirmation = false },
+                        accentColor = ElectricCyan
+                    ) {
+                        Text(
+                            text = "Switch to Beta Early Access?",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Beta builds may contain bugs or unfinished changes. This switches update checks to prereleases and compatible stable releases; it will not silently replace the installed app. Android blocks downgrades if a Beta build has a higher build number than a Stable APK.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                        ) {
+                            TextButton(onClick = { showBetaConfirmation = false }) { Text("Cancel") }
+                            GlassButton(
+                                onClick = {
+                                    showBetaConfirmation = false
+                                    updateViewModel.changeUpdateChannel(UpdateChannel.BETA.apiName)
+                                },
+                                isPrimary = true,
+                                accentColor = ElectricCyan,
+                                cornerRadius = 14.dp
+                            ) { Text("Continue to Beta") }
+                        }
+                    }
+                }
+
+                if (showReleaseConfirmation) {
+                    AppGlassDialog(
+                        onDismissRequest = { showReleaseConfirmation = false },
+                        accentColor = ElectricCyan
+                    ) {
+                        Text(
+                            text = "Switch to Release Stable?",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "This changes update checks to stable releases. If the installed Beta has a higher build number, Android will block installing an older Stable APK. You can wait for Stable to catch up, or export your saved sessions and reinstall a Stable APK; uninstalling clears local app data, including history and settings.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                        ) {
+                            TextButton(onClick = { showReleaseConfirmation = false }) { Text("Cancel") }
+                            GlassButton(
+                                onClick = {
+                                    showReleaseConfirmation = false
+                                    updateViewModel.changeUpdateChannel(UpdateChannel.RELEASE.apiName)
+                                },
+                                isPrimary = true,
+                                accentColor = ElectricCyan,
+                                cornerRadius = 14.dp
+                            ) { Text("Switch to Release") }
+                        }
+                    }
                 }
 
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -169,10 +285,10 @@ fun AboutScreen(
                 ) {
                     GlassButton(
                         onClick = { updateViewModel.checkForUpdates(manual = true) },
-                        enabled = !updateUiState.isChecking,
+                        enabled = !updateUiState.isChecking && !updateUiState.isDownloading,
                         isPrimary = true,
                         accentColor = ElectricCyan,
-                        cornerRadius = GlassTokens.ButtonRadius,
+                        cornerRadius = AppGlassTokens.ButtonRadius,
                         modifier = Modifier
                             .weight(1.3f)
                             .height(46.dp)
@@ -213,7 +329,7 @@ fun AboutScreen(
                     GlassButton(
                         onClick = { updateViewModel.openWhatsNewManually() },
                         isPrimary = false,
-                        cornerRadius = GlassTokens.ButtonRadius,
+                        cornerRadius = AppGlassTokens.ButtonRadius,
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
@@ -232,22 +348,29 @@ fun AboutScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Card 1: Native Optical Liquid Glass Rendering Architecture
+        // Card 1: compose-glass rendering status
         LiquidAboutCard(
-            title = "Native Optical Liquid Glass Engine",
+            title = "Glass Rendering",
             icon = Icons.Default.AutoAwesome
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Active Tier: ${com.ninemoonsmusic.dbmeter.ui.liquidglass.activeNativeGlassTierName()}",
+                    text = "Active quality: ${GlassQualityName()}",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = ElectricCyan
                 )
                 Text(
-                    text = "dB Meter renders native Regular, Clear, and Crystal optical Liquid Glass materials using AGSL Snell-refraction shaders, Gaussian spectral dispersion, Fresnel edge reflections, and contact rim shadows on Android 13+ (API 33+), RenderEffect frosted optics on Android 12 (API 31–32), and multi-pass optical Canvas fallbacks across API 24–30.",
+                    text = "dB Meter uses compose-glass 2.4.0. It selects full glass on Android 13+, frosted glass on Android 12, and a tinted surface on Android 7–11. The library can lower quality further on low-memory devices or while battery saver is on.",
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                AppGlassShaderIssue()?.let { issue ->
+                    Text(
+                        text = "Shader status: $issue",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
 

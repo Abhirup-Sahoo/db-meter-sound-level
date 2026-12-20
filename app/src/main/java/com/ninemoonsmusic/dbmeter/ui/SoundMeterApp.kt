@@ -39,13 +39,6 @@ import com.ninemoonsmusic.dbmeter.ui.components.AppUpdateDialog
 import com.ninemoonsmusic.dbmeter.ui.components.GlassTopBar
 import com.ninemoonsmusic.dbmeter.ui.glass.*
 import com.ninemoonsmusic.dbmeter.ui.intro.StartupIntroOverlay
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.LocalNativeGlassBackdrop
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassBackground
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassNavigation
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.nativeGlassBackdropLive
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.nativeGlassBackdropStatic
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.rememberNativeGlassBackdrop
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 import com.ninemoonsmusic.dbmeter.ui.screens.*
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.AnalyticsViewModel
@@ -59,6 +52,10 @@ import com.ninemoonsmusic.dbmeter.ui.viewmodel.SettingsViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SoundNewsViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
 import com.ninemoonsmusic.dbmeter.widget.SoundWidgetContract
+import io.github.angelomarzocchi.glass.glassBackdrop
+import io.github.angelomarzocchi.glass.prepareGlass
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,22 +81,23 @@ fun SoundMeterApp(
     val darkTheme = isAppDarkTheme()
     val reducedMotion = rememberPrefersReducedMotion()
     val ambientBackdrop = rememberGlassBackdrop()
-    val nativeBackdrop = rememberNativeGlassBackdrop()
-    val roomLight = rememberTiltKeyLight()
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.Default) {
+            prepareGlass()
+        }
+    }
 
+    ProvideAppGlassLighting {
     CompositionLocalProvider(
         LocalAmbientGlassBackdrop provides ambientBackdrop,
-        LocalNativeGlassBackdrop provides nativeBackdrop,
-        LocalTiltKeyLight provides roomLight,
         LocalPrefersReducedMotion provides reducedMotion
     ) {
         // Avoid building and immediately tearing down heavy NavHost/AGSL trees before DataStore emits
         if (!updateUiState.isPrefsLoaded) {
             Box(modifier = Modifier.fillMaxSize()) {
-                NativeLiquidGlassBackground(
-                    dark = darkTheme,
-                    modifier = Modifier.fillMaxSize()
-                )
+                Box(Modifier.fillMaxSize().glassBackdrop(ambientBackdrop)) {
+                    AppAmbientBackground(dark = darkTheme)
+                }
                 if (showStartupIntro) {
                     StartupIntroOverlay(onFinished = onStartupIntroFinished)
                 }
@@ -115,10 +113,9 @@ fun SoundMeterApp(
         // First-launch What's New experience rendered over real Ambient Liquid Glass backdrop
         if (updateUiState.shouldShowWhatsNew && !bypassWhatsNewForDeepLink) {
             Box(modifier = Modifier.fillMaxSize()) {
-                NativeLiquidGlassBackground(
-                    dark = darkTheme,
-                    modifier = Modifier.fillMaxSize()
-                )
+                Box(Modifier.fillMaxSize().glassBackdrop(ambientBackdrop)) {
+                    AppAmbientBackground(dark = darkTheme)
+                }
                 WhatsNewScreen(
                     onContinue = { updateViewModel.acknowledgeCurrentVersion() }
                 )
@@ -223,40 +220,20 @@ fun SoundMeterApp(
             currentRoute == Screen.AdMobDiagnostics.route ||
             currentRoute.startsWith("news_detail/")
         val density = LocalDensity.current
-        // Match NativeLiquidGlassNavigation's exact system inset + vertical padding (10dp top + 10dp bottom) + dock height (66dp)
+        // Match AppGlassNavigation's exact system inset + vertical padding (10dp top + 10dp bottom) + dock height (66dp)
         val dockSystemInsetBottom = WindowInsets.navigationBars
             .union(WindowInsets.displayCutout)
             .asPaddingValues()
             .calculateBottomPadding()
-        val defaultDockTotalHeight = dockSystemInsetBottom + NativeLiquidGlassTokens.NavDockHeight + 20.dp
+        val defaultDockTotalHeight = dockSystemInsetBottom + AppGlassTokens.NavDockHeight + 20.dp
         var measuredDockHeightDp by remember { mutableStateOf<Dp?>(null) }
-        // Actual measured dock container height + 12.dp clear breathing gap above dock pill (zero inset double-counting)
-        val dockClearance = (measuredDockHeightDp ?: defaultDockTotalHeight) + 12.dp
-        val livePageBackdrop = rememberNativeGlassBackdrop()
-        val liveDockCaptureEnabled = !hideBars && !showStartupIntro
-
+        // Actual measured dock container height + 16.dp clear breathing gap above dock pill (zero inset double-counting)
+        val dockClearance = (measuredDockHeightDp ?: defaultDockTotalHeight) + 16.dp
         Box(modifier = Modifier.fillMaxSize()) {
-            // Layer 0 + Layer 1: Draws directly to window while capturing ONLY the bottom dock strip
-            // into livePageBackdrop (disabled automatically on full-screen routes like Global Sound News).
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer()
-                    .nativeGlassBackdropLive(
-                        backdrop = livePageBackdrop,
-                        enabled = liveDockCaptureEnabled,
-                        bottomCaptureHeight = dockClearance + 96.dp
-                    )
-            ) {
-                // Layer 0: Static Native Liquid Glass acoustic backdrop recorded once per size/theme change
-                NativeLiquidGlassBackground(
-                    dark = darkTheme,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nativeGlassBackdropStatic(nativeBackdrop, stateKey = darkTheme)
-                )
+            Box(Modifier.fillMaxSize().glassBackdrop(ambientBackdrop)) {
+                AppAmbientBackground(dark = darkTheme)
+            }
 
-                // Layer 1: Main Screen Content
                 Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -433,9 +410,7 @@ fun SoundMeterApp(
                         }
                     }
                 }
-            }
-
-            // Layer 2: Floating Native Liquid Glass Bottom Navigation Dock (Proof-of-Concept)
+            // Floating glass navigation stays above the recorded page layer.
             if (!hideBars && !showStartupIntro) {
                 Box(
                     modifier = Modifier
@@ -449,10 +424,10 @@ fun SoundMeterApp(
                             }
                         }
                 ) {
-                    NativeLiquidGlassNavigation(
+                    AppGlassNavigation(
                         currentRoute = currentRoute,
                         onNavigate = navigateTopLevel,
-                        backdrop = livePageBackdrop,
+                        backdrop = ambientBackdrop,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
@@ -472,6 +447,7 @@ fun SoundMeterApp(
             AppUpdateDialog(
                 updateInfo = availableUpdate,
                 installedVersionCode = updateUiState.installedVersionCode,
+                activeUpdateChannel = updateUiState.activeUpdateChannel,
                 isDownloading = updateUiState.isDownloading,
                 downloadProgressPercent = updateUiState.downloadProgressPercent,
                 downloadPhase = updateUiState.downloadPhase,
@@ -492,5 +468,6 @@ fun SoundMeterApp(
                 }
             )
         }
+    }
     }
 }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,13 +25,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassIconButton
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassSurface
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassIconButton
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassSurface
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 
 /**
- * Native Optical Liquid Glass Top App Bar (`REGULAR` preset).
+ * App top bar backed by the compose-glass regular material.
  */
 @Composable
 fun GlassTopBar(
@@ -43,19 +42,21 @@ fun GlassTopBar(
     trailingContent: (@Composable RowScope.() -> Unit)? = null
 ) {
     val dark = isAppDarkTheme()
-    val accent = if (dark) NativeLiquidGlassTokens.CyanAccent else NativeLiquidGlassTokens.LightCyanAccent
+    val accent = if (dark) AppGlassTokens.CyanAccent else AppGlassTokens.LightCyanAccent
 
-    NativeLiquidGlassSurface(
-        modifier = modifier.fillMaxWidth(),
-        preset = NativeLiquidGlassPreset.REGULAR,
-        cornerRadius = 0.dp,
+    AppGlassSurface(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        preset = AppGlassPreset.LIQUID,
+        cornerRadius = 24.dp,
         useLiveBackdrop = true,
+        elevation = 4.dp,
         dark = dark
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
@@ -69,7 +70,7 @@ fun GlassTopBar(
                     modifier = Modifier.weight(1f)
                 ) {
                     if (onNavigateBack != null) {
-                        NativeLiquidGlassIconButton(
+                        AppGlassIconButton(
                             onClick = onNavigateBack,
                             accentColor = accent,
                             cornerRadius = 15.dp,
@@ -78,7 +79,7 @@ fun GlassTopBar(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "Back",
-                                tint = NativeLiquidGlassTokens.primaryInk(dark),
+                                tint = AppGlassTokens.primaryInk(dark),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -104,7 +105,7 @@ fun GlassTopBar(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.25).sp
                             ),
-                            color = NativeLiquidGlassTokens.primaryInk(dark),
+                            color = AppGlassTokens.primaryInk(dark),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -120,10 +121,6 @@ fun GlassTopBar(
                     )
                 }
             }
-            HorizontalDivider(
-                thickness = 0.75.dp,
-                color = if (dark) androidx.compose.ui.graphics.Color(0x28FFFFFF) else androidx.compose.ui.graphics.Color(0x220F172A)
-            )
         }
     }
 }

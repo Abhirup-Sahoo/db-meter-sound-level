@@ -25,6 +25,7 @@ import com.ninemoonsmusic.dbmeter.data.audio.AudioCaptureManager
 import com.ninemoonsmusic.dbmeter.data.audio.AudioMeterState
 import com.ninemoonsmusic.dbmeter.data.news.NewsNotificationManager
 import com.ninemoonsmusic.dbmeter.data.news.NewsRefreshWorker
+import com.ninemoonsmusic.dbmeter.data.update.UpdateNotificationManager
 import com.ninemoonsmusic.dbmeter.ui.SoundMeterApp
 import com.ninemoonsmusic.dbmeter.ui.intro.StartupIntroSession
 import com.ninemoonsmusic.dbmeter.ui.theme.SoundDbMeterTheme
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         captureWidgetAction(intent)
         captureNewsNotificationIntent(intent)
+        captureUpdateNotificationIntent(intent)
         showStartupIntro = StartupIntroSession.tryClaimColdStartIntro(
             hasSavedInstanceState = savedInstanceState != null,
             hasWidgetLaunchAction = pendingWidgetAction != null ||
@@ -66,6 +68,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             SoundWidgetUpdater.schedulePeriodicRefresh(applicationContext)
             NewsNotificationManager.ensureChannel(applicationContext)
+            UpdateNotificationManager.ensureChannel(applicationContext)
             NewsRefreshWorker.schedulePeriodicRefresh(applicationContext)
         }
 
@@ -130,6 +133,23 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         captureWidgetAction(intent)
         captureNewsNotificationIntent(intent)
+        captureUpdateNotificationIntent(intent)
+    }
+
+    private fun captureUpdateNotificationIntent(intent: Intent?) {
+        if (intent?.action != UpdateNotificationManager.ACTION_OPEN_APP_UPDATE) return
+        val expectedChannel = intent.getStringExtra(UpdateNotificationManager.EXTRA_UPDATE_EXPECTED_CHANNEL)
+        val releaseChannel = intent.getStringExtra(UpdateNotificationManager.EXTRA_UPDATE_RELEASE_CHANNEL)
+        val versionCode = intent.getIntExtra(UpdateNotificationManager.EXTRA_UPDATE_VERSION_CODE, -1)
+        intent.action = null
+        intent.removeExtra(UpdateNotificationManager.EXTRA_UPDATE_EXPECTED_CHANNEL)
+        intent.removeExtra(UpdateNotificationManager.EXTRA_UPDATE_RELEASE_CHANNEL)
+        intent.removeExtra(UpdateNotificationManager.EXTRA_UPDATE_VERSION_CODE)
+        updateViewModel.handleUpdateNotificationTap(
+            expectedChannel = expectedChannel,
+            releaseChannel = releaseChannel,
+            versionCode = versionCode
+        )
     }
 
     override fun onDestroy() {

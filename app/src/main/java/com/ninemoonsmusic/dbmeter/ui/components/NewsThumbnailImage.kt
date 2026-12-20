@@ -4,14 +4,28 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ninemoonsmusic.dbmeter.data.news.RssFeedParser
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +61,7 @@ private object NewsThumbnailMemoryCache {
 
 /**
  * Lightweight, off-main-thread cached HTTPS thumbnail loader for Global Sound News articles.
- * Reserves a stable placeholder slot whenever [thumbnailUrl] is valid so News list scrolling
+ * Reserves a stable editorial fallback slot when a story image is missing or unavailable so list scrolling
  * never relayouts/jumps when bitmaps finish decoding, and caches failures briefly to prevent
  * repeated network retries during fast LazyColumn flings.
  */
@@ -55,20 +69,18 @@ private object NewsThumbnailMemoryCache {
 fun NewsThumbnailImage(
     thumbnailUrl: String?,
     contentDescription: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fallbackLabel: String = "Sound research"
 ) {
-    if (!RssFeedParser.isValidHttpUrl(thumbnailUrl)) return
-    val url = thumbnailUrl!!.trim()
+    val url = thumbnailUrl?.trim()?.takeIf { RssFeedParser.isValidHttpUrl(it) }
     val isDark = isAppDarkTheme()
 
     val bitmapState = produceState<ImageBitmap?>(
-        initialValue = NewsThumbnailMemoryCache.lru.get(url),
+        initialValue = url?.let { NewsThumbnailMemoryCache.lru.get(it) },
         key1 = url
     ) {
-        if (value != null || NewsThumbnailMemoryCache.isRecentlyFailed(url)) return@produceState
-        val decoded = withContext(NewsThumbnailMemoryCache.decodeDispatcher) {
-            decodeScaledThumbnail(url)
-        }
+        if (url == null || value != null || NewsThumbnailMemoryCache.isRecentlyFailed(url)) return@produceState
+        val decoded = withContext(NewsThumbnailMemoryCache.decodeDispatcher) { decodeScaledThumbnail(url) }
         if (decoded != null) {
             NewsThumbnailMemoryCache.lru.put(url, decoded)
             value = decoded
@@ -79,11 +91,37 @@ fun NewsThumbnailImage(
 
     val loaded = bitmapState.value
     if (loaded == null) {
-        Box(
-            modifier = modifier.background(
-                if (isDark) Color(0x3316263A) else Color(0x33DCE6F2)
+        Box(modifier = modifier.background(
+            Brush.linearGradient(
+                if (isDark) listOf(Color(0xFF10293C), Color(0xFF17454D), Color(0xFF18283C))
+                else listOf(Color(0xFFE4F2F2), Color(0xFFC7E3E5), Color(0xFFE8EEF5))
             )
-        )
+        ), contentAlignment = Alignment.Center) {
+            Column(
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = if (isDark) 0.12f else 0.05f))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = Color(0xFF53D7D0))
+                Text(
+                    fallbackLabel.uppercase(),
+                    color = if (isDark) Color.White else Color(0xFF173346),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "Sound research",
+                    color = if (isDark) Color(0xFFB9CFDA) else Color(0xFF436273),
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     } else {
         Image(
             bitmap = loaded,

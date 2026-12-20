@@ -14,6 +14,9 @@ import com.ninemoonsmusic.dbmeter.data.update.DownloadPhase
 import com.ninemoonsmusic.dbmeter.data.update.PackageMetadataReader
 import com.ninemoonsmusic.dbmeter.data.update.UpdateCheckResult
 import com.ninemoonsmusic.dbmeter.data.update.UpdateEligibility
+import com.ninemoonsmusic.dbmeter.data.update.UpdateNotificationManager
+import com.ninemoonsmusic.dbmeter.data.update.UpdateNotificationPolicy
+import com.ninemoonsmusic.dbmeter.domain.model.UpdateChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +75,7 @@ data class UpdateUiState(
     val isPrefsLoaded: Boolean = false,
     val installedVersionName: String = BuildConfig.VERSION_NAME,
     val installedVersionCode: Long = BuildConfig.VERSION_CODE.toLong(),
+    val activeUpdateChannel: String = UpdateChannel.fromApiName(BuildConfig.RELEASE_CHANNEL).apiName,
     val isChecking: Boolean = false,
     val isDownloading: Boolean = false,
     val downloadProgressPercent: Int = 0,
@@ -124,6 +128,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { state ->
                     state.copy(
                         isPrefsLoaded = true,
+                        activeUpdateChannel = UpdateChannel.fromApiName(prefs.updateChannel).apiName,
                         shouldShowWhatsNew = if (!state.isPrefsLoaded) isNewVersion else (state.shouldShowWhatsNew || isNewVersion)
                     )
                 }
@@ -146,12 +151,13 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
             if (!checkMutex.tryLock()) return@launch
             try {
                 val installed = PackageMetadataReader.readInstalledMetadata(getApplication())
+                val requestChannel = UpdateChannel.fromApiName(_uiState.value.activeUpdateChannel)
                 _uiState.update {
                     it.copy(
                         installedVersionName = installed.versionName,
                         installedVersionCode = installed.versionCode,
                         isChecking = true,
-                        statusMessage = if (manual) "Checking GitHub releases..." else it.statusMessage
+                        statusMessage = if (manual) "Checking ${requestChannel.displayName} updates..." else it.statusMessage
                     )
                 }
 
@@ -159,8 +165,15 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                     urlStr = AppUpdateService.AUTHORITATIVE_RELEASES_URL,
                     currentVersionCode = installed.versionCode.toInt(),
                     currentVersionName = installed.versionName,
-                    releaseChannel = BuildConfig.RELEASE_CHANNEL
+                    releaseChannel = requestChannel.apiName
                 )
+
+                // Guard against stale responses if the user switched channels mid-request
+                val currentChannelNow = UpdateChannel.fromApiName(_uiState.value.activeUpdateChannel)
+                if (currentChannelNow != requestChannel) {
+                    _uiState.update { it.copy(isChecking = false) }
+                    return@launch
+                }
 
                 val now = System.currentTimeMillis()
                 val dateFormat = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
@@ -172,9 +185,16 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                             installed.versionCode,
                             result.updateInfo.versionCode.toLong()
                         )
-                        if (eligibility == UpdateEligibility.UPDATE_AVAILABLE) {
-                            val statusText = "Update available: v${result.updateInfo.versionName} ($dateStr)"
+                        val channelAllowed = requestChannel.allowsReleaseChannel(result.updateInfo.releaseChannel)
+                        if (eligibility == UpdateEligibility.UPDATE_AVAILABLE && channelAllowed) {
+                            val statusText = "${requestChannel.apiName} update available: v${result.updateInfo.versionName} ($dateStr)"
                             preferencesRepository.updateLastUpdateCheck(now, statusText)
+                            UpdateNotificationManager.showUpdateAvailableNotification(
+                                context = getApplication(),
+                                updateInfo = result.updateInfo,
+                                selectedChannel = requestChannel,
+                                installedVersionCode = installed.versionCode
+                            )
                             _uiState.update {
                                 it.copy(
                                     isChecking = false,
@@ -187,7 +207,8 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                                 )
                             }
                         } else {
-                            val statusText = "Up to date • v${installed.versionName} ($dateStr)"
+                            UpdateNotificationManager.cancelUpdateNotifications(getApplication())
+                            val statusText = "${requestChannel.apiName} • up to date • v${installed.versionName} ($dateStr)"
                             preferencesRepository.updateLastUpdateCheck(now, statusText)
                             _uiState.update {
                                 it.copy(
@@ -200,7 +221,8 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                     is UpdateCheckResult.UpToDate -> {
-                        val statusText = "Up to date • v${installed.versionName} ($dateStr)"
+                        UpdateNotificationManager.cancelUpdateNotifications(getApplication())
+                        val statusText = "${requestChannel.apiName} • up to date • v${installed.versionName} ($dateStr)"
                         preferencesRepository.updateLastUpdateCheck(now, statusText)
                         _uiState.update {
                             it.copy(
@@ -212,19 +234,20 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                     is UpdateCheckResult.NoUpdateAvailable -> {
-                        val statusText = "No update available ($dateStr)"
+                        UpdateNotificationManager.cancelUpdateNotifications(getApplication())
+                        val statusText = "${result.message} ($dateStr)"
                         preferencesRepository.updateLastUpdateCheck(now, statusText)
                         _uiState.update {
                             it.copy(
                                 isChecking = false,
                                 updateAvailable = null,
                                 showUpdateDialog = false,
-                                statusMessage = if (manual) "No update available right now." else statusText
+                                statusMessage = statusText
                             )
                         }
                     }
                     is UpdateCheckResult.Error -> {
-                        val statusText = "Update check: ${result.message} ($dateStr)"
+                        val statusText = "${requestChannel.apiName} update check: ${result.message} ($dateStr)"
                         preferencesRepository.updateLastUpdateCheck(now, statusText)
                         _uiState.update {
                             it.copy(
@@ -240,11 +263,91 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun changeUpdateChannel(channel: String) {
+        val selected = UpdateChannel.fromApiName(channel)
+        val current = _uiState.value
+        val currentChannel = UpdateChannel.fromApiName(current.activeUpdateChannel)
+        if (selected == currentChannel || current.isChecking || current.isDownloading) return
+
+        // Clear any stale update dialog & notification belonging to the previous channel immediately
+        UpdateNotificationManager.cancelUpdateNotifications(getApplication())
+        _uiState.update {
+            it.copy(
+                activeUpdateChannel = selected.apiName,
+                updateAvailable = null,
+                showUpdateDialog = false,
+                verificationStatus = null,
+                downloadPhase = DownloadPhase.IDLE,
+                downloadProgressPercent = 0,
+                statusMessage = "Checking ${selected.displayName} updates..."
+            )
+        }
+        viewModelScope.launch {
+            try {
+                preferencesRepository.updateUpdateChannel(selected.apiName)
+                checkForUpdates(manual = true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        activeUpdateChannel = currentChannel.apiName,
+                        statusMessage = "Could not save the update channel. Try again."
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Rechecks the active persisted channel before acting on an update notification tap.
+     * Rejects stale notifications posted under a previously selected channel.
+     */
+    fun handleUpdateNotificationTap(
+        expectedChannel: String?,
+        releaseChannel: String?,
+        versionCode: Int
+    ): Boolean {
+        val currentChannel = UpdateChannel.fromApiName(_uiState.value.activeUpdateChannel)
+        val allowed = UpdateNotificationPolicy.isTapAllowed(
+            notificationExpectedChannel = expectedChannel,
+            currentSelectedChannel = currentChannel,
+            candidateReleaseChannel = releaseChannel
+        )
+        if (!allowed) {
+            UpdateNotificationManager.cancelUpdateNotifications(getApplication())
+            return false
+        }
+        val currentCandidate = _uiState.value.updateAvailable
+        if (currentCandidate != null &&
+            currentCandidate.versionCode == versionCode &&
+            currentChannel.allowsReleaseChannel(currentCandidate.releaseChannel)
+        ) {
+            _uiState.update { it.copy(showUpdateDialog = true) }
+        } else {
+            checkForUpdates(manual = true)
+        }
+        return true
+    }
+
     /**
      * Downloads the release APK with a single-flight session coordinator and monotonic progress,
      * validates PackageManager identity/versionCode/certificate/checksum, and hands off to PackageInstaller.
      */
     fun downloadAndInstallUpdate(context: Context, updateInfo: AppUpdateInfo) {
+        val activeChannel = UpdateChannel.fromApiName(_uiState.value.activeUpdateChannel)
+        if (!activeChannel.allowsReleaseChannel(updateInfo.releaseChannel)) {
+            UpdateNotificationManager.cancelUpdateNotifications(context)
+            _uiState.update {
+                it.copy(
+                    updateAvailable = null,
+                    showUpdateDialog = false,
+                    downloadPhase = DownloadPhase.FAILED,
+                    statusMessage = "Blocked ${updateInfo.releaseChannel} update while ${activeChannel.displayName} is active."
+                )
+            }
+            return
+        }
         val installed = PackageMetadataReader.readInstalledMetadata(context)
         val eligibility = AppUpdateInfo.evaluateEligibility(installed.versionCode, updateInfo.versionCode.toLong())
         if (eligibility != UpdateEligibility.UPDATE_AVAILABLE) {

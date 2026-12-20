@@ -138,6 +138,52 @@ class SoundNewsTest {
     }
 
     @Test
+    fun relevanceFilter_rejectsGeneralMusicPromotionAndKeepsAcousticResearch() {
+        assertFalse(
+            RssFeedParser.isRelevantSoundResearchStory(
+                "Books, Music and the Old Man on the Porch",
+                "I don't need any more data points in my life; I just want a menu."
+            )
+        )
+        assertFalse(
+            RssFeedParser.isRelevantSoundResearchStory(
+                "Live Music Society Announces 2026 Small Venue Grant Recipients",
+                "The organization will distribute grants to independent music venues."
+            )
+        )
+        assertFalse(
+            RssFeedParser.isRelevantSoundResearchStory(
+                "L-Acoustics Moves into Nissan Stadium",
+                "An audio company installs a new loudspeaker system at a sports venue."
+            )
+        )
+        assertTrue(
+            RssFeedParser.isRelevantSoundResearchStory(
+                "Finding answers through the noise: Analyzing the hum of data centers",
+                "Researchers analyze industrial noise and measure sound levels around data centers."
+            )
+        )
+    }
+
+    @Test
+    fun categoryClassifier_usesWordBoundariesSoYearDoesNotBecomeHearingNews() {
+        val category = RssFeedParser.classifyCategory(
+            headline = "Live Music Society Announces Venue Grant Recipients",
+            summary = "Recipients are selected each year for independent music venues.",
+            fallback = NewsCategory.AUDIO_INNOVATION
+        )
+        assertEquals(NewsCategory.AUDIO_INNOVATION, category)
+        assertEquals(
+            NewsCategory.PUBLIC_HEALTH_EXPOSURE,
+            RssFeedParser.classifyCategory(
+                headline = "Hearing loss research examines long-term exposure",
+                summary = "A study compares reported noise exposure.",
+                fallback = NewsCategory.ACOUSTIC_RESEARCH
+            )
+        )
+    }
+
+    @Test
     fun newsCacheManager_persistsReadsExpiryAndCorruptRecovery() {
         val tempDir = Files.createTempDirectory("news_cache_test").toFile()
         val cacheFile = File(tempDir, "news_cache.json")

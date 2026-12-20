@@ -5,8 +5,9 @@ import com.ninemoonsmusic.dbmeter.data.update.MonotonicProgressTracker
 import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
 import com.ninemoonsmusic.dbmeter.ui.components.OpticInteractionPolicy
 import com.ninemoonsmusic.dbmeter.ui.components.OpticSurfaceStyle
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
-import com.ninemoonsmusic.dbmeter.ui.glass.activeGlassTierNameForApi
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.appGlassQualityForApi
+import io.github.angelomarzocchi.glass.GlassQuality
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.DownloadSessionCoordinator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,20 +24,20 @@ class OpticDesignAndInteractionsTest {
 
     @Test
     fun `optic design tokens expose valid dark light and motion invariants`() {
-        assertTrue(OpticTokens.MotionFastMs in 120..220)
-        assertTrue(OpticTokens.MotionMediumMs in 200..300)
-        assertTrue(OpticTokens.HoldToDeleteDurationMs >= 650L)
-        assertTrue(OpticTokens.SearchDebounceMs in 100L..350L)
-        assertTrue(OpticTokens.DarkShadowAlpha > OpticTokens.LightShadowAlpha)
+        assertTrue(AppGlassTokens.MotionFastMs in 120..220)
+        assertTrue(AppGlassTokens.MotionMediumMs in 200..300)
+        assertTrue(AppGlassTokens.HoldToDeleteDurationMs >= 650L)
+        assertTrue(AppGlassTokens.SearchDebounceMs in 100L..350L)
+        assertTrue(AppGlassTokens.DarkShadowAlpha > AppGlassTokens.LightShadowAlpha)
     }
 
     @Test
     fun `glass tier fallback selection preserves API 24 to 33+ compatibility`() {
-        assertTrue(activeGlassTierNameForApi(24).contains("Multi-Pass Translucent Fallback"))
-        assertTrue(activeGlassTierNameForApi(30).contains("Multi-Pass Translucent Fallback"))
-        assertTrue(activeGlassTierNameForApi(31).contains("RenderEffect Frosted Fallback"))
-        assertTrue(activeGlassTierNameForApi(32).contains("RenderEffect Frosted Fallback"))
-        assertTrue(activeGlassTierNameForApi(33).contains("GPU AGSL Optical Glass"))
+        assertEquals(GlassQuality.Tinted, appGlassQualityForApi(24))
+        assertEquals(GlassQuality.Tinted, appGlassQualityForApi(30))
+        assertEquals(GlassQuality.Frosted, appGlassQualityForApi(31))
+        assertEquals(GlassQuality.Frosted, appGlassQualityForApi(32))
+        assertEquals(GlassQuality.Full, appGlassQualityForApi(33))
     }
 
     @Test
@@ -216,13 +217,13 @@ class OpticDesignAndInteractionsTest {
 
     @Test
     fun `expressive liquid and smoked optic tokens preserve translucent contrast and spring bounds`() {
-        assertTrue(OpticTokens.DarkLiquidTop.alpha in 0.25f..0.60f)
-        assertTrue(OpticTokens.DarkLiquidMid.alpha < OpticTokens.DarkSmokedBottom.alpha)
-        assertTrue(OpticTokens.DarkBorderTop.alpha > OpticTokens.DarkBorderBottom.alpha)
-        assertTrue(OpticTokens.LightBorderTop.alpha > OpticTokens.LightBorderBottom.alpha)
-        assertTrue(OpticTokens.ExpressiveDamping in 0.60f..0.95f)
-        assertTrue(OpticTokens.ExpressiveStiffness in 250f..600f)
-        assertTrue(OpticTokens.PressSpringDamping in 0.50f..0.90f)
+        assertTrue(AppGlassTokens.DarkLiquidTop.alpha in 0.25f..0.60f)
+        assertTrue(AppGlassTokens.DarkLiquidMid.alpha < AppGlassTokens.DarkSmokedBottom.alpha)
+        assertTrue(AppGlassTokens.DarkBorderTop.alpha > AppGlassTokens.DarkBorderBottom.alpha)
+        assertTrue(AppGlassTokens.LightBorderTop.alpha > AppGlassTokens.LightBorderBottom.alpha)
+        assertTrue(AppGlassTokens.ExpressiveDamping in 0.60f..0.95f)
+        assertTrue(AppGlassTokens.ExpressiveStiffness in 250f..600f)
+        assertTrue(AppGlassTokens.PressSpringDamping in 0.50f..0.90f)
         assertEquals(listOf(OpticSurfaceStyle.CLEAR_LIQUID, OpticSurfaceStyle.SMOKED_OPTIC), OpticSurfaceStyle.entries)
         assertFalse(OpticInteractionPolicy.isCopyableDisplayText("-- dB • Ready"))
     }

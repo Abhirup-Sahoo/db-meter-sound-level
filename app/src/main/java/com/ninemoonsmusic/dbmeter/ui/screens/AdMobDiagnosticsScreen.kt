@@ -29,7 +29,7 @@ import com.ninemoonsmusic.dbmeter.data.ads.AdsManager
 import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
 import com.ninemoonsmusic.dbmeter.ui.components.GlassTopBar
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelGreen
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
@@ -72,7 +72,7 @@ fun AdMobDiagnosticsScreen(
         ) {
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = GlassTokens.HeroRadius,
+                cornerRadius = AppGlassTokens.HeroRadius,
                 accentColor = ElectricCyan,
                 backdrop = null
             ) {
@@ -99,7 +99,7 @@ fun AdMobDiagnosticsScreen(
                         onClick = { AdsManager.openAdInspector(context) },
                         isPrimary = true,
                         accentColor = ElectricCyan,
-                        cornerRadius = GlassTokens.ButtonRadius,
+                        cornerRadius = AppGlassTokens.ButtonRadius,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(44.dp)
@@ -120,7 +120,7 @@ fun AdMobDiagnosticsScreen(
 
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = GlassTokens.CardRadius,
+                cornerRadius = AppGlassTokens.CardRadius,
                 accentColor = LevelOrange,
                 backdrop = null
             ) {
@@ -162,7 +162,7 @@ private fun AdFormatDiagnosticCard(diag: AdFormatDiagnostic) {
     }
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = GlassTokens.CardRadius,
+        cornerRadius = AppGlassTokens.CardRadius,
         backdrop = null
     ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

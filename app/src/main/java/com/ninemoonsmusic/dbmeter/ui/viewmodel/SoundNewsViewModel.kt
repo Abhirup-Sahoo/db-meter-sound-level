@@ -51,6 +51,7 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
     val uiState: StateFlow<SoundNewsUiState> = _uiState.asStateFlow()
 
     private var hasInitialized = false
+    private var lastManualRefreshAtMs = 0L
 
     fun ensureLoaded() {
         if (hasInitialized) return
@@ -75,7 +76,12 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun refresh() {
-        if (_uiState.value.isRefreshing || _uiState.value.isLoading) return
+        val current = _uiState.value
+        if (current.isRefreshing || current.isLoading) return
+        val now = System.currentTimeMillis()
+        if (now - lastManualRefreshAtMs < MANUAL_REFRESH_DEBOUNCE_MS) return
+        lastManualRefreshAtMs = now
+        _uiState.update { it.copy(isRefreshing = true) }
         viewModelScope.launch(Dispatchers.IO) {
             fetchInternal(forceRefresh = true)
         }
@@ -117,5 +123,9 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
         val activeNetwork = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(activeNetwork) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private companion object {
+        const val MANUAL_REFRESH_DEBOUNCE_MS = 10_000L
     }
 }

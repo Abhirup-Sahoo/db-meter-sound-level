@@ -36,9 +36,9 @@ No audio recordings are ever saved to disk or transmitted over the network.
 
 | Layer | Technology |
 | :--- | :--- |
-| **Language** | Kotlin `2.0.0` |
-| **UI Framework** | Jetpack Compose (BOM `2024.12.01`) & Material 3 |
-| **Optical Rendering** | Native AGSL `RuntimeShader` (Snell refraction, OKLab glare, Fresnel, dispersion) + `RenderEffect` + Compose Canvas |
+| **Language** | Kotlin `2.4.21` |
+| **UI Framework** | Jetpack Compose (BOM `2026.09.00`) & Material 3 |
+| **Optical Rendering** | [`compose-glass` `2.4.0`](https://github.com/angelomarzocchi/compose-glass) with API-aware quality tiers and recorded sibling backdrops |
 | **Architecture** | Single-Activity MVVM (`StateFlow` + `collectAsStateWithLifecycle`) & Navigation Compose |
 | **Concurrency & Background** | Kotlin Coroutines (`Dispatchers.IO` / `Default`) & AndroidX WorkManager |
 | **Home Screen Widget** | Jetpack Glance (`glance-appwidget` & `glance-material3`) |
@@ -54,13 +54,15 @@ No audio recordings are ever saved to disk or transmitted over the network.
 - **Target Android:** Android `17` (`API 37`)
 - **Project Status:** Active Development (Maintained)
 
-### Progressive Liquid Glass Rendering Tiers
+### compose-glass Quality Tiers
 
 | Android API Level | Rendering Tier | Behaviour |
 | :--- | :--- | :--- |
-| **Android 13+ (`API 33+`)** | GPU AGSL Optical Glass | Native `RuntimeShader` curved-rim Snell refraction, spectral dispersion, OKLab specular glare, Fresnel reflections, and frosted blur (`Regular`, `Clear`, and `Crystal` presets) |
-| **Android 12–12L (`API 31–32`)** | `RenderEffect` Frosted Fallback | Hardware Gaussian blur over sampled backdrop with multi-stop glass tinting |
-| **Android 7–11 (`API 24–30`)** | Lightweight Translucent Glass | Translucent fills, specular sheen highlights, and radial focus glow without costly blur passes |
+| **Android 13+ (`API 33+`)** | Full | AGSL glass material with refraction and edge lighting |
+| **Android 12–12L (`API 31–32`)** | Frosted | Frosted backdrop with flat lighting |
+| **Android 7–11 (`API 24–30`)** | Tinted | Tinted surfaces and flat lighting, without off-screen shader effects |
+
+The library can choose a lower tier on low-memory devices or while battery saver is enabled.
 
 ---
 
@@ -79,7 +81,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 ## Credits & Acknowledgements
 
 - **UI Aesthetic Inspiration:** Clean open-source project presentation inspired by **Pixel Music**.
-- **Optical Glass Rendering:** Native Android optical material system adapted from [`lzq20121022-tech/the-best-liquid-glass`](https://github.com/lzq20121022-tech/the-best-liquid-glass) (**MIT License**) and [`angelomarzocchi/compose-glass`](https://github.com/angelomarzocchi/compose-glass) (**Apache License, Version 2.0**).
+- **Optical Glass Rendering:** Uses the published [`compose-glass` `2.4.0`](https://github.com/angelomarzocchi/compose-glass) artifact under the Apache License, Version 2.0. Its source commit and checksum are recorded in [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md).
 - **Attributions & Dependency Notices:** Maintained in [`NOTICE`](./NOTICE) and [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md).
 
 ---

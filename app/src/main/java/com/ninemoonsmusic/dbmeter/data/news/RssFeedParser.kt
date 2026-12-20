@@ -27,12 +27,22 @@ object RssFeedParser {
     private val NUMERIC_ENTITY_REGEX = Regex("&#(\\d+);")
     private val HEX_ENTITY_REGEX = Regex("&#x([0-9a-fA-F]+);")
 
-    private val BROAD_AGENCY_TOPIC_KEYWORDS = listOf(
-        "noise", "sound", "acoustic", "decibel", "hearing", "tinnitus",
-        "audiology", "auditory", "cochlear", "ultrasound", "ultrasonic", "infrasound",
-        "audio", "soundscape", "ecoacoustic", "sonar", "transducer", "beamforming",
-        "microphone", "loudspeaker", "headphone", "vibration", "quiet area", "earplug"
+    private val DIRECT_SOUND_RESEARCH_TOPIC = Regex(
+        "\\b(?:noise pollution|environmental noise|noise exposure|decibels?|dba|dbspl|hearing loss|hearing protection|tinnitus|audiology|auditory|cochlear|ultrasound|ultrasonic|infrasound|soundscape|ecoacoustic|sonar|sound pressure|occupational noise|traffic noise|aircraft noise)\\b",
+        RegexOption.IGNORE_CASE
     )
+    private val ACOUSTIC_TOPIC = Regex("\\bacoustics?\\b", RegexOption.IGNORE_CASE)
+    private val NOISE_TOPIC = Regex("\\b(?:noise|hum|vibration)\\b", RegexOption.IGNORE_CASE)
+    private val RESEARCH_CUE = Regex(
+        "\\b(?:research|study|studies|scientists?|researchers?|measured|measuring|monitoring|analysis|analy[sz](?:e|es|ing|ed|is)|findings?|evidence|experiment|exposure|health|impact|reduction|reduce|mitigation|mapping|survey|data centers?|datacentres?|industrial|traffic|aircraft)\\b",
+        RegexOption.IGNORE_CASE
+    )
+    private val NOISE_CATEGORY = Regex("\\b(?:noise pollution|urban noise|traffic noise|aircraft noise|city noise|quiet area)\\b")
+    private val GOVERNMENT_CATEGORY = Regex("\\b(?:eea|who|cdc|niosh|regulation|guideline|directive|assessment|policy|report)\\b")
+    private val HEALTH_CATEGORY = Regex("\\b(?:hearing|tinnitus|ear|auditory|cochlear|health exposure|decibel exposure)\\b")
+    private val AUDIO_INNOVATION_CATEGORY = Regex("\\b(?:speaker|microphone|codec|dsp|spatial audio|headphones|mixing|immersive|console)\\b")
+    private val SOUND_TECH_CATEGORY = Regex("\\b(?:sensor|sonar|metamaterial|transducer|beamforming|ultrasound|device|technology)\\b")
+    private val ENVIRONMENT_CATEGORY = Regex("\\b(?:ocean|wildlife|ecoacoustic|birdsong|marine|environmental sound|soundscape)\\b")
 
     private val TRACKING_QUERY_PARAMS = setOf(
         "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
@@ -122,7 +132,7 @@ object RssFeedParser {
             .takeIf { it.isNotBlank() && !it.equals(headline, ignoreCase = true) }
         val summary = cleanPreview ?: DEFAULT_PREVIEW_FALLBACK
 
-        if (source.requiresTopicFilter && !matchesSoundOrHealthTopic(headline, cleanPreview.orEmpty())) {
+        if (!isRelevantSoundResearchStory(headline, cleanPreview.orEmpty())) {
             return null
         }
 
@@ -171,7 +181,7 @@ object RssFeedParser {
             .takeIf { it.isNotBlank() && !it.equals(headline, ignoreCase = true) }
         val summary = cleanPreview ?: DEFAULT_PREVIEW_FALLBACK
 
-        if (source.requiresTopicFilter && !matchesSoundOrHealthTopic(headline, cleanPreview.orEmpty())) {
+        if (!isRelevantSoundResearchStory(headline, cleanPreview.orEmpty())) {
             return null
         }
 
@@ -318,18 +328,12 @@ object RssFeedParser {
     ): NewsCategory {
         val text = "$headline $summary".lowercase(Locale.US)
         return when {
-            listOf("noise pollution", "urban noise", "traffic noise", "aircraft noise", "city noise", "quiet area")
-                .any { text.contains(it) } -> NewsCategory.GLOBAL_NOISE_POLLUTION
-            listOf("eea", "who ", "cdc", "niosh", "regulation", "guideline", "directive", "assessment", "policy", "report")
-                .any { text.contains(it) } -> NewsCategory.GOVERNMENT_REPORTS
-            listOf("hearing", "tinnitus", "ear", "auditory", "cochlear", "health exposure", "decibel exposure")
-                .any { text.contains(it) } -> NewsCategory.PUBLIC_HEALTH_EXPOSURE
-            listOf("speaker", "microphone", "codec", "dsp", "spatial audio", "headphones", "mixing", "immersive", "console")
-                .any { text.contains(it) } -> NewsCategory.AUDIO_INNOVATION
-            listOf("sensor", "sonar", "metamaterial", "transducer", "beamforming", "ultrasound", "device", "technology")
-                .any { text.contains(it) } -> NewsCategory.SOUND_TECHNOLOGY
-            listOf("ocean", "wildlife", "ecoacoustic", "birdsong", "marine", "environmental sound", "soundscape")
-                .any { text.contains(it) } -> NewsCategory.ENVIRONMENTAL_SOUND
+            NOISE_CATEGORY.containsMatchIn(text) -> NewsCategory.GLOBAL_NOISE_POLLUTION
+            GOVERNMENT_CATEGORY.containsMatchIn(text) -> NewsCategory.GOVERNMENT_REPORTS
+            HEALTH_CATEGORY.containsMatchIn(text) -> NewsCategory.PUBLIC_HEALTH_EXPOSURE
+            AUDIO_INNOVATION_CATEGORY.containsMatchIn(text) -> NewsCategory.AUDIO_INNOVATION
+            SOUND_TECH_CATEGORY.containsMatchIn(text) -> NewsCategory.SOUND_TECHNOLOGY
+            ENVIRONMENT_CATEGORY.containsMatchIn(text) -> NewsCategory.ENVIRONMENTAL_SOUND
             else -> fallback
         }
     }
@@ -348,9 +352,13 @@ object RssFeedParser {
         )
     }
 
-    private fun matchesSoundOrHealthTopic(headline: String, summary: String): Boolean {
-        val text = "$headline $summary".lowercase(Locale.US)
-        return BROAD_AGENCY_TOPIC_KEYWORDS.any { text.contains(it) }
+    fun isRelevantSoundResearchStory(headline: String, summary: String): Boolean {
+        val text = "$headline $summary"
+        return DIRECT_SOUND_RESEARCH_TOPIC.containsMatchIn(text) ||
+            (ACOUSTIC_TOPIC.containsMatchIn(text) && RESEARCH_CUE.containsMatchIn(text)) ||
+            (NOISE_TOPIC.containsMatchIn(text) && RESEARCH_CUE.containsMatchIn(text) &&
+                Regex("\\b(?:sound|acoustic|noise|hum|vibration|level|decibel|environmental)\\b", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(text))
     }
 
     private fun stableArticleId(canonicalUrl: String): String {

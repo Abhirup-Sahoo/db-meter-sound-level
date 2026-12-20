@@ -30,7 +30,7 @@ import com.ninemoonsmusic.dbmeter.data.ads.AdsManager
 import com.ninemoonsmusic.dbmeter.ui.components.GlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.GlassCard
 import com.ninemoonsmusic.dbmeter.ui.components.GlassTopBar
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 
 @Composable
@@ -61,7 +61,7 @@ fun PrivacyPolicyScreen(
         // Hero Card
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            cornerRadius = GlassTokens.HeroRadius,
+            cornerRadius = AppGlassTokens.HeroRadius,
             accentColor = ElectricCyan
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -145,7 +145,7 @@ fun PrivacyPolicyScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                cornerRadius = GlassTokens.ButtonRadius
+                cornerRadius = AppGlassTokens.ButtonRadius
             ) {
                 Text(
                     text = "MANAGE AD PRIVACY CHOICES",
@@ -166,7 +166,7 @@ fun PrivacyPolicyScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            cornerRadius = GlassTokens.ButtonRadius
+            cornerRadius = AppGlassTokens.ButtonRadius
         ) {
             Text(
                 text = "RETURN TO APP",
@@ -191,7 +191,7 @@ private fun PrivacyPointLiquidCard(
 ) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = GlassTokens.CardRadius
+        cornerRadius = AppGlassTokens.CardRadius
     ) {
         Row(
             verticalAlignment = Alignment.Top,

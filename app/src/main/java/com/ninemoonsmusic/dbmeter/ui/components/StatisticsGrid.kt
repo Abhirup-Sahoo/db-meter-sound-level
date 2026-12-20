@@ -27,16 +27,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.MintGreen
 import com.ninemoonsmusic.dbmeter.ui.theme.WarmAmber
 import java.util.Locale
 
 /**
- * Native Optical `CLEAR` Liquid Glass Telemetry Matrix (`MIN | AVG | MAX`) with Liquid Copy support.
+ * Glass backed telemetry matrix (`MIN | AVG | MAX`) with copy support.
  */
 @Composable
 fun StatisticsGrid(
@@ -50,7 +50,7 @@ fun StatisticsGrid(
     val (copyController, localCopyMessage) = rememberLiquidCopyFeedback()
     val dividerColor = if (isDark) Color(0x28FFFFFF) else Color(0x240F172A)
     val minColor = MintGreen
-    val avgColor = if (isDark) ElectricCyan else NativeLiquidGlassTokens.LightCyanAccent
+    val avgColor = if (isDark) ElectricCyan else AppGlassTokens.LightCyanAccent
     val maxColor = WarmAmber
 
     fun handleCopy(label: String, value: Float) {
@@ -66,10 +66,10 @@ fun StatisticsGrid(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        NativeLiquidGlassCard(
+        AppGlassCard(
             modifier = Modifier.fillMaxWidth(),
-            preset = NativeLiquidGlassPreset.CLEAR,
-            cornerRadius = NativeLiquidGlassTokens.CardCornerRadius,
+            preset = AppGlassPreset.CLEAR,
+            cornerRadius = AppGlassTokens.CardCornerRadius,
             accentColor = avgColor,
             useLiveBackdrop = true
         ) {
@@ -178,7 +178,7 @@ private fun NativeStatCell(
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp
             ),
-            color = NativeLiquidGlassTokens.primaryInk(dark),
+            color = AppGlassTokens.primaryInk(dark),
             maxLines = 1
         )
         Text(
@@ -187,7 +187,7 @@ private fun NativeStatCell(
                 fontWeight = FontWeight.Medium,
                 fontSize = 10.sp
             ),
-            color = NativeLiquidGlassTokens.secondaryInk(dark)
+            color = AppGlassTokens.secondaryInk(dark)
         )
     }
 }

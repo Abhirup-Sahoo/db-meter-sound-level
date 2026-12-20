@@ -3,7 +3,6 @@ import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -53,7 +52,7 @@ android {
         applicationId = "com.ninemoonsmusic.dbmeter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 21
+        versionCode = 22
         versionName = "1.4.9"
 
         buildConfigField("String", "RELEASE_CHANNEL", "\"Release\"")
@@ -131,10 +130,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -155,9 +150,12 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
+
+    implementation("com.github.angelomarzocchi:compose-glass:2.4.0")
+    implementation("com.google.guava:guava:33.7.2-android")
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
@@ -189,48 +187,9 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-tasks.register<JavaExec>("runUnitTests") {
-    dependsOn("compileDebugUnitTestKotlin", "compileDebugKotlin")
-    mainClass.set("org.junit.runner.JUnitCore")
-    args(
-        "com.ninemoonsmusic.dbmeter.AudioProcessingEngineTest",
-        "com.ninemoonsmusic.dbmeter.AlertDetectorTest",
-        "com.ninemoonsmusic.dbmeter.SoundHistoryRepositoryTest",
-        "com.ninemoonsmusic.dbmeter.SavedSessionSerializationTest",
-        "com.ninemoonsmusic.dbmeter.AppUpdateInfoTest",
-        "com.ninemoonsmusic.dbmeter.VersionTrackingTest",
-        "com.ninemoonsmusic.dbmeter.GlassRenderingTest",
-        "com.ninemoonsmusic.dbmeter.SecurityAndUpdateServiceTest",
-        "com.ninemoonsmusic.dbmeter.UpdaterHardeningTest",
-        "com.ninemoonsmusic.dbmeter.NoiseAnalyticsCalculatorTest",
-        "com.ninemoonsmusic.dbmeter.FrequencyAnalyzerTest",
-        "com.ninemoonsmusic.dbmeter.WeightingFilterTest",
-        "com.ninemoonsmusic.dbmeter.CsvAndPdfExportTest",
-        "com.ninemoonsmusic.dbmeter.WidgetStateAndMigrationTest",
-        "com.ninemoonsmusic.dbmeter.AdMobPolicyTest",
-        "com.ninemoonsmusic.dbmeter.StartupIntroTest",
-        "com.ninemoonsmusic.dbmeter.SoundNewsTest",
-        "com.ninemoonsmusic.dbmeter.GlobalSoundNewsNotificationTest",
-        "com.ninemoonsmusic.dbmeter.OpticDesignAndInteractionsTest",
-        "com.ninemoonsmusic.dbmeter.NativeLiquidGlassTest"
-    )
-    classpath = files(
-        project.configurations.getByName("debugUnitTestRuntimeClasspath").incoming.artifactView {
-            attributes {
-                attribute(org.gradle.api.attributes.Attribute.of("artifactType", String::class.java), "android-classes-jar")
-            }
-        }.files,
-        android.bootClasspath,
-        project.layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes"),
-        project.layout.buildDirectory.dir("tmp/kotlin-classes/debug"),
-        project.layout.buildDirectory.dir("tmp/kotlin-classes/debugUnitTest")
-    )
-}
-
-tasks.withType<Test>().configureEach {
-    dependsOn("runUnitTests")
-    // Due to Windows non-ASCII en-dash in directory path, Gradle test worker argfiles fail with ClassNotFoundException
-    // We delegate unit test execution to runUnitTests which executes cleanly via JavaExec
-    enabled = false
+tasks.register("runUnitTests") {
+    group = "verification"
+    description = "Runs the app's debug JVM unit tests."
+    dependsOn("testDebugUnitTest")
 }
 

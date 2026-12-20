@@ -220,6 +220,19 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         publishWidgetSnapshot(forceImmediate = true)
     }
 
+    fun stopMeasuring() {
+        val meterState = _uiState.value.meterState
+        if (meterState != AudioMeterState.RUNNING && meterState != AudioMeterState.PAUSED) return
+        if (meterState == AudioMeterState.RUNNING) {
+            val now = SystemClock.elapsedRealtime()
+            accumulatedDurationSeconds += (now - lastResumeTimeMs).coerceAtLeast(0L) / 1000L
+        }
+        lastResumeTimeMs = 0L
+        audioManager.stop()
+        analyticsRepository.publishLatestSummary()
+        publishWidgetSnapshot(forceImmediate = true)
+    }
+
     fun resetStatistics() {
         audioManager.stop()
         minDbSession = Float.MAX_VALUE

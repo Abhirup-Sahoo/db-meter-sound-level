@@ -1,26 +1,15 @@
 dB Meter – Sound Level
 Nine Moons Music (com.ninemoonsmusic.dbmeter)
 
-This project includes adapted optical glass algorithms, presets, and rendering components
-derived from the following open-source repositories:
+This application includes the published compose-glass 2.4.0 artifact:
+https://github.com/angelomarzocchi/compose-glass
 
-1. the-best-liquid-glass
-Repository: https://github.com/lzq20121022-tech/the-best-liquid-glass
-Copyright (c) 2026 lzq20121022-tech
-License: MIT License
-Adaptations: Adapted into `com.ninemoonsmusic.dbmeter.ui.liquidglass` (`NativeLiquidGlassTokens.kt`,
-`NativeLiquidGlassShaders.kt`, `NativeLiquidGlassEngine.kt`, `NativeLiquidGlassComponents.kt`)
-with native Jetpack Compose APIs, Android 13+ AGSL RuntimeShader Snell refraction, Gaussian
-spectral dispersion, Fresnel rim reflection, Regular / Clear / Crystal optical presets, and
-API 24+ progressive fallbacks.
-
-2. compose-glass
-Repository: https://github.com/angelomarzocchi/compose-glass
-Author / Maintainer: angelomarzocchi (https://github.com/angelomarzocchi)
+Artifact: com.github.angelomarzocchi:compose-glass:2.4.0
+Pinned source commit: a28516212fd1ee8c410f16a834bc869299637c8e
 License: Apache License, Version 2.0
-Modifications: Adapted into `com.ninemoonsmusic.dbmeter.ui.glass` with progressive
-fallback tiers (API 31–32 RenderEffect frosted blur and API 24–30 translucent
-multi-pass glass), theme tinting, and conditional GraphicsLayer allocation.
 
-Complete license texts and third-party dependency attributions are provided in
-THIRD_PARTY_LICENSES.md.
+The application uses the library through its public Compose API. App-owned integration
+wrappers, theme tokens, layout and ambient backdrop code are maintained in this project.
+No upstream renderer or shader source is copied into the application source tree.
+
+The complete Apache License 2.0 text is included in THIRD_PARTY_LICENSES.md.

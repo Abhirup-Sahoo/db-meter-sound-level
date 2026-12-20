@@ -58,13 +58,11 @@ import com.ninemoonsmusic.dbmeter.data.news.NewsNotificationPolicy
 import com.ninemoonsmusic.dbmeter.domain.model.UserPreferences
 import com.ninemoonsmusic.dbmeter.domain.news.NewsArticle
 import com.ninemoonsmusic.dbmeter.ui.components.*
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassMaterial
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassSurface
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelGreen
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
@@ -152,9 +150,9 @@ fun MeterScreen(
         val activeWeightCode = userPrefs.weightingMode.code
         val activeCalOffset = userPrefs.calibrationOffset
         val dividerCol = if (dark) Color(0x28FFFFFF) else Color(0x220F172A)
-        NativeLiquidGlassCard(
-            preset = NativeLiquidGlassPreset.REGULAR,
-            cornerRadius = NativeLiquidGlassTokens.ControlCornerRadius,
+        AppGlassCard(
+            preset = AppGlassPreset.REGULAR,
+            cornerRadius = AppGlassTokens.ControlCornerRadius,
             accentColor = ElectricCyan,
             useLiveBackdrop = true,
             modifier = Modifier.fillMaxWidth()
@@ -413,7 +411,7 @@ private fun MeterHeroAndControlsSection(
             }
 
             GlassButton(
-                onClick = { viewModel.pauseMeasuring() },
+                onClick = { viewModel.stopMeasuring() },
                 enabled = isRunning,
                 isPrimary = false,
                 modifier = Modifier

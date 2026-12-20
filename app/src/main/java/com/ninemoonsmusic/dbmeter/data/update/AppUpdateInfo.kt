@@ -317,8 +317,7 @@ data class AppUpdateInfo(
                 return GitHubReleasesParseResult.NoCompatibleRelease("No published releases available yet.")
             }
 
-            val allowPrereleases = releaseChannel.equals("Beta", ignoreCase = true) ||
-                releaseChannel.equals("Prerelease", ignoreCase = true)
+            val allowPrereleases = releaseChannel.equals("Beta", ignoreCase = true)
 
             val compatibleWithApk = mutableListOf<Pair<SemanticVersion, AppUpdateInfo>>()
             var highestSeenWithoutApk: SemanticVersion? = null
@@ -328,7 +327,10 @@ data class AppUpdateInfo(
                 val rel = array.optJSONObject(i) ?: continue
                 if (rel.optBoolean("draft", false)) continue
 
-                val isPrerelease = rel.optBoolean("prerelease", false)
+                // GitHub's release API supplies this field. Require it so a missing or malformed
+                // flag can never let an unclassified prerelease leak into the stable channel.
+                if (!rel.has("prerelease")) continue
+                val isPrerelease = rel.optBoolean("prerelease", true)
                 if (isPrerelease && !allowPrereleases) {
                     continue
                 }
@@ -392,6 +394,13 @@ data class AppUpdateInfo(
             }!!
 
             val bestInfo = best.second
+            if (!allowPrereleases && bestInfo.hasExplicitVersionCode &&
+                bestInfo.versionCode < currentVersionCode
+            ) {
+                return GitHubReleasesParseResult.NoCompatibleRelease(
+                    "The latest stable release is Build ${bestInfo.versionCode}, below your installed Build $currentVersionCode. Android blocks APK downgrades. To return to stable now, export or back up your data, uninstall this app, then install the stable APK; uninstalling clears app data. Otherwise, wait for a stable build at least as new as the one installed."
+                )
+            }
             return if (bestInfo.isNewerThan(currentVersionCode, currentVersionName)) {
                 GitHubReleasesParseResult.UpdateAvailable(bestInfo)
             } else {

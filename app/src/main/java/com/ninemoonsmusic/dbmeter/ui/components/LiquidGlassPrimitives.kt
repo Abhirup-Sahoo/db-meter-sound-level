@@ -9,28 +9,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeGlassTabItem
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassButton
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassIconButton
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTabBar
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTabItem
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassButton
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassIconButton
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTabBar
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 
 @Composable
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER")
-    shape: Shape = RoundedCornerShape(NativeLiquidGlassTokens.CardCornerRadius),
-    cornerRadius: Dp = NativeLiquidGlassTokens.CardCornerRadius,
+    shape: Shape = RoundedCornerShape(AppGlassTokens.CardCornerRadius),
+    cornerRadius: Dp = AppGlassTokens.CardCornerRadius,
     accentColor: Color? = null,
     useLiveBackdrop: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
-    NativeLiquidGlassCard(
+    AppGlassCard(
         modifier = modifier,
-        preset = NativeLiquidGlassPreset.CLEAR,
+        preset = AppGlassPreset.CLEAR,
         cornerRadius = cornerRadius,
         accentColor = accentColor,
         useLiveBackdrop = useLiveBackdrop,
@@ -46,11 +46,11 @@ fun LiquidGlassButton(
     isPrimary: Boolean = true,
     accentColor: Color = ElectricCyan,
     @Suppress("UNUSED_PARAMETER")
-    shape: Shape = RoundedCornerShape(NativeLiquidGlassTokens.ControlCornerRadius),
-    cornerRadius: Dp = NativeLiquidGlassTokens.ControlCornerRadius,
+    shape: Shape = RoundedCornerShape(AppGlassTokens.ControlCornerRadius),
+    cornerRadius: Dp = AppGlassTokens.ControlCornerRadius,
     content: @Composable RowScope.() -> Unit
 ) {
-    NativeLiquidGlassButton(
+    AppGlassButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
@@ -68,11 +68,11 @@ fun LiquidGlassIconButton(
     enabled: Boolean = true,
     accentColor: Color = ElectricCyan,
     @Suppress("UNUSED_PARAMETER")
-    shape: Shape = RoundedCornerShape(NativeLiquidGlassTokens.ControlCornerRadius),
-    cornerRadius: Dp = NativeLiquidGlassTokens.ControlCornerRadius,
+    shape: Shape = RoundedCornerShape(AppGlassTokens.ControlCornerRadius),
+    cornerRadius: Dp = AppGlassTokens.ControlCornerRadius,
     content: @Composable () -> Unit
 ) {
-    NativeLiquidGlassIconButton(
+    AppGlassIconButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
@@ -91,13 +91,13 @@ fun <T> LiquidGlassSegmentedControl(
     itemLabel: (T) -> String
 ) {
     val tabs = remember(items) {
-        items.map { item -> NativeGlassTabItem(id = item, label = itemLabel(item)) }
+        items.map { item -> AppGlassTabItem(id = item, label = itemLabel(item)) }
     }
-    NativeLiquidGlassTabBar(
+    AppGlassTabBar(
         items = tabs,
         selectedId = selectedItem,
         onSelect = onItemSelected,
         modifier = modifier,
-        height = NativeLiquidGlassTokens.TabBarHeight
+        height = AppGlassTokens.TabBarHeight
     )
 }

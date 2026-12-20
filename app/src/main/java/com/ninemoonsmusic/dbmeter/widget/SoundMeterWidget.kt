@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -73,6 +74,7 @@ private fun SoundMeterWidgetContent(
     state: SoundWidgetState,
     tier: WidgetSizeTier
 ) {
+    val locale = LocalLocale.current.platformLocale
     val openMeterIntent = Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         putExtra(SoundWidgetContract.EXTRA_WIDGET_ACTION, SoundWidgetContract.ACTION_OPEN_METER)
@@ -107,7 +109,7 @@ private fun SoundMeterWidgetContent(
         else -> state.categoryTitle
     }
     val timestampLabel = if (state.lastUpdatedMs > 0L && !state.hideMeasurements) {
-        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(state.lastUpdatedMs))
+        SimpleDateFormat("HH:mm", locale).format(Date(state.lastUpdatedMs))
     } else if (state.hideMeasurements) {
         "Readings masked"
     } else {

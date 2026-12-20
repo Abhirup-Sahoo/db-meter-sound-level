@@ -27,10 +27,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.ninemoonsmusic.dbmeter.data.update.AppUpdateInfo
 import com.ninemoonsmusic.dbmeter.data.update.DownloadPhase
 import com.ninemoonsmusic.dbmeter.data.update.UpdateEligibility
+import com.ninemoonsmusic.dbmeter.domain.model.UpdateChannel
 import com.ninemoonsmusic.dbmeter.ui.glass.LocalAmbientGlassBackdrop
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
 import com.ninemoonsmusic.dbmeter.ui.theme.CoralRed
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelGreen
@@ -41,6 +42,7 @@ import java.util.Locale
 fun AppUpdateDialog(
     updateInfo: AppUpdateInfo,
     installedVersionCode: Long = 0L,
+    activeUpdateChannel: String = updateInfo.releaseChannel,
     isDownloading: Boolean = false,
     downloadProgressPercent: Int = 0,
     downloadPhase: DownloadPhase = DownloadPhase.IDLE,
@@ -60,6 +62,12 @@ fun AppUpdateDialog(
         UpdateEligibility.UPDATE_AVAILABLE
     }
     val canOfferInstall = eligibility == UpdateEligibility.UPDATE_AVAILABLE && updateInfo.downloadUrl.isNotBlank()
+    val activeChannelLabel = UpdateChannel.fromApiName(activeUpdateChannel).displayName
+    val updateTypeLabel = if (updateInfo.releaseChannel.equals("Beta", ignoreCase = true)) {
+        "Beta prerelease"
+    } else {
+        "Stable release"
+    }
 
     Dialog(
         onDismissRequest = {
@@ -80,8 +88,8 @@ fun AppUpdateDialog(
                     .wrapContentHeight(),
                 contentAlignment = Alignment.Center
             ) {
-                NativeLiquidGlassCard(
-                    preset = NativeLiquidGlassPreset.REGULAR,
+                AppGlassCard(
+                    preset = AppGlassPreset.REGULAR,
                     cornerRadius = 26.dp,
                     accentColor = if (updateInfo.isMandatory) CoralRed else ElectricCyan,
                     useLiveBackdrop = false,
@@ -117,7 +125,7 @@ fun AppUpdateDialog(
 
                             Spacer(modifier = Modifier.width(12.dp))
 
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (updateInfo.isMandatory) "Mandatory Update" else "Update Available",
                                     style = MaterialTheme.typography.titleMedium.copy(
@@ -128,9 +136,19 @@ fun AppUpdateDialog(
                                 )
                                 val buildBadge = if (updateInfo.versionCode > 0) " (Build ${updateInfo.versionCode})" else ""
                                 Text(
-                                    text = "Version ${updateInfo.versionName}$buildBadge • ${updateInfo.releaseChannel}",
+                                    text = "Version ${updateInfo.versionName}$buildBadge",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (updateInfo.isMandatory) CoralRed else ElectricCyan
+                                )
+                                Text(
+                                    text = "Active channel: $activeChannelLabel",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = updateTypeLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (updateInfo.releaseChannel.equals("Beta", ignoreCase = true)) WarmAmber else LevelGreen
                                 )
                             }
                         }
@@ -384,7 +402,7 @@ fun AppUpdateDialog(
                                     onClick = onCancelDownload,
                                     isPrimary = false,
                                     isDestructive = true,
-                                    cornerRadius = OpticTokens.ButtonRadius,
+                                    cornerRadius = AppGlassTokens.ButtonRadius,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -399,7 +417,7 @@ fun AppUpdateDialog(
                                     onClick = onDismiss,
                                     enabled = !isDownloading,
                                     isPrimary = false,
-                                    cornerRadius = OpticTokens.ButtonRadius,
+                                    cornerRadius = AppGlassTokens.ButtonRadius,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -420,7 +438,7 @@ fun AppUpdateDialog(
                                     enabled = !isDownloading,
                                     isPrimary = true,
                                     accentColor = if (updateInfo.isMandatory) CoralRed else ElectricCyan,
-                                    cornerRadius = OpticTokens.ButtonRadius,
+                                    cornerRadius = AppGlassTokens.ButtonRadius,
                                     modifier = Modifier
                                         .weight(if (updateInfo.isMandatory && !isDownloading) 1f else 1.2f)
                                         .height(48.dp)

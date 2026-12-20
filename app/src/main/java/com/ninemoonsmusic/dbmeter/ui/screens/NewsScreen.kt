@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +36,7 @@ import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +70,7 @@ import com.ninemoonsmusic.dbmeter.ui.components.OpticSurfaceStyle
 import com.ninemoonsmusic.dbmeter.ui.components.SmokedOpticSurface
 import com.ninemoonsmusic.dbmeter.ui.components.expressivePressScale
 import com.ninemoonsmusic.dbmeter.ui.components.liquidEntrance
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
@@ -95,7 +99,7 @@ fun NewsScreen(
     val uiState by newsViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val isDark = isAppDarkTheme()
-    val accent = if (isDark) OpticTokens.DarkTealPrimary else OpticTokens.LightTealPrimary
+    val accent = if (isDark) AppGlassTokens.DarkTealPrimary else AppGlassTokens.LightTealPrimary
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var debouncedQuery by rememberSaveable { mutableStateOf("") }
@@ -104,7 +108,7 @@ fun NewsScreen(
         if (searchQuery.isBlank()) {
             debouncedQuery = ""
         } else {
-            delay(OpticTokens.SearchDebounceMs)
+            delay(AppGlassTokens.SearchDebounceMs)
             debouncedQuery = searchQuery.trim()
         }
     }
@@ -178,7 +182,7 @@ fun NewsScreen(
             }
         )
 
-        if (uiState.isOffline || uiState.fromCache) {
+        if ((uiState.isOffline || uiState.fromCache) && displayedArticles.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -207,24 +211,15 @@ fun NewsScreen(
                         )
                         Text(
                             text = if (uiState.isOffline) {
-                                "Offline mode • Showing verified cached dispatches"
+                                "Offline • Showing saved sound research"
                             } else {
-                                "Loaded from local cache • Tap refresh for latest feeds"
+                                "Saved copy • Cached sound research"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "Retry",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accent,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { newsViewModel.refresh() }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -283,7 +278,7 @@ fun NewsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     LiquidGlassSurface(
-                        cornerRadius = OpticTokens.ExpressiveHeroRadius,
+                        cornerRadius = AppGlassTokens.ExpressiveHeroRadius,
                         accentColor = accent,
                         dark = isDark,
                         modifier = Modifier.fillMaxWidth()
@@ -321,7 +316,7 @@ fun NewsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     LiquidGlassSurface(
-                        cornerRadius = OpticTokens.ExpressiveHeroRadius,
+                        cornerRadius = AppGlassTokens.ExpressiveHeroRadius,
                         accentColor = if (isSearching) accent else LevelOrange,
                         dark = isDark,
                         modifier = Modifier.fillMaxWidth()
@@ -380,7 +375,12 @@ fun NewsScreen(
             else -> {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 128.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     if (featured != null) {
@@ -567,7 +567,7 @@ private fun FeaturedArticleCard(
                 indication = null,
                 onClick = onReadArticle
             ),
-        cornerRadius = OpticTokens.ExpressiveHeroRadius,
+        cornerRadius = AppGlassTokens.ExpressiveHeroRadius,
         accentColor = accent,
         style = OpticSurfaceStyle.CLEAR_LIQUID,
         pressedHighlight = isPressed,
@@ -575,16 +575,15 @@ private fun FeaturedArticleCard(
         dark = isDark
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            if (!article.thumbnailUrl.isNullOrBlank()) {
-                NewsThumbnailImage(
-                    thumbnailUrl = article.thumbnailUrl,
-                    contentDescription = article.headline,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                )
-            }
+            NewsThumbnailImage(
+                thumbnailUrl = article.thumbnailUrl,
+                contentDescription = article.headline,
+                fallbackLabel = article.category.displayName,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+            )
 
             Column(
                 modifier = Modifier
@@ -702,40 +701,24 @@ private fun LatestNewsCarouselCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard(
+    com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard(
         modifier = Modifier.width(248.dp),
-        preset = com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset.CLEAR,
+        preset = com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset.CLEAR,
         cornerRadius = 20.dp,
         accentColor = accent,
         useLiveBackdrop = true,
         onClick = onClick
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            if (!article.thumbnailUrl.isNullOrBlank()) {
-                NewsThumbnailImage(
-                    thumbnailUrl = article.thumbnailUrl,
-                    contentDescription = article.headline,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 10f)
-                        .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(84.dp)
-                        .background(accent.copy(alpha = if (isDark) 0.14f else 0.08f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Public,
-                        contentDescription = null,
-                        tint = accent.copy(alpha = 0.72f),
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
+            NewsThumbnailImage(
+                thumbnailUrl = article.thumbnailUrl,
+                contentDescription = article.headline,
+                fallbackLabel = article.category.displayName,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 10f)
+                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            )
 
             Column(
                 modifier = Modifier
@@ -786,7 +769,7 @@ private fun NewsArticleListCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    LiquidGlassSurface(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .expressivePressScale(isPressed = isPressed, pressedScale = 0.985f)
@@ -795,12 +778,10 @@ private fun NewsArticleListCard(
                 indication = null,
                 onClick = onClick
             ),
-        cornerRadius = OpticTokens.SurfaceRadius,
-        accentColor = null,
-        style = OpticSurfaceStyle.CLEAR_LIQUID,
-        pressedHighlight = isPressed,
-        elevation = 0.dp,
-        dark = isDark
+        shape = RoundedCornerShape(AppGlassTokens.SurfaceRadius),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.56f else 0.78f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
@@ -850,31 +831,14 @@ private fun NewsArticleListCard(
                 )
             }
 
-            if (!article.thumbnailUrl.isNullOrBlank()) {
-                NewsThumbnailImage(
-                    thumbnailUrl = article.thumbnailUrl,
-                    contentDescription = article.headline,
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                )
-            } else {
-                SmokedOpticSurface(
-                    modifier = Modifier.size(64.dp),
-                    cornerRadius = 14.dp,
-                    accentColor = accent,
-                    elevation = 2.dp,
-                    contentAlignment = Alignment.Center,
-                    dark = isDark
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Public,
-                        contentDescription = null,
-                        tint = accent.copy(alpha = 0.8f),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
+            NewsThumbnailImage(
+                thumbnailUrl = article.thumbnailUrl,
+                contentDescription = article.headline,
+                fallbackLabel = article.category.displayName,
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(14.dp))
+            )
         }
     }
 }

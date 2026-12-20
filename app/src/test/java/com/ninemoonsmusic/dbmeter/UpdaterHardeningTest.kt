@@ -165,6 +165,39 @@ class UpdaterHardeningTest {
     }
 
     @Test
+    fun stableChannelRequiresExplicitStableFlag_andDoesNotOfferDowngrade() {
+        val unclassifiedRelease = """
+            [{
+              "tag_name":"v1.5.0",
+              "draft":false,
+              "assets":[{"name":"app.apk","size":1000,"browser_download_url":"https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/download/v1.5.0/app.apk"}]
+            }]
+        """.trimIndent()
+        val unclassified = AppUpdateInfo.fromGitHubReleasesJson(unclassifiedRelease, "Release", 21, "1.4.9")
+        assertTrue(unclassified is GitHubReleasesParseResult.NoCompatibleRelease)
+
+        val olderStableRelease = """
+            [{
+              "tag_name":"v1.4.9",
+              "name":"dB Meter 1.4.9 (Build 21)",
+              "draft":false,
+              "prerelease":false,
+              "published_at":"2026-12-17T14:08:02Z",
+              "body":"versionCode: 21",
+              "assets":[{"name":"dB-Meter-v1.4.9-Release.apk","size":2000,"browser_download_url":"https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/download/v1.4.9/dB-Meter-v1.4.9-Release.apk"}]
+            }]
+        """.trimIndent()
+        val downgrade = AppUpdateInfo.fromGitHubReleasesJson(
+            olderStableRelease,
+            "Release",
+            currentVersionCode = 22,
+            currentVersionName = "1.5.0-beta.1"
+        )
+        assertTrue(downgrade is GitHubReleasesParseResult.NoCompatibleRelease)
+        assertTrue((downgrade as GitHubReleasesParseResult.NoCompatibleRelease).reason.contains("Android blocks APK downgrades"))
+    }
+
+    @Test
     fun githubReleases_invalidVersionStrings_areSkippedCleanly() {
         val json = """
             [

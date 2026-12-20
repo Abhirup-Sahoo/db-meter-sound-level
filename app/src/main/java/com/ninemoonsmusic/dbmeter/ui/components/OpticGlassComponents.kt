@@ -110,17 +110,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Stable
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.glass.rememberPrefersReducedMotion
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeGlassProgressStyle
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeGlassTabItem
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassButton
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassProgress
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassSurface
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTabBar
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassProgressStyle
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTabItem
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassButton
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassProgress
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassSurface
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTabBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -134,17 +133,17 @@ import kotlinx.coroutines.launch
 @Composable
 fun SmokedGlassSurface(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = NativeLiquidGlassTokens.CardCornerRadius,
+    cornerRadius: Dp = AppGlassTokens.CardCornerRadius,
     accentColor: Color? = null,
     capsuleMode: Boolean = false,
     elevation: Dp = 0.dp,
     dark: Boolean = isAppDarkTheme(),
     content: @Composable BoxScope.() -> Unit
 ) {
-    NativeLiquidGlassSurface(
+    AppGlassSurface(
         modifier = modifier,
-        preset = NativeLiquidGlassPreset.REGULAR,
-        cornerRadius = if (capsuleMode) NativeLiquidGlassTokens.PillCornerRadius else cornerRadius,
+        preset = AppGlassPreset.REGULAR,
+        cornerRadius = if (capsuleMode) AppGlassTokens.PillCornerRadius else cornerRadius,
         accentColor = accentColor,
         useLiveBackdrop = false,
         elevation = elevation,
@@ -161,18 +160,18 @@ fun SmokedGlassButton(
     enabled: Boolean = true,
     isPrimary: Boolean = true,
     isDestructive: Boolean = false,
-    cornerRadius: Dp = NativeLiquidGlassTokens.ControlCornerRadius,
+    cornerRadius: Dp = AppGlassTokens.ControlCornerRadius,
     accentColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     content: @Composable RowScope.() -> Unit
 ) {
-    NativeLiquidGlassButton(
+    AppGlassButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         isPrimary = isPrimary,
         isDestructive = isDestructive,
-        accentColor = accentColor ?: NativeLiquidGlassTokens.CyanAccent,
+        accentColor = accentColor ?: AppGlassTokens.CyanAccent,
         cornerRadius = cornerRadius,
         contentPadding = contentPadding,
         content = content
@@ -200,12 +199,12 @@ fun <T> LiquidSegmentedTabs(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     accentColor: Color? = null,
-    height: Dp = OpticTokens.TabBarHeight
+    height: Dp = AppGlassTokens.TabBarHeight
 ) {
     val nativeItems = remember(items) {
-        items.map { NativeGlassTabItem(id = it.id, label = it.label, icon = it.icon) }
+        items.map { AppGlassTabItem(id = it.id, label = it.label, icon = it.icon) }
     }
-    NativeLiquidGlassTabBar(
+    AppGlassTabBar(
         items = nativeItems,
         selectedId = selectedId,
         onSelect = onSelect,
@@ -266,32 +265,32 @@ fun GlassSearchField(
     val reducedMotion = rememberPrefersReducedMotion()
     var isFocused by remember { mutableStateOf(false) }
 
-    val activeAccent = if (isDark) OpticTokens.DarkTealPrimary else OpticTokens.LightTealPrimary
+    val activeAccent = if (isDark) AppGlassTokens.DarkTealPrimary else AppGlassTokens.LightTealPrimary
     val borderAccent by animateColorAsState(
         targetValue = if (isFocused) activeAccent else Color.Transparent,
-        animationSpec = if (reducedMotion) snap() else tween(OpticTokens.MotionFastMs),
+        animationSpec = if (reducedMotion) snap() else tween(AppGlassTokens.MotionFastMs),
         label = "searchFocusBorder"
     )
     val iconTint by animateColorAsState(
         targetValue = if (isFocused || query.isNotEmpty()) {
             activeAccent
         } else if (isDark) {
-            OpticTokens.DarkTextMuted
+            AppGlassTokens.DarkTextMuted
         } else {
-            OpticTokens.LightTextMuted
+            AppGlassTokens.LightTextMuted
         },
-        animationSpec = if (reducedMotion) snap() else tween(OpticTokens.MotionFastMs),
+        animationSpec = if (reducedMotion) snap() else tween(AppGlassTokens.MotionFastMs),
         label = "searchIconTint"
     )
-    val textColor = if (isDark) OpticTokens.DarkTextPrimary else OpticTokens.LightTextPrimary
-    val hintColor = if (isDark) OpticTokens.DarkTextMuted else OpticTokens.LightTextMuted
+    val textColor = if (isDark) AppGlassTokens.DarkTextPrimary else AppGlassTokens.LightTextPrimary
+    val hintColor = if (isDark) AppGlassTokens.DarkTextMuted else AppGlassTokens.LightTextMuted
 
-    NativeLiquidGlassSurface(
+    AppGlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = OpticTokens.SearchFieldHeight),
-        preset = NativeLiquidGlassPreset.REGULAR,
-        cornerRadius = NativeLiquidGlassTokens.PillCornerRadius,
+            .defaultMinSize(minHeight = AppGlassTokens.SearchFieldHeight),
+        preset = AppGlassPreset.REGULAR,
+        cornerRadius = AppGlassTokens.PillCornerRadius,
         accentColor = if (isFocused) borderAccent else null,
         useLiveBackdrop = true,
         elevation = if (isFocused) 4.dp else 2.dp,
@@ -403,15 +402,15 @@ fun GlassProgressIndicator(
     accentColor: Color? = null,
     centerContent: (@Composable BoxScope.() -> Unit)? = null
 ) {
-    val resolvedAccent = accentColor ?: NativeLiquidGlassTokens.CyanAccent
-    NativeLiquidGlassProgress(
+    val resolvedAccent = accentColor ?: AppGlassTokens.CyanAccent
+    AppGlassProgress(
         progress = progress,
         modifier = modifier,
         indeterminate = indeterminate,
         style = if (style == GlassProgressStyle.LinearPill) {
-            NativeGlassProgressStyle.LinearPill
+            AppGlassProgressStyle.LinearPill
         } else {
-            NativeGlassProgressStyle.CircularRing
+            AppGlassProgressStyle.CircularRing
         },
         accentColor = resolvedAccent,
         centerContent = centerContent
@@ -437,9 +436,9 @@ fun GlassConfirmDialog(
 ) {
     val isDark = isAppDarkTheme()
     val accent = if (isDestructive) {
-        if (isDark) OpticTokens.DarkWarningRed else OpticTokens.LightWarningRed
+        if (isDark) AppGlassTokens.DarkWarningRed else AppGlassTokens.LightWarningRed
     } else {
-        if (isDark) OpticTokens.DarkTealPrimary else OpticTokens.LightTealPrimary
+        if (isDark) AppGlassTokens.DarkTealPrimary else AppGlassTokens.LightTealPrimary
     }
 
     LiquidGlassDialog(
@@ -528,21 +527,21 @@ fun GlassActionFeedback(
     val isDark = isAppDarkTheme()
     val reducedMotion = rememberPrefersReducedMotion()
     val accent = if (isSuccess) {
-        if (isDark) OpticTokens.DarkSuccess else OpticTokens.LightSuccess
+        if (isDark) AppGlassTokens.DarkSuccess else AppGlassTokens.LightSuccess
     } else {
-        if (isDark) OpticTokens.DarkTealPrimary else OpticTokens.LightTealPrimary
+        if (isDark) AppGlassTokens.DarkTealPrimary else AppGlassTokens.LightTealPrimary
     }
 
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(if (reducedMotion) snap() else tween(OpticTokens.MotionFastMs)) +
-            scaleIn(if (reducedMotion) snap() else tween(OpticTokens.MotionFastMs), initialScale = 0.92f),
+        enter = fadeIn(if (reducedMotion) snap() else tween(AppGlassTokens.MotionFastMs)) +
+            scaleIn(if (reducedMotion) snap() else tween(AppGlassTokens.MotionFastMs), initialScale = 0.92f),
         exit = fadeOut(if (reducedMotion) snap() else tween(140)) +
             scaleOut(if (reducedMotion) snap() else tween(140), targetScale = 0.92f)
     ) {
         SmokedGlassSurface(
-            cornerRadius = OpticTokens.CapsuleRadius,
+            cornerRadius = AppGlassTokens.CapsuleRadius,
             accentColor = accent,
             capsuleMode = true,
             elevation = 4.dp,
@@ -581,13 +580,13 @@ fun HoldToDeleteButton(
     itemLabel: String,
     onConfirmHoldDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    holdDurationMs: Long = OpticTokens.HoldToDeleteDurationMs,
+    holdDurationMs: Long = AppGlassTokens.HoldToDeleteDurationMs,
     onEarlyReleaseHint: (() -> Unit)? = null
 ) {
     val isDark = isAppDarkTheme()
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val warningColor = if (isDark) OpticTokens.DarkWarningRed else OpticTokens.LightWarningRed
+    val warningColor = if (isDark) AppGlassTokens.DarkWarningRed else AppGlassTokens.LightWarningRed
 
     var isHolding by remember { mutableStateOf(false) }
     var holdProgress by remember { mutableFloatStateOf(0f) }
@@ -764,7 +763,7 @@ fun rememberLiquidCopyFeedback(): Pair<LiquidCopyController, String?> {
 
     LaunchedEffect(feedbackSeq) {
         if (feedbackMessage != null) {
-            delay(OpticTokens.CopyFeedbackDurationMs)
+            delay(AppGlassTokens.CopyFeedbackDurationMs)
             feedbackMessage = null
         }
     }

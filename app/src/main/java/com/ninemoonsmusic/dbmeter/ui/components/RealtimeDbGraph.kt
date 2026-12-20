@@ -23,9 +23,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.MintGreen
 import com.ninemoonsmusic.dbmeter.ui.theme.SonicTeal
@@ -33,7 +33,7 @@ import com.ninemoonsmusic.dbmeter.ui.theme.SonicViolet
 import com.ninemoonsmusic.dbmeter.ui.theme.WarmAmber
 
 /**
- * Native Optical `CLEAR` Liquid Glass Real-Time Acoustic Trace Graph.
+ * Real-time acoustic trace graph in a compose-glass card.
  */
 @Composable
 fun RealtimeDbGraph(
@@ -48,8 +48,8 @@ fun RealtimeDbGraph(
 ) {
     val isDark = isAppDarkTheme()
     val gridColor = if (isDark) Color(0x28FFFFFF) else Color(0x260F172A)
-    val labelTextColor = NativeLiquidGlassTokens.secondaryInk(isDark)
-    val accentCyan = if (isDark) ElectricCyan else NativeLiquidGlassTokens.LightCyanAccent
+    val labelTextColor = AppGlassTokens.secondaryInk(isDark)
+    val accentCyan = if (isDark) ElectricCyan else AppGlassTokens.LightCyanAccent
     val accentTeal = SonicTeal
     val accentViolet = SonicViolet
     val minLineColor = MintGreen
@@ -67,12 +67,12 @@ fun RealtimeDbGraph(
         }
     }
 
-    NativeLiquidGlassCard(
+    AppGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .height(176.dp),
-        preset = NativeLiquidGlassPreset.CLEAR,
-        cornerRadius = NativeLiquidGlassTokens.CardCornerRadius,
+        preset = AppGlassPreset.CLEAR,
+        cornerRadius = AppGlassTokens.CardCornerRadius,
         accentColor = accentCyan,
         useLiveBackdrop = true
     ) {

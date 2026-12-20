@@ -16,44 +16,44 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ninemoonsmusic.dbmeter.ui.glass.GlassBackdrop
+import com.ninemoonsmusic.dbmeter.ui.glass.LocalAmbientGlassBackdrop
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeGlassTabItem
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassButton
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassDialog
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassIconButton
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassNavigation
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassSlider
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTabBar
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassToggle
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTabItem
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassButton
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassDialog
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassIconButton
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassNavigation
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassSlider
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTabBar
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassToggle
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 
 /**
- * Legacy component facade bridged cleanly to the v1.4.9 NativeLiquidGlass design system
- * (`Regular`, `Clear`, and `Crystal` presets).
+ * App-level convenience controls backed by compose-glass materials where a recorded backdrop is available.
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = NativeLiquidGlassTokens.CardCornerRadius,
+    cornerRadius: Dp = AppGlassTokens.CardCornerRadius,
     accentColor: Color? = null,
-    @Suppress("UNUSED_PARAMETER")
-    backdrop: GlassBackdrop? = null,
+    backdrop: GlassBackdrop? = LocalAmbientGlassBackdrop.current,
     @Suppress("UNUSED_PARAMETER")
     dark: Boolean = isAppDarkTheme(),
     @Suppress("UNUSED_PARAMETER")
     engravedInk: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
-    NativeLiquidGlassCard(
+    AppGlassCard(
         modifier = modifier,
-        preset = NativeLiquidGlassPreset.REGULAR,
+        preset = AppGlassPreset.REGULAR,
         cornerRadius = cornerRadius,
         accentColor = accentColor,
         useLiveBackdrop = false,
+        backdrop = backdrop,
         content = content
     )
 }
@@ -65,12 +65,12 @@ fun GlassButton(
     enabled: Boolean = true,
     isPrimary: Boolean = true,
     accentColor: Color = ElectricCyan,
-    cornerRadius: Dp = NativeLiquidGlassTokens.ControlCornerRadius,
+    cornerRadius: Dp = AppGlassTokens.ControlCornerRadius,
     @Suppress("UNUSED_PARAMETER")
     backdrop: GlassBackdrop? = null,
     content: @Composable RowScope.() -> Unit
 ) {
-    NativeLiquidGlassButton(
+    AppGlassButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
@@ -87,12 +87,12 @@ fun GlassIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     accentColor: Color = ElectricCyan,
-    cornerRadius: Dp = NativeLiquidGlassTokens.ControlCornerRadius,
+    cornerRadius: Dp = AppGlassTokens.ControlCornerRadius,
     @Suppress("UNUSED_PARAMETER")
     backdrop: GlassBackdrop? = null,
     content: @Composable () -> Unit
 ) {
-    NativeLiquidGlassIconButton(
+    AppGlassIconButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
@@ -113,14 +113,14 @@ fun <T> GlassSegmentedControl(
     itemLabel: (T) -> String
 ) {
     val tabs = remember(items) {
-        items.map { item -> NativeGlassTabItem(id = item, label = itemLabel(item)) }
+        items.map { item -> AppGlassTabItem(id = item, label = itemLabel(item)) }
     }
-    NativeLiquidGlassTabBar(
+    AppGlassTabBar(
         items = tabs,
         selectedId = selectedItem,
         onSelect = onItemSelected,
         modifier = modifier,
-        height = NativeLiquidGlassTokens.TabBarHeight
+        height = AppGlassTokens.TabBarHeight
     )
 }
 
@@ -134,7 +134,7 @@ fun GlassSlider(
     accentColor: Color = ElectricCyan,
     showCenterTick: Boolean = false
 ) {
-    NativeLiquidGlassSlider(
+    AppGlassSlider(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
@@ -155,7 +155,7 @@ fun GlassSwitch(
     @Suppress("UNUSED_PARAMETER")
     backdrop: GlassBackdrop? = null
 ) {
-    NativeLiquidGlassToggle(
+    AppGlassToggle(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,
@@ -170,7 +170,7 @@ fun GlassNavigationDock(
     onNavigate: (Screen) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    NativeLiquidGlassNavigation(
+    AppGlassNavigation(
         currentRoute = currentRoute,
         onNavigate = onNavigate,
         modifier = modifier
@@ -186,7 +186,7 @@ fun GlassDialog(
     dismissOnClickOutside: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    NativeLiquidGlassDialog(
+    AppGlassDialog(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         accentColor = accentColor,
@@ -208,15 +208,15 @@ fun GlassBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         containerColor = Color.Transparent,
-        scrimColor = NativeLiquidGlassTokens.dialogScrim(dark),
+        scrimColor = AppGlassTokens.dialogScrim(dark),
         dragHandle = null
     ) {
-        NativeLiquidGlassCard(
+        AppGlassCard(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .navigationBarsPadding(),
-            preset = NativeLiquidGlassPreset.REGULAR,
+            preset = AppGlassPreset.REGULAR,
             cornerRadius = 28.dp,
             accentColor = accentColor,
             useLiveBackdrop = false

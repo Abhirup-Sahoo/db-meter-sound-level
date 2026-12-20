@@ -3,10 +3,10 @@ package com.ninemoonsmusic.dbmeter.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.ninemoonsmusic.dbmeter.domain.model.NoiseCategory
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassGauge
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassGauge
 
 /**
- * Showcase Native Optical Liquid Glass Decibel Gauge (`CRYSTAL` preset).
+ * dB dial backed by the compose-glass liquid material.
  */
 @Composable
 fun CircularDbGauge(
@@ -17,7 +17,7 @@ fun CircularDbGauge(
     maxDbScale: Float = 120.0f,
     showIdlePlaceholder: Boolean = false
 ) {
-    NativeLiquidGlassGauge(
+    AppGlassGauge(
         currentDb = currentDb,
         category = category,
         modifier = modifier,

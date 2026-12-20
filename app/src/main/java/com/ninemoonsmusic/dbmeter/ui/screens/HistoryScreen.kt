@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
@@ -22,7 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ninemoonsmusic.dbmeter.data.repository.HistoryPeriod
 import com.ninemoonsmusic.dbmeter.domain.model.SavedSession
 import com.ninemoonsmusic.dbmeter.ui.components.*
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.HistoryViewModel
@@ -50,7 +51,7 @@ fun HistoryScreen(
     var holdHintMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(searchQuery) {
-        delay(OpticTokens.SearchDebounceMs)
+        delay(AppGlassTokens.SearchDebounceMs)
         debouncedSearchQuery = searchQuery
     }
 
@@ -221,9 +222,9 @@ fun HistoryScreen(
                         onClick = { showClearSessionsConfirm = true },
                         isPrimary = false,
                         isDestructive = true,
-                        cornerRadius = OpticTokens.CapsuleRadius,
+                        cornerRadius = AppGlassTokens.CapsuleRadius,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.defaultMinSize(minHeight = OpticTokens.SearchFieldHeight)
+                        modifier = Modifier.defaultMinSize(minHeight = AppGlassTokens.SearchFieldHeight)
                     ) {
                         Text(
                             text = "Clear All",
@@ -366,13 +367,15 @@ private fun SavedSessionCard(
         SimpleDateFormat("MMM d, yyyy • HH:mm", Locale.getDefault()).format(Date(session.timestampMs))
     }
 
-    // Uses lightweight glass fallback (backdrop = null) inside LazyColumn for silky 60 FPS scrolling
-    GlassCard(
+    // Dense history rows use a plain surface so scrolling does not allocate glass effects per item.
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        cornerRadius = 20.dp,
-        backdrop = null
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier

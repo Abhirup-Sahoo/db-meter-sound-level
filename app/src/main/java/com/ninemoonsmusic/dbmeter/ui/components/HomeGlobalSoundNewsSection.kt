@@ -43,12 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ninemoonsmusic.dbmeter.domain.news.NewsArticle
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassButton
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassCard
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassButton
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SoundNewsUiState
@@ -74,7 +73,7 @@ fun HomeGlobalSoundNewsSection(
     modifier: Modifier = Modifier
 ) {
     val isDark = isAppDarkTheme()
-    val accent = if (isDark) OpticTokens.DarkTealPrimary else OpticTokens.LightTealPrimary
+    val accent = if (isDark) AppGlassTokens.DarkTealPrimary else AppGlassTokens.LightTealPrimary
     val featured = newsUiState.featuredArticle ?: newsUiState.allArticles.firstOrNull()
     val storyCount = newsUiState.allArticles.size
     val cardInteraction = remember { MutableInteractionSource() }
@@ -139,10 +138,10 @@ fun HomeGlobalSoundNewsSection(
             }
         }
 
-        NativeLiquidGlassCard(
+        AppGlassCard(
             modifier = Modifier.fillMaxWidth(),
-            preset = NativeLiquidGlassPreset.CLEAR,
-            cornerRadius = NativeLiquidGlassTokens.HeroCornerRadius,
+            preset = AppGlassPreset.CLEAR,
+            cornerRadius = AppGlassTokens.HeroCornerRadius,
             accentColor = accent,
             useLiveBackdrop = true,
             onClick = onViewAllNews
@@ -220,31 +219,14 @@ fun HomeGlobalSoundNewsSection(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (!featured.thumbnailUrl.isNullOrBlank()) {
-                                NewsThumbnailImage(
-                                    thumbnailUrl = featured.thumbnailUrl,
-                                    contentDescription = featured.headline,
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                )
-                            } else {
-                                SmokedOpticSurface(
-                                    modifier = Modifier.size(64.dp),
-                                    cornerRadius = 14.dp,
-                                    accentColor = accent,
-                                    elevation = 2.dp,
-                                    contentAlignment = Alignment.Center,
-                                    dark = isDark
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Public,
-                                        contentDescription = null,
-                                        tint = accent,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                            }
+                            NewsThumbnailImage(
+                                thumbnailUrl = featured.thumbnailUrl,
+                                contentDescription = featured.headline,
+                                fallbackLabel = featured.category.displayName,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                            )
 
                             Column(
                                 modifier = Modifier.weight(1f),
@@ -352,11 +334,11 @@ fun HomeGlobalSoundNewsSection(
                     color = if (isDark) androidx.compose.ui.graphics.Color(0x22FFFFFF) else androidx.compose.ui.graphics.Color(0x1E0F172A)
                 )
 
-                NativeLiquidGlassButton(
+                AppGlassButton(
                     onClick = onViewAllNews,
                     isPrimary = false,
                     accentColor = accent,
-                    cornerRadius = NativeLiquidGlassTokens.ControlCornerRadius,
+                    cornerRadius = AppGlassTokens.ControlCornerRadius,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(

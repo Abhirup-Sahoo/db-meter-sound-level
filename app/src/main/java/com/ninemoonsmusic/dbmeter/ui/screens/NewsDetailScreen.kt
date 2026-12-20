@@ -42,7 +42,7 @@ import com.ninemoonsmusic.dbmeter.ui.components.LiquidGlassSurface
 import com.ninemoonsmusic.dbmeter.ui.components.NewsThumbnailImage
 import com.ninemoonsmusic.dbmeter.ui.components.OpticSurfaceStyle
 import com.ninemoonsmusic.dbmeter.ui.components.liquidEntrance
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.NewsDetailViewModel
@@ -57,7 +57,7 @@ fun NewsDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val isDark = isAppDarkTheme()
-    val accent = if (isDark) OpticTokens.DarkTealPrimary else OpticTokens.LightTealPrimary
+    val accent = if (isDark) AppGlassTokens.DarkTealPrimary else AppGlassTokens.LightTealPrimary
 
     LaunchedEffect(articleId) {
         viewModel.loadArticleById(articleId)
@@ -93,7 +93,7 @@ fun NewsDetailScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     LiquidGlassSurface(
-                        cornerRadius = OpticTokens.ExpressiveHeroRadius,
+                        cornerRadius = AppGlassTokens.ExpressiveHeroRadius,
                         accentColor = LevelOrange,
                         dark = isDark,
                         modifier = Modifier.fillMaxWidth()
@@ -134,7 +134,7 @@ fun NewsDetailScreen(
                 ) {
                     if (!article.thumbnailUrl.isNullOrBlank()) {
                         LiquidGlassSurface(
-                            cornerRadius = OpticTokens.ExpressiveHeroRadius,
+                            cornerRadius = AppGlassTokens.ExpressiveHeroRadius,
                             accentColor = accent,
                             dark = isDark,
                             modifier = Modifier
@@ -153,7 +153,7 @@ fun NewsDetailScreen(
                     }
 
                     LiquidGlassSurface(
-                        cornerRadius = OpticTokens.ExpressiveHeroRadius,
+                        cornerRadius = AppGlassTokens.ExpressiveHeroRadius,
                         accentColor = accent,
                         style = OpticSurfaceStyle.CLEAR_LIQUID,
                         elevation = 0.dp,

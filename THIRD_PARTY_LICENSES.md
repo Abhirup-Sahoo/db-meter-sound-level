@@ -1,65 +1,29 @@
 # Third-Party Licenses and Attributions
 
 **Application:** dB Meter – Sound Level (`com.ninemoonsmusic.dbmeter`)  
-**Version:** `1.4.9` (Build `21`, `Release`)
+**Version:** `1.4.9` (`versionCode 22`)
 
----
+## compose-glass 2.4.0
 
-## 1. Adapted Reference Source Attribution
+- Project: [angelomarzocchi/compose-glass](https://github.com/angelomarzocchi/compose-glass)
+- Artifact: `com.github.angelomarzocchi:compose-glass:2.4.0`
+- Pinned source commit: `a28516212fd1ee8c410f16a834bc869299637c8e`
+- License: Apache License 2.0; complete text appears below.
+- Integration: the app uses the published artifact through its public Compose API. App-owned wrappers, theme tokens and layout code are separate from upstream source. The upstream engine, shader, backdrop, still image and sensor implementations are not copied into the app source tree.
+- AAR SHA-256 enforced by Gradle dependency verification: `F790FEE56729A7A43B520A04147EF44EDEC1265C971C1E28B454F50CA54FD7BA`.
 
-| Component | Source Repository | Author / Maintainer | License | Files Modified / Adapted |
-| :--- | :--- | :--- | :--- | :--- |
-| `the-best-liquid-glass` (v1.2.0 optical physics reference) | https://github.com/lzq20121022-tech/the-best-liquid-glass | `lzq20121022-tech` | MIT License | `NativeLiquidGlassTokens.kt`, `NativeLiquidGlassShaders.kt`, `NativeLiquidGlassEngine.kt`, `NativeLiquidGlassComponents.kt` |
-| `compose-glass` (v1.1.1 reference architecture) | https://github.com/angelomarzocchi/compose-glass | `angelomarzocchi` | Apache License 2.0 | `GlassShaders.kt`, `GlassPainter.kt`, `GlassMaterial.kt`, `GlassBackdrop.kt`, `StillGlassBackdrop.kt`, `TiltKeyLight.kt` |
-
-### MIT Compliance Summary (`the-best-liquid-glass`)
-- **Upstream Code & Math:** Regular / Clear / Crystal optical presets, convex squircle & circular bezel profile parameters, superellipse continuous corner SDF, Snell vector refraction, Fresnel rim reflection, contact shadow rim, spectral dispersion weights, and spring/jelly interaction constants.
-- **Native Android Modifications:** AGSL `RuntimeShader` port, hardware `GraphicsLayer` backdrop recording, Android 12 `RenderEffect` fallback, and API 24–30 optical multi-pass Canvas fallbacks written in Kotlin + Jetpack Compose.
-- **License Preservation:** Complete verbatim MIT copyright and permission notice preserved in Section 4 below and in [`NOTICE`](./NOTICE).
-
-### Apache 2.0 Compliance Summary (`compose-glass`)
-- **Section 4(a) — Copy of License:** Complete verbatim Apache License 2.0 text is provided in Section 3 below.
-- **Section 4(b) — Modification Notices:** Prominent modification notices are preserved at the top of every adapted Kotlin file in `app/src/main/java/com/ninemoonsmusic/dbmeter/ui/glass/` and recorded in [`NOTICE`](./NOTICE).
-- **Section 4(c) & 4(d) — Attribution & Notice Preservation:** Upstream attribution (`angelomarzocchi`, `compose-glass` URL) is preserved in `NOTICE`, `GlassShaders.kt`, `GlassMaterial.kt`, and `GlassBackdrop.kt`.
-
----
-
-## 2. Declared Build & Runtime Dependencies
-
-### App Module (`app/build.gradle.kts`)
-
-| Coordinate | Purpose | License (Per Project POM Metadata) |
-| :--- | :--- | :--- |
-| `androidx.compose:compose-bom:2024.12.01` | Compose BOM alignment (`ui`, `ui-graphics`, `ui-tooling-preview`, `material3`, `material-icons-extended`) | Apache License 2.0 |
-| `androidx.core:core-ktx:1.13.1` | AndroidX Core Kotlin extensions | Apache License 2.0 |
-| `androidx.lifecycle:lifecycle-runtime-ktx:2.8.3` | Lifecycle runtime extensions | Apache License 2.0 |
-| `androidx.lifecycle:lifecycle-runtime-compose:2.8.3` | `collectAsStateWithLifecycle` & Lifecycle Compose integration | Apache License 2.0 |
-| `androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3` | Compose ViewModel integration | Apache License 2.0 |
-| `androidx.activity:activity-compose:1.9.0` | `ComponentActivity.setContent`, edge-to-edge & permission launcher | Apache License 2.0 |
-| `androidx.navigation:navigation-compose:2.7.7` | Navigation graph & route transitions | Apache License 2.0 |
-| `androidx.datastore:datastore-preferences:1.1.1` | Local preferences & saved sessions persistence | Apache License 2.0 |
-| `androidx.glance:glance-appwidget:1.1.1` | Jetpack Glance home screen AppWidget runtime | Apache License 2.0 |
-| `androidx.glance:glance-material3:1.1.1` | Material 3 theming support for Jetpack Glance widgets | Apache License 2.0 |
-| `androidx.work:work-runtime-ktx:2.10.0` | Background periodic widget snapshot scheduling | Apache License 2.0 |
-| `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1` | Kotlin Coroutines Android dispatcher & Flows | Apache License 2.0 |
-| `junit:junit:4.13.2` (test) | JVM unit testing framework | Eclipse Public License 1.0 |
-| `org.json:json:20240303` (test) | JVM JSON test parser | JSON License |
-| `androidx.test.ext:junit:1.2.1` (androidTest) | AndroidX JUnit4 instrumentation runner extensions | Apache License 2.0 |
-| `androidx.test.espresso:espresso-core:3.6.1` (androidTest) | Instrumentation test dependency | Apache License 2.0 |
-| `androidx.compose.ui:ui-test-junit4` / `ui-tooling` / `ui-test-manifest` | Compose UI test & debug manifest support | Apache License 2.0 |
-
-### Benchmark Module (`benchmark/build.gradle.kts`)
+## Declared dependencies relevant to the glass update
 
 | Coordinate | Purpose | License |
 | :--- | :--- | :--- |
-| `androidx.benchmark:benchmark-macro-junit4:1.3.4` | AndroidX Macrobenchmark startup & frame timing instrumentation | Apache License 2.0 |
-| `androidx.test.uiautomator:uiautomator:2.3.0` | UIAutomator screen & navigation interaction helpers | Apache License 2.0 |
-| `androidx.test.ext:junit:1.2.1` | AndroidX JUnit4 test runner extensions | Apache License 2.0 |
-| `androidx.test.espresso:espresso-core:3.6.1` | Instrumentation test core | Apache License 2.0 |
-
----
-
-## 3. Apache License, Version 2.0 (Full Text for Adapted & Third-Party Components)
+| `com.github.angelomarzocchi:compose-glass:2.4.0` | Glass surfaces, backdrops, quality tiers and tilt lighting | Apache License 2.0 |
+| `androidx.compose:compose-bom:2026.09.00` | Aligns Compose UI and Material dependencies | Apache License 2.0 |
+| `com.google.guava:guava:33.7.2-android` | Resolves the app's Guava transitive dependency to a patched version | Apache License 2.0 |
+| `androidx.core:core-ktx:1.13.1` | AndroidX Core Kotlin extensions | Apache License 2.0 |
+| `androidx.lifecycle:lifecycle-runtime-compose:2.8.3` | Lifecycle-aware Compose state | Apache License 2.0 |
+| `androidx.navigation:navigation-compose:2.7.7` | Compose navigation | Apache License 2.0 |
+| `junit:junit:4.13.2` (test) | JVM unit testing | Eclipse Public License 1.0 |
+## Apache License, Version 2.0 (Full Text for compose-glass)
 
 ```text
                                  Apache License
@@ -241,29 +205,3 @@
 ```
 
 ---
-
-## 4. MIT License (`the-best-liquid-glass`)
-
-```text
-MIT License
-
-Copyright (c) 2026 lzq20121022-tech
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```

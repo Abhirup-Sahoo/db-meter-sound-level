@@ -22,18 +22,17 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.glass.rememberPrefersReducedMotion
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassDialog
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassSurface
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassDialog
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassSurface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Optical material preset mapping for legacy callsites transitioning onto NativeLiquidGlass.
+ * Maps the app's surface styles to the pinned compose-glass materials.
  */
 enum class OpticSurfaceStyle {
     CLEAR_LIQUID,
@@ -63,13 +62,13 @@ fun Modifier.liquidEntrance(
             val staggerMs = (index.coerceIn(0, 4) * 20L)
             if (staggerMs > 0L) delay(staggerMs)
             val springSpec = spring<Float>(
-                dampingRatio = NativeLiquidGlassTokens.DialogSpringDamping,
-                stiffness = NativeLiquidGlassTokens.DialogSpringStiffness
+                dampingRatio = AppGlassTokens.DialogSpringDamping,
+                stiffness = AppGlassTokens.DialogSpringStiffness
             )
             launch {
                 alphaAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = OpticTokens.MotionFastMs, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = AppGlassTokens.MotionFastMs, easing = FastOutSlowInEasing)
                 )
             }
             launch { offsetAnim.animateTo(targetValue = 0f, animationSpec = springSpec) }
@@ -90,14 +89,14 @@ fun Modifier.liquidEntrance(
  */
 fun Modifier.expressivePressScale(
     isPressed: Boolean,
-    pressedScale: Float = NativeLiquidGlassTokens.DefaultPressScale
+    pressedScale: Float = AppGlassTokens.DefaultPressScale
 ): Modifier = composed {
     val reducedMotion = rememberPrefersReducedMotion()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && !reducedMotion) pressedScale else 1f,
         animationSpec = if (reducedMotion) snap() else spring(
-            dampingRatio = NativeLiquidGlassTokens.PressSpringDamping,
-            stiffness = NativeLiquidGlassTokens.PressSpringStiffness
+            dampingRatio = AppGlassTokens.PressSpringDamping,
+            stiffness = AppGlassTokens.PressSpringStiffness
         ),
         label = "expressivePressScale"
     )
@@ -110,7 +109,7 @@ fun Modifier.expressivePressScale(
 @Composable
 fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = NativeLiquidGlassTokens.CardCornerRadius,
+    cornerRadius: Dp = AppGlassTokens.CardCornerRadius,
     @Suppress("UNUSED_PARAMETER")
     shape: Shape = RoundedCornerShape(cornerRadius),
     accentColor: Color? = null,
@@ -125,10 +124,10 @@ fun LiquidGlassSurface(
     dark: Boolean = isAppDarkTheme(),
     content: @Composable BoxScope.() -> Unit
 ) {
-    NativeLiquidGlassSurface(
+    AppGlassSurface(
         modifier = modifier,
-        preset = if (style == OpticSurfaceStyle.CLEAR_LIQUID) NativeLiquidGlassPreset.CLEAR else NativeLiquidGlassPreset.REGULAR,
-        cornerRadius = if (capsuleMode) NativeLiquidGlassTokens.PillCornerRadius else cornerRadius,
+        preset = if (style == OpticSurfaceStyle.CLEAR_LIQUID) AppGlassPreset.CLEAR else AppGlassPreset.REGULAR,
+        cornerRadius = if (capsuleMode) AppGlassTokens.PillCornerRadius else cornerRadius,
         accentColor = accentColor,
         useLiveBackdrop = true,
         elevation = elevation,
@@ -141,7 +140,7 @@ fun LiquidGlassSurface(
 @Composable
 fun SmokedOpticSurface(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = NativeLiquidGlassTokens.CardCornerRadius,
+    cornerRadius: Dp = AppGlassTokens.CardCornerRadius,
     @Suppress("UNUSED_PARAMETER")
     shape: Shape = RoundedCornerShape(cornerRadius),
     accentColor: Color? = null,
@@ -153,10 +152,10 @@ fun SmokedOpticSurface(
     dark: Boolean = isAppDarkTheme(),
     content: @Composable BoxScope.() -> Unit
 ) {
-    NativeLiquidGlassSurface(
+    AppGlassSurface(
         modifier = modifier,
-        preset = NativeLiquidGlassPreset.REGULAR,
-        cornerRadius = if (capsuleMode) NativeLiquidGlassTokens.PillCornerRadius else cornerRadius,
+        preset = AppGlassPreset.REGULAR,
+        cornerRadius = if (capsuleMode) AppGlassTokens.PillCornerRadius else cornerRadius,
         accentColor = accentColor,
         useLiveBackdrop = false,
         elevation = elevation,
@@ -173,10 +172,10 @@ fun LiquidGlassTabIndicator(
     cornerRadius: Dp = 18.dp,
     dark: Boolean = isAppDarkTheme()
 ) {
-    val activeAccent = accentColor ?: if (dark) NativeLiquidGlassTokens.CyanAccent else NativeLiquidGlassTokens.LightCyanAccent
-    NativeLiquidGlassSurface(
+    val activeAccent = accentColor ?: if (dark) AppGlassTokens.CyanAccent else AppGlassTokens.LightCyanAccent
+    AppGlassSurface(
         modifier = modifier,
-        preset = NativeLiquidGlassPreset.CRYSTAL,
+        preset = AppGlassPreset.CRYSTAL,
         cornerRadius = cornerRadius,
         accentColor = activeAccent,
         useLiveBackdrop = false,
@@ -190,14 +189,14 @@ fun LiquidGlassTabIndicator(
 fun LiquidGlassDialog(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = NativeLiquidGlassTokens.DialogCornerRadius,
+    cornerRadius: Dp = AppGlassTokens.DialogCornerRadius,
     accentColor: Color? = null,
     dismissOnBackPress: Boolean = true,
     dismissOnClickOutside: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(22.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    NativeLiquidGlassDialog(
+    AppGlassDialog(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         cornerRadius = cornerRadius,

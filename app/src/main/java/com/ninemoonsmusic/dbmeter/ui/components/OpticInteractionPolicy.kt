@@ -1,6 +1,6 @@
 package com.ninemoonsmusic.dbmeter.ui.components
 
-import com.ninemoonsmusic.dbmeter.ui.glass.OpticTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import java.util.Locale
 
 /**
@@ -75,7 +75,7 @@ object OpticInteractionPolicy {
      */
     fun computeHoldProgressFraction(
         elapsedMs: Long,
-        targetDurationMs: Long = OpticTokens.HoldToDeleteDurationMs
+        targetDurationMs: Long = AppGlassTokens.HoldToDeleteDurationMs
     ): Float {
         if (targetDurationMs <= 0L) return 1f
         if (elapsedMs <= 0L) return 0f
@@ -87,7 +87,7 @@ object OpticInteractionPolicy {
      */
     fun isHoldActionTriggered(
         elapsedMs: Long,
-        targetDurationMs: Long = OpticTokens.HoldToDeleteDurationMs
+        targetDurationMs: Long = AppGlassTokens.HoldToDeleteDurationMs
     ): Boolean = targetDurationMs > 0L && elapsedMs >= targetDurationMs
 
     /**

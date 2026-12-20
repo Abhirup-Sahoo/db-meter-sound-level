@@ -16,28 +16,31 @@ data class VersionChangelog(
 object ChangelogProvider {
     val CURRENT_VERSION_CHANGELOG = VersionChangelog(
         versionName = "1.4.9",
-        versionCode = 21,
+        versionCode = 22,
         releaseChannel = "Release",
-        releaseDate = "December 16, 2026",
+        releaseDate = "December 19, 2026",
         categories = listOf(
             ChangelogCategory(
                 title = "NEW",
                 items = listOf(
-                    "Native Optical Liquid Glass design system (`Regular`, `Clear`, and `Crystal` presets) with AGSL Snell rim refraction, spectral dispersion, Fresnel reflections, and contact rim shadows on Android 13+",
-                    "Crystal optical glass showcase gauge, magnifying optical slider thumb, floating tab & navigation droplet with jelly spring physics, and dedicated Global Sound News view"
+                    "Integrated compose-glass 2.4.0 with adaptive full, frosted, and tinted rendering tiers across supported Android versions",
+                    "Selectable Release (Stable) and Beta (Early Access) update channels in About → App Updates with optical update states and byte-accurate progress",
+                    "Global Sound News feed with acoustic research relevance filtering and category search",
+                    "compose-glass backed navigation, featured news cards and the live decibel gauge"
                 )
             ),
             ChangelogCategory(
                 title = "IMPROVED",
                 items = listOf(
-                    "Progressive native hardware rendering across API 24–30 Canvas, API 31–32 RenderEffect, and API 33+ AGSL without WebView wrappers or frame-blocking blur stacks",
-                    "Interactive touch-glow illumination, spring modal transitions, and isolated 10 Hz sound level measurement rendering"
+                    "Glass quality now adapts to Android version, device memory and battery saver; long News and History lists use regular surfaces for smooth scrolling",
+                    "Editorial Global Sound News category cards and typography-led fallbacks instead of generic globe placeholders, hiding retry banners when cached news loads cleanly"
                 )
             ),
             ChangelogCategory(
                 title = "FIXED",
                 items = listOf(
-                    "Idle and stopped gauge states consistently show -- dB with preserved calibration, saved history, alerts, and user preferences across non-destructive upgrades"
+                    "Bottom navigation dock clearance across Meter, Analytics, Settings, About, Calibration, History, Live FFT, and Export so disclaimers and footers never clip behind the dock",
+                    "Stop now ends an active measurement while Pause remains resumable; stabilized dB readout alignment and Settings/Calibration controls"
                 )
             )
         )

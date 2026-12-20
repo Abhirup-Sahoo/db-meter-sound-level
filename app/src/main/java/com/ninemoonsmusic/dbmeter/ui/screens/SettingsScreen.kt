@@ -45,7 +45,7 @@ import com.ninemoonsmusic.dbmeter.domain.model.ResponseSpeed
 import com.ninemoonsmusic.dbmeter.domain.model.ThemeMode
 import com.ninemoonsmusic.dbmeter.domain.model.WeightingMode
 import com.ninemoonsmusic.dbmeter.ui.components.*
-import com.ninemoonsmusic.dbmeter.ui.glass.GlassTokens
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SettingsViewModel
@@ -581,7 +581,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
-            cornerRadius = GlassTokens.ButtonRadius
+            cornerRadius = AppGlassTokens.ButtonRadius
         ) {
             Text(
                 text = "RESET ALL SETTINGS TO DEFAULTS",

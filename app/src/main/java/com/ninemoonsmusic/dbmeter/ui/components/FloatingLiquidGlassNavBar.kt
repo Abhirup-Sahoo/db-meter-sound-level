@@ -3,7 +3,7 @@ package com.ninemoonsmusic.dbmeter.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.ninemoonsmusic.dbmeter.ui.glass.GlassBackdrop
-import com.ninemoonsmusic.dbmeter.ui.liquidglass.NativeLiquidGlassNavigation
+import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassNavigation
 import com.ninemoonsmusic.dbmeter.ui.navigation.Screen
 
 @Composable
@@ -14,7 +14,7 @@ fun GlassNavigationBar(
     @Suppress("UNUSED_PARAMETER")
     backdrop: GlassBackdrop? = null
 ) {
-    NativeLiquidGlassNavigation(
+    AppGlassNavigation(
         currentRoute = currentRoute,
         onNavigate = onNavigate,
         modifier = modifier
@@ -29,7 +29,7 @@ fun FloatingLiquidGlassNavBar(
     @Suppress("UNUSED_PARAMETER")
     backdrop: GlassBackdrop? = null
 ) {
-    NativeLiquidGlassNavigation(
+    AppGlassNavigation(
         currentRoute = currentRoute,
         onNavigate = onNavigate,
         modifier = modifier
