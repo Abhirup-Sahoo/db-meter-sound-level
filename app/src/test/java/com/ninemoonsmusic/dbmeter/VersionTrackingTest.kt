@@ -10,8 +10,8 @@ class VersionTrackingTest {
     fun testCurrentChangelog_matchesTargetVersion149Release() {
         val changelog = ChangelogProvider.CURRENT_VERSION_CHANGELOG
 
-        assertEquals("1.4.9", changelog.versionName)
-        assertEquals(22, changelog.versionCode)
+        assertEquals("1.4.10", changelog.versionName)
+        assertEquals(23, changelog.versionCode)
         assertEquals("Release", changelog.releaseChannel)
         assertTrue(changelog.releaseDate.isNotBlank())
 
@@ -21,14 +21,14 @@ class VersionTrackingTest {
         assertTrue(categoryTitles.contains("FIXED"))
 
         val newCategory = changelog.categories.first { it.title == "NEW" }
-        assertTrue(newCategory.items.any { it.contains("Global Sound News", ignoreCase = true) })
         assertTrue(newCategory.items.any { it.contains("compose-glass", ignoreCase = true) })
+        assertTrue(newCategory.items.any { it.contains("Release (Stable) and Beta", ignoreCase = true) })
     }
 
     @Test
     fun testVersionUpgradeDetection_v149Build21ToBuild22Simulation() {
-        val installedVersionBefore = 21
-        val installedVersionAfter = 22
+        val installedVersionBefore = 22
+        val installedVersionAfter = 23
         var lastAcknowledgedVersionCode = installedVersionBefore
 
         fun shouldShowWhatsNew(currentCode: Int, lastAckCode: Int): Boolean {

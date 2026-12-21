@@ -7,16 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased] - COMPOSE-GLASS 2.4.0 INTEGRATION AND SUPPLY-CHAIN UPDATE (Build 22)
+## [1.4.10] - 2026-12-21 - COMPOSE-GLASS 2.4.0 LIVE REFRACTION, CHANNEL SWITCHING & UI POLISH (Build 23)
 
-### Changed
+### Added
 - Replaced the app-owned glass renderers and copied shader/backdrop implementations with the published `compose-glass:2.4.0` artifact, pinned to commit `a28516212fd1ee8c410f16a834bc869299637c8e` and protected by Gradle dependency verification.
-- Rebuilt the shared surface wrappers, quality display, page backdrop, navigation, gauge, dialogs, controls and featured cards on the library API. Long News and History lists use ordinary Material surfaces to avoid a glass effect per row.
-- Upgraded to the Android 37 compatible Android Gradle Plugin, Gradle, Kotlin and Compose versions, and pinned Guava to `33.7.2-android` to resolve advisories found in the prior dependency graph.
+- Added sibling `pageBackdrop` recording (`SoundMeterApp.kt`) so the floating navigation dock and top bar visibly refract live scrolling cards, text, and charts underneath without self-recording.
+- Added selectable **Release (Stable)** and **Beta (Early Access)** update channels in **About → App Updates** with unambiguous active badges, destination-labeled action buttons, confirmation dialogs, and channel-scoped update notifications.
+- Upgraded to Android 37 compatible AGP, Gradle, Kotlin, and Compose versions, and pinned Guava to `33.7.2-android`.
+
+### Improved
+- Tuned `compose-glass:2.4.0` optical presets (`LIQUID`, `REGULAR`, `CLEAR`, `CRYSTAL`, `LENS`, `MATTE`) to navy-matched tints with refined hairline depth, preventing harsh dark secondary buttons and blinding white touch glare.
+- Refined the calibration slider track and optical capsule thumb (`30 × 22 dp`), `AppGlassToggle` (`50 × 28 dp`), Settings row spacing and right-edge alignment, and confirmation dialog button contrast.
+
+### Fixed
+- Removed the redundant `Scaffold` wrapper in `SoundMeterApp.kt`, resolving `UnusedMaterial3ScaffoldPaddingParameter` (`0` lint errors).
 - Updated third-party attribution to describe the unmodified Apache-2.0 library artifact and removed notices for deleted copied renderers.
 
-### Verified
-- Debug app compiles and the JVM unit test suite passes. Emulator shader and interaction checks are being run separately.
+## [1.4.9-beta.1] - 2026-12-20 - COMPOSE-GLASS 2.4.0 PRE-RELEASE (Build 22)
+
+### Changed
+- Initial `compose-glass:2.4.0` integration and Release/Beta channel switching pre-release.
 
 ## [1.4.9] - 2026-12-17 - NATIVE OPTICAL LIQUID GLASS DOCK, CALIBRATION & METER LAYOUT FIXES, AND SOUND NEWS NOTIFICATIONS (Build 21)
 

@@ -107,13 +107,19 @@ fun SettingsScreen(
             title = "Acoustic Response & Weighting",
             icon = Icons.Default.Speed
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                Text(
+                    text = "Time Weighting",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Controls exponential time-weighting (IEC 61672-1). Fast responds quickly to short bursts. Slow smooths fluctuations for ambient measurement.",
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 GlassToggle(
                     options = listOf(ResponseSpeed.FAST, ResponseSpeed.SLOW),
                     selected = preferences.responseSpeed,
@@ -133,6 +139,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "A-Weighting (dBA) approximates human ear sensitivity; Z-Weighting (dBZ) uses a flat un-attenuated response.",
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
@@ -189,11 +196,22 @@ fun SettingsScreen(
                 androidx.compose.animation.AnimatedVisibility(visible = preferences.alertEnabled) {
                     Column {
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Threshold: ${preferences.alertThresholdDb.toInt()} dB",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                            color = ElectricCyan
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Alert Threshold",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${preferences.alertThresholdDb.toInt()} dB",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = ElectricCyan
+                            )
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                         GlassSlider(
                             value = preferences.alertThresholdDb,
@@ -203,12 +221,23 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Cooldown: ${preferences.alertCooldownSeconds}s",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                            color = ElectricCyan
-                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Alert Cooldown",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${preferences.alertCooldownSeconds}s",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = ElectricCyan
+                            )
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                         GlassSlider(
                             value = preferences.alertCooldownSeconds.toFloat(),
@@ -218,7 +247,7 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -311,7 +340,7 @@ fun SettingsScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -336,8 +365,10 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
                     TextButton(
-                        onClick = { NewsNotificationManager.openChannelOrAppNotificationSettings(context) }
+                        onClick = { NewsNotificationManager.openChannelOrAppNotificationSettings(context) },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = "Channel Settings",
@@ -384,7 +415,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -409,7 +440,7 @@ fun SettingsScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

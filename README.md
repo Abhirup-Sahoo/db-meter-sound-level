@@ -4,7 +4,7 @@
 
 **A native Android sound pressure level (SPL) meter, frequency spectrum analyzer, and acoustic research companion crafted with Jetpack Compose and Liquid Glass UI.**
 
-`Android 7.0+ (API 24)` · `Kotlin & Jetpack Compose` · `Material 3` · `Version 1.4.9`
+`Android 7.0+ (API 24)` · `Kotlin & Jetpack Compose` · `Material 3` · `Version 1.4.10`
 
 </div>
 
@@ -49,7 +49,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 ## Version & Platform Compatibility
 
 - **Package Name:** `com.ninemoonsmusic.dbmeter`
-- **Current Version:** `1.4.9`
+- **Current Version:** `1.4.10`
 - **Minimum Supported Android:** Android `7.0` Nougat (`API 24`)
 - **Target Android:** Android `17` (`API 37`)
 - **Project Status:** Active Development (Maintained)

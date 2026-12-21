@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ninemoonsmusic.dbmeter.ui.glass.GlassBackdrop
+import com.ninemoonsmusic.dbmeter.ui.glass.LocalAmbientGlassBackdrop
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassIconButton
 import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
@@ -39,6 +41,7 @@ fun GlassTopBar(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     onNavigateBack: (() -> Unit)? = null,
+    backdrop: GlassBackdrop? = LocalAmbientGlassBackdrop.current,
     trailingContent: (@Composable RowScope.() -> Unit)? = null
 ) {
     val dark = isAppDarkTheme()
@@ -49,8 +52,9 @@ fun GlassTopBar(
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 12.dp, vertical = 6.dp),
-        preset = AppGlassPreset.LIQUID,
+        preset = AppGlassPreset.REGULAR,
         cornerRadius = 24.dp,
+        backdrop = backdrop,
         useLiveBackdrop = true,
         elevation = 4.dp,
         dark = dark

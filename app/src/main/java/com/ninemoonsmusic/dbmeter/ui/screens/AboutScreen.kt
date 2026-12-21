@@ -207,9 +207,22 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            TextButton(onClick = { showBetaConfirmation = false }) { Text("Cancel") }
+                            GlassButton(
+                                onClick = { showBetaConfirmation = false },
+                                isPrimary = false,
+                                cornerRadius = 14.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                            ) {
+                                Text(
+                                    text = "Cancel",
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
                             GlassButton(
                                 onClick = {
                                     showBetaConfirmation = false
@@ -217,8 +230,17 @@ fun AboutScreen(
                                 },
                                 isPrimary = true,
                                 accentColor = ElectricCyan,
-                                cornerRadius = 14.dp
-                            ) { Text("Continue to Beta") }
+                                cornerRadius = 14.dp,
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .height(46.dp)
+                            ) {
+                                Text(
+                                    text = "Continue to Beta",
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -242,9 +264,22 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            TextButton(onClick = { showReleaseConfirmation = false }) { Text("Cancel") }
+                            GlassButton(
+                                onClick = { showReleaseConfirmation = false },
+                                isPrimary = false,
+                                cornerRadius = 14.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                            ) {
+                                Text(
+                                    text = "Cancel",
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
                             GlassButton(
                                 onClick = {
                                     showReleaseConfirmation = false
@@ -252,8 +287,17 @@ fun AboutScreen(
                                 },
                                 isPrimary = true,
                                 accentColor = ElectricCyan,
-                                cornerRadius = 14.dp
-                            ) { Text("Switch to Release") }
+                                cornerRadius = 14.dp,
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .height(46.dp)
+                            ) {
+                                Text(
+                                    text = "Switch to Release",
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

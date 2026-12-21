@@ -489,11 +489,14 @@ fun GlassConfirmDialog(
                 onClick = onDismiss,
                 isPrimary = false,
                 isDestructive = false,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
             ) {
                 Text(
                     text = cancelLabel,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
             }
@@ -501,11 +504,14 @@ fun GlassConfirmDialog(
                 onClick = onConfirm,
                 isPrimary = !isDestructive,
                 isDestructive = isDestructive,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
             ) {
                 Text(
                     text = confirmLabel,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White,
                     maxLines = 1
                 )
             }

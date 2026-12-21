@@ -81,6 +81,10 @@ fun SoundMeterApp(
     val darkTheme = isAppDarkTheme()
     val reducedMotion = rememberPrefersReducedMotion()
     val ambientBackdrop = rememberGlassBackdrop()
+    // Separate page backdrop records ambient background + scrolling NavHost content so sibling
+    // floating chrome (dock & top bar) genuinely refracts cards, text, and charts underneath
+    // without any glass surface inside NavHost ever recording itself.
+    val pageBackdrop = rememberGlassBackdrop()
     LaunchedEffect(Unit) {
         withContext(Dispatchers.Default) {
             prepareGlass()
@@ -229,50 +233,53 @@ fun SoundMeterApp(
         var measuredDockHeightDp by remember { mutableStateOf<Dp?>(null) }
         // Actual measured dock container height + 16.dp clear breathing gap above dock pill (zero inset double-counting)
         val dockClearance = (measuredDockHeightDp ?: defaultDockTotalHeight) + 16.dp
+        val defaultTopBarHeight = WindowInsets.statusBars
+            .asPaddingValues()
+            .calculateTopPadding() + AppGlassTokens.TopBarHeight + 12.dp
+        var measuredTopBarHeightDp by remember { mutableStateOf<Dp?>(null) }
+        val topBarClearance = measuredTopBarHeightDp ?: defaultTopBarHeight
         Box(modifier = Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().glassBackdrop(ambientBackdrop)) {
-                AppAmbientBackground(dark = darkTheme)
-            }
-
-                Scaffold(
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                topBar = {
-                    if (!hideBars) {
-                        GlassTopBar(title = currentScreen.title)
-                    }
+            // Recorded layer: ambient artwork + NavHost content. Floating top bar & bottom dock sit
+            // OUTSIDE this layer as siblings so compose-glass bends real scrolling content under them.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .glassBackdrop(pageBackdrop)
+            ) {
+                Box(Modifier.fillMaxSize().glassBackdrop(ambientBackdrop)) {
+                    AppAmbientBackground(dark = darkTheme)
                 }
-            ) { innerPadding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = Screen.Meter.route,
-                        enterTransition = {
-                            if (reducedMotion) {
-                                EnterTransition.None
-                            } else {
-                                fadeIn(animationSpec = tween(durationMillis = 100)) +
-                                    scaleIn(
-                                        initialScale = 0.99f,
-                                        animationSpec = tween(durationMillis = 110)
-                                    )
-                            }
-                        },
-                        exitTransition = {
-                            if (reducedMotion) ExitTransition.None
-                            else fadeOut(animationSpec = tween(durationMillis = 70))
-                        },
-                        popEnterTransition = {
-                            if (reducedMotion) EnterTransition.None
-                            else fadeIn(animationSpec = tween(durationMillis = 100))
-                        },
-                        popExitTransition = {
-                            if (reducedMotion) ExitTransition.None
-                            else fadeOut(animationSpec = tween(durationMillis = 70))
-                        },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = if (hideBars) 0.dp else innerPadding.calculateTopPadding())
-                    ) {
+
+                NavHost(
+                    navController = navController,
+                    startDestination = Screen.Meter.route,
+                    enterTransition = {
+                        if (reducedMotion) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(animationSpec = tween(durationMillis = 100)) +
+                                scaleIn(
+                                    initialScale = 0.99f,
+                                    animationSpec = tween(durationMillis = 110)
+                                )
+                        }
+                    },
+                    exitTransition = {
+                        if (reducedMotion) ExitTransition.None
+                        else fadeOut(animationSpec = tween(durationMillis = 70))
+                    },
+                    popEnterTransition = {
+                        if (reducedMotion) EnterTransition.None
+                        else fadeIn(animationSpec = tween(durationMillis = 100))
+                    },
+                    popExitTransition = {
+                        if (reducedMotion) ExitTransition.None
+                        else fadeOut(animationSpec = tween(durationMillis = 70))
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = if (hideBars) 0.dp else topBarClearance)
+                ) {
                         composable(Screen.Meter.route) {
                             MeterScreen(
                                 viewModel = meterViewModel,
@@ -409,8 +416,28 @@ fun SoundMeterApp(
                             )
                         }
                     }
+            }
+            // Floating glass top bar sits outside pageBackdrop as a sibling.
+            if (!hideBars && !showStartupIntro) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .graphicsLayer()
+                        .onSizeChanged { size ->
+                            val hDp = with(density) { size.height.toDp() }
+                            if (hDp > 0.dp && measuredTopBarHeightDp != hDp) {
+                                measuredTopBarHeightDp = hDp
+                            }
+                        }
+                ) {
+                    GlassTopBar(
+                        title = currentScreen.title,
+                        backdrop = pageBackdrop
+                    )
                 }
-            // Floating glass navigation stays above the recorded page layer.
+            }
+            // Floating glass navigation sits outside pageBackdrop so scrolling cards/text visibly refract.
             if (!hideBars && !showStartupIntro) {
                 Box(
                     modifier = Modifier
@@ -427,7 +454,7 @@ fun SoundMeterApp(
                     AppGlassNavigation(
                         currentRoute = currentRoute,
                         onNavigate = navigateTopLevel,
-                        backdrop = ambientBackdrop,
+                        backdrop = pageBackdrop,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }

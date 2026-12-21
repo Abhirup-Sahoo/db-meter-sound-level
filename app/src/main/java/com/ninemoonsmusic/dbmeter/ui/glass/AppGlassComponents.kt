@@ -190,12 +190,106 @@ object AppGlassTokens {
 }
 
 internal fun appGlassMaterialFor(preset: AppGlassPreset, dark: Boolean): GlassMaterial = when (preset) {
-    AppGlassPreset.REGULAR -> GlassMaterial.frosted(dark)
-    AppGlassPreset.CLEAR -> GlassMaterial.clear(dark)
-    AppGlassPreset.LIQUID -> GlassMaterial.liquid(dark, finish = 0.25f)
-    AppGlassPreset.MATTE -> GlassMaterial.matte(dark)
-    AppGlassPreset.CRYSTAL -> GlassMaterial.liquid(dark, finish = 0.08f)
-    AppGlassPreset.LENS -> GlassMaterial.lens(dark)
+    AppGlassPreset.REGULAR -> GlassMaterial.liquid(dark, finish = 0.36f).copy(
+        bevel = 16.dp,
+        refraction = 6.dp,
+        falloff = 2.2f,
+        dispersion = 0.02f,
+        frost = 10.dp,
+        tint = if (dark) Color(0xFF132238) else Color(0xFFF3F8FF),
+        tintAmount = if (dark) 0.48f else 0.44f,
+        edge = 0.06f,
+        rim = if (dark) 0.14f else 0.20f,
+        specular = 0.10f,
+        hairline = if (dark) 0.56f else 0.72f,
+        farHairline = if (dark) 0.28f else 0.36f,
+        hairlineWidth = 0.9.dp,
+        hairlineFocus = 1.9f,
+        saturation = 1.18f,
+        rimGlow = if (dark) 0.09f else 0.12f,
+        shadow = if (dark) 0.22f else 0.08f,
+        selectionSpill = 0.15f
+    )
+    AppGlassPreset.CLEAR -> GlassMaterial.clear(dark).copy(
+        bevel = 14.dp,
+        refraction = 9.dp,
+        falloff = 2.4f,
+        dispersion = 0.035f,
+        frost = 3.dp,
+        tint = if (dark) Color(0xFF0E1A2E) else Color(0xFFF5F9FF),
+        tintAmount = if (dark) 0.38f else 0.28f,
+        edge = 0.18f,
+        rim = if (dark) 0.24f else 0.32f,
+        specular = 0.22f,
+        hairline = if (dark) 0.68f else 0.80f,
+        farHairline = if (dark) 0.36f else 0.44f,
+        hairlineWidth = 1.dp,
+        hairlineFocus = 2.0f,
+        saturation = 1.28f,
+        rimGlow = if (dark) 0.10f else 0.14f
+    )
+    // Primary floating optical glass (dock, top bar, tabs, primary controls).
+    // Note: refraction * falloff = 11 * 2.0 = 22 < bevel (24) so edges never fold over.
+    AppGlassPreset.LIQUID -> GlassMaterial.liquid(dark, finish = 0.12f).copy(
+        bevel = 24.dp,
+        refraction = 11.dp,
+        falloff = 2.0f,
+        dispersion = 0.045f,
+        frost = 2.5.dp,
+        tint = if (dark) Color(0xFF0B1525) else Color(0xFFF2F8FF),
+        tintAmount = if (dark) 0.26f else 0.16f,
+        edge = 0f,
+        rim = 0f,
+        specular = 0f,
+        hairline = if (dark) 0.78f else 0.88f,
+        farHairline = if (dark) 0.44f else 0.50f,
+        hairlineWidth = 1.dp,
+        hairlineFocus = 2.2f,
+        saturation = 1.32f,
+        rimGlow = if (dark) 0.14f else 0.18f,
+        shadow = if (dark) 0.34f else 0.13f,
+        selectionSpill = 0f
+    )
+    AppGlassPreset.MATTE -> GlassMaterial.matte(dark).copy(
+        tint = if (dark) Color(0xFF101B2D) else Color(0xFFF6F9FE),
+        tintAmount = if (dark) 0.66f else 0.58f,
+        hairline = if (dark) 0.42f else 0.56f,
+        farHairline = if (dark) 0.20f else 0.28f,
+        rimGlow = if (dark) 0.06f else 0.08f
+    )
+    AppGlassPreset.CRYSTAL -> GlassMaterial.liquid(dark, finish = 0.06f).copy(
+        bevel = 20.dp,
+        refraction = 10.dp,
+        falloff = 1.9f,
+        dispersion = 0.04f,
+        frost = 1.dp,
+        tint = if (dark) Color(0xFF0B1526) else Color(0xFFF4F9FF),
+        tintAmount = if (dark) 0.22f else 0.14f,
+        hairline = if (dark) 0.82f else 0.90f,
+        farHairline = if (dark) 0.48f else 0.52f,
+        hairlineWidth = 1.dp,
+        hairlineFocus = 2.4f,
+        saturation = 1.36f,
+        rimGlow = if (dark) 0.16f else 0.20f
+    )
+    AppGlassPreset.LENS -> GlassMaterial.lens(dark).copy(
+        bevel = 18.dp,
+        refraction = 12.dp,
+        falloff = 1.45f,
+        dispersion = 0.055f,
+        frost = 2.5.dp,
+        tint = if (dark) Color(0xFF0D182A) else Color(0xFFF4F9FF),
+        tintAmount = if (dark) 0.44f else 0.34f,
+        edge = 0.08f,
+        rim = if (dark) 0.32f else 0.45f,
+        specular = 0.28f,
+        hairline = if (dark) 0.72f else 0.84f,
+        farHairline = if (dark) 0.40f else 0.46f,
+        hairlineWidth = 1.dp,
+        hairlineFocus = 2.0f,
+        saturation = 1.28f,
+        rimGlow = if (dark) 0.12f else 0.16f
+    )
 }
 
 private val HorizontalControlStretch = GlassStretch(
@@ -265,17 +359,29 @@ fun AppGlassSurface(
             }
         )
     } else {
-        val fallbackBg = if (dark) {
-            lerp(Color(0xFF0E1726), accentColor ?: Color(0xFF0E1726), 0.14f).copy(alpha = 0.96f)
+        val fallbackTop = if (dark) {
+            lerp(Color(0xFF15253D), accentColor ?: Color(0xFF15253D), 0.12f).copy(alpha = 0.96f)
         } else {
-            lerp(Color(0xFFF6FAFF), accentColor ?: Color(0xFFF6FAFF), 0.10f).copy(alpha = 0.97f)
+            lerp(Color(0xFFFFFFFF), accentColor ?: Color(0xFFFFFFFF), 0.05f).copy(alpha = 0.98f)
         }
-        val fallbackBorder = if (dark) Color(0x36FFFFFF) else Color(0x40122A46)
+        val fallbackBottom = if (dark) {
+            lerp(Color(0xFF0B1424), accentColor ?: Color(0xFF0B1424), 0.08f).copy(alpha = 0.98f)
+        } else {
+            lerp(Color(0xFFECF3FC), accentColor ?: Color(0xFFECF3FC), 0.07f).copy(alpha = 0.99f)
+        }
+        val borderBrush = Brush.verticalGradient(
+            if (dark) {
+                listOf(Color(0x66CFE6FF), Color(0x22FFFFFF), Color(0x3082A9DC))
+            } else {
+                listOf(Color(0xF5FFFFFF), Color(0x4A122A46), Color(0x3C204064))
+            }
+        )
         Box(
             modifier = modifier
+                .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape) else Modifier)
                 .clip(shape)
-                .background(fallbackBg, shape)
-                .border(0.9.dp, fallbackBorder, shape),
+                .background(Brush.verticalGradient(listOf(fallbackTop, fallbackBottom)), shape)
+                .border(0.95.dp, borderBrush, shape),
             contentAlignment = contentAlignment,
             content = content
         )
@@ -344,11 +450,13 @@ fun AppGlassButton(
         elevation = if (isPrimary || isDestructive) 4.dp else 1.dp,
         dark = dark,
         lighting = { size ->
+            lampColor = (resolvedAccent ?: if (dark) AppGlassTokens.CyanAccent else AppGlassTokens.LightCyanAccent)
+                .copy(alpha = if (dark) 0.45f else 0.35f)
             if ((isPrimary || isDestructive) && resolvedAccent != null && size.width > 2f && size.height > 2f) {
                 val inset = 1.5f
                 selection = Rect(inset, inset, size.width - inset, size.height - inset)
-                selectionOn = if (enabled) 0.92f else 0.35f
-                selectionColor = resolvedAccent.copy(alpha = if (dark) 0.38f else 0.32f)
+                selectionOn = if (enabled) 0.88f else 0.32f
+                selectionColor = resolvedAccent.copy(alpha = if (dark) 0.48f else 0.40f)
                 selectionInk = Color.White
             }
         },
@@ -435,12 +543,13 @@ fun <T> AppGlassTabBar(
         stretch = if (!reducedMotion) HorizontalControlStretch else null,
         dark = dark,
         lighting = { size ->
+            lampColor = activeAccent.copy(alpha = if (dark) 0.42f else 0.32f)
             if (size.width > insetPx * 2f) {
                 val cellW = (size.width - insetPx * 2f) / count.toFloat()
                 val left = insetPx + cellW * animatedIndex
                 selection = Rect(left, insetPx, left + cellW, size.height - insetPx)
-                selectionOn = 1f
-                selectionColor = activeAccent.copy(alpha = if (dark) 0.42f else 0.28f)
+                selectionOn = 0.92f
+                selectionColor = activeAccent.copy(alpha = if (dark) 0.44f else 0.28f)
                 selectionInk = AppGlassTokens.activeTabInk(dark)
             }
         }
@@ -531,12 +640,13 @@ fun AppGlassNavigation(
             lampInk = activeAccent,
             stretch = if (!reducedMotion) HorizontalControlStretch else null,
             lighting = { size ->
+                lampColor = activeAccent.copy(alpha = if (dark) 0.40f else 0.30f)
                 if (size.width > insetPx * 2f) {
                     val cellW = (size.width - insetPx * 2f) / count.toFloat()
                     val left = insetPx + cellW * animatedIndex
                     selection = Rect(left, insetPx, left + cellW, size.height - insetPx)
-                    selectionOn = 1f
-                    selectionColor = activeAccent.copy(alpha = if (dark) 0.36f else 0.24f)
+                    selectionOn = 0.90f
+                    selectionColor = activeAccent.copy(alpha = if (dark) 0.38f else 0.26f)
                     selectionInk = AppGlassTokens.activeTabInk(dark)
                 }
             },
@@ -641,9 +751,9 @@ fun AppGlassToggle(
     val dark = isAppDarkTheme()
     val reducedMotion = rememberPrefersReducedMotion()
     val resolvedAccent = if (dark) accentColor else AppGlassTokens.LightCyanAccent
-    val trackW = 52.dp
-    val trackH = 30.dp
-    val thumbSize = 24.dp
+    val trackW = 50.dp
+    val trackH = 28.dp
+    val thumbSize = 22.dp
     val maxSlide = trackW - thumbSize - 6.dp
     val frac by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
@@ -655,15 +765,24 @@ fun AppGlassToggle(
     )
     val trackShape = RoundedCornerShape(999.dp)
     val trackFill = if (checked) {
-        resolvedAccent.copy(alpha = if (dark) 0.42f else 0.34f)
+        resolvedAccent.copy(alpha = if (dark) 0.48f else 0.40f)
     } else {
-        if (dark) Color(0x5522324B) else Color(0x55BCCFE2)
+        if (dark) Color(0x88162338) else Color(0x77C2D3E6)
     }
     val trackBorder = if (checked) {
-        resolvedAccent.copy(alpha = 0.85f)
+        resolvedAccent.copy(alpha = 0.90f)
     } else {
-        if (dark) Color(0x45A8C2E0) else Color(0x50425C7A)
+        if (dark) Color(0x529AB7DA) else Color(0x66425C7A)
     }
+    val thumbBrush = Brush.verticalGradient(
+        if (checked) {
+            listOf(Color.White, Color(0xFFDDF7FB))
+        } else if (dark) {
+            listOf(Color(0xFFE7F0FC), Color(0xFF9FB4CE))
+        } else {
+            listOf(Color.White, Color(0xFFDCE7F3))
+        }
+    )
 
     Box(
         modifier = modifier
@@ -679,29 +798,20 @@ fun AppGlassToggle(
             ),
         contentAlignment = Alignment.CenterStart
     ) {
-        AppGlassSurface(
-            preset = AppGlassPreset.CRYSTAL,
-            cornerRadius = AppGlassTokens.PillCornerRadius,
-            accentColor = if (checked) resolvedAccent else null,
-            elevation = 2.dp,
-            dark = dark,
-            useLiveBackdrop = false,
+        Box(
             modifier = Modifier
                 .padding(horizontal = 3.dp)
                 .offset(x = maxSlide * frac)
-                .size(thumbSize),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(if (checked) 8.dp else 6.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (checked) Color.White else if (dark) Color(0x99FFFFFF) else Color(0x7713263E),
-                        CircleShape
-                    )
-            )
-        }
+                .size(thumbSize)
+                .shadow(2.dp, CircleShape)
+                .clip(CircleShape)
+                .background(thumbBrush, CircleShape)
+                .border(
+                    width = 0.8.dp,
+                    color = if (checked) Color.White else if (dark) Color(0x88FFFFFF) else Color(0x55122A46),
+                    shape = CircleShape
+                )
+        )
     }
 }
 
@@ -757,7 +867,7 @@ fun AppGlassSlider(
                     .fillMaxWidth()
                     .height(26.dp)
             ) {
-                val trackH = 8.dp.toPx()
+                val trackH = 7.dp.toPx()
                 val trackY = (size.height - trackH) / 2f
                 val corner = CornerRadius(trackH / 2f)
                 drawRoundRect(
@@ -767,11 +877,15 @@ fun AppGlassSlider(
                     cornerRadius = corner
                 )
                 drawRoundRect(
-                    color = inactiveTrackBorder,
+                    brush = Brush.verticalGradient(
+                        listOf(inactiveTrackBorder, Color.Transparent),
+                        startY = trackY,
+                        endY = trackY + trackH
+                    ),
                     topLeft = Offset(0f, trackY),
                     size = Size(size.width, trackH),
                     cornerRadius = corner,
-                    style = Stroke(width = 1.dp.toPx())
+                    style = Stroke(width = 0.9.dp.toPx())
                 )
                 val fillX = size.width * frac
                 if (showCenterTick) {
@@ -790,7 +904,7 @@ fun AppGlassSlider(
                         color = zeroTickColor,
                         start = Offset(centerX, trackY - 5.dp.toPx()),
                         end = Offset(centerX, trackY + trackH + 5.dp.toPx()),
-                        strokeWidth = 2.2.dp.toPx(),
+                        strokeWidth = 2.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                 } else if (fillX > 1f) {
@@ -804,31 +918,38 @@ fun AppGlassSlider(
             }
         },
         thumb = {
-            AppGlassSurface(
-                preset = AppGlassPreset.LENS,
-                cornerRadius = AppGlassTokens.PillCornerRadius,
-                accentColor = resolvedAccent,
-                elevation = if (isInteracting) 6.dp else 3.dp,
-                dark = dark,
-                useLiveBackdrop = false,
+            val thumbBrush = Brush.verticalGradient(
+                if (dark) {
+                    listOf(Color(0xFFFFFFFF), Color(0xFFD2F4F9), Color(0xFF9DE6F0))
+                } else {
+                    listOf(Color(0xFFFFFFFF), Color(0xFFE7F6F9), Color(0xFFCAEAF0))
+                }
+            )
+            val rimBrush = Brush.verticalGradient(
+                if (dark) {
+                    listOf(Color(0xFFFFFFFF), resolvedAccent.copy(alpha = 0.85f))
+                } else {
+                    listOf(Color(0xFFFFFFFF), resolvedAccent.copy(alpha = 0.72f))
+                }
+            )
+            Box(
                 modifier = Modifier
-                    .size(width = 32.dp, height = 26.dp)
+                    .size(width = 30.dp, height = 22.dp)
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
                     }
-                    .border(
-                        width = 1.4.dp,
-                        color = if (dark) Color(0xFFF4FBFF) else Color.White,
-                        shape = CircleShape
-                    ),
+                    .shadow(if (isInteracting) 7.dp else 4.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(thumbBrush, CircleShape)
+                    .border(width = 1.dp, brush = rimBrush, shape = CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(width = 8.dp, height = 4.dp)
                         .clip(CircleShape)
-                        .background(resolvedAccent, CircleShape)
+                        .background(resolvedAccent.copy(alpha = 0.88f), CircleShape)
                 )
             }
         }
