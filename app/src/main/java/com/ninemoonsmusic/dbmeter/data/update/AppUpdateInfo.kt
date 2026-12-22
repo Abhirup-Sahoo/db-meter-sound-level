@@ -1,5 +1,6 @@
 package com.ninemoonsmusic.dbmeter.data.update
 
+import com.ninemoonsmusic.dbmeter.domain.model.UpdateChannel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -361,7 +362,7 @@ data class AppUpdateInfo(
                 val info = AppUpdateInfo(
                     versionCode = explicitCode ?: 0,
                     versionName = versionNameClean,
-                    releaseChannel = if (isPrerelease) "Beta" else "Release",
+                    releaseChannel = UpdateChannel.fromGitHubPrerelease(isPrerelease).apiName,
                     releaseDate = publishedAt,
                     downloadUrl = apkAsset.downloadUrl,
                     releasePageUrl = htmlUrl,

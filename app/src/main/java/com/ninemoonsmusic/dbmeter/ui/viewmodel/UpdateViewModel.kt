@@ -75,6 +75,7 @@ data class UpdateUiState(
     val isPrefsLoaded: Boolean = false,
     val installedVersionName: String = BuildConfig.VERSION_NAME,
     val installedVersionCode: Long = BuildConfig.VERSION_CODE.toLong(),
+    val installedReleaseChannel: UpdateChannel = UpdateChannel.fromApiName(BuildConfig.RELEASE_CHANNEL),
     val activeUpdateChannel: String = UpdateChannel.fromApiName(BuildConfig.RELEASE_CHANNEL).apiName,
     val isChecking: Boolean = false,
     val isDownloading: Boolean = false,
@@ -105,7 +106,8 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(
         UpdateUiState(
             installedVersionName = installedMetadata.versionName,
-            installedVersionCode = installedMetadata.versionCode
+            installedVersionCode = installedMetadata.versionCode,
+            installedReleaseChannel = UpdateChannel.fromApiName(BuildConfig.RELEASE_CHANNEL)
         )
     )
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()

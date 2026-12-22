@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.11] - 2026-12-22 - RELEASE METADATA, INSET & NEWS POLISH (Build 24)
+
+### Fixed
+- Separated installed build channel metadata (`Stable Release` / `Beta Prerelease` from `BuildConfig.RELEASE_CHANNEL`) from the user's selectable update-check channel across **About**, **What's New**, update dialogs, and update notifications.
+- Derived GitHub release channel metadata strictly from GitHub's `prerelease` flag (never `versionName`) and switched `ChangelogProvider` to read `BuildConfig` dynamically.
+- Added a divider and bottom spacing above the `CONTINUE` button on **What's New** to prevent overlap with the final bullet.
+- Guarded the brief `0.0 dB SPL` flash when tapping `START` on **Meter** before the first valid audio frame arrives.
+- Added `.navigationBarsPadding()` on **News Detail** and extracted pure `computeBottomDockClearance(...)` for deterministic dock clearance across destinations.
+
+### Improved
+- Increased **Global Sound News** headline, summary, and attribution line limits across Home and News to reduce excessive truncation.
+- Replaced the fixed thumbnail fallback with a size-aware `BoxWithConstraints` editorial layout (clean circular waveform on compact cards, category badge and label on wide cards) and updated the thumbnail loader `User-Agent` to follow `BuildConfig.VERSION_NAME`.
+- Added validated optional `-PreleaseChannel=Release|Beta` Gradle property and unit tests covering release metadata independence and navigation inset calculations.
+
 ## [1.4.10] - 2026-12-21 - COMPOSE-GLASS 2.4.0 LIVE REFRACTION, CHANNEL SWITCHING & UI POLISH (Build 23)
 
 ### Added

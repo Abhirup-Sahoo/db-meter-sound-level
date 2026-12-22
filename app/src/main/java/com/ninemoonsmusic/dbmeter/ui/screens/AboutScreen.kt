@@ -59,6 +59,7 @@ fun AboutScreen(
     val preferences by updateViewModel.preferences.collectAsStateWithLifecycle()
     var showBetaConfirmation by remember { mutableStateOf(false) }
     var showReleaseConfirmation by remember { mutableStateOf(false) }
+    val installedChannel = updateUiState.installedReleaseChannel
     val selectedChannel = UpdateChannel.fromApiName(updateUiState.activeUpdateChannel)
     val displayedUpdateStatus = updateUiState.statusMessage
         ?: preferences?.lastUpdateCheckStatus
@@ -108,7 +109,7 @@ fun AboutScreen(
                         .padding(horizontal = 14.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "Version ${updateUiState.installedVersionName} (Build ${updateUiState.installedVersionCode}) • ${selectedChannel.displayName}",
+                        text = "Version ${updateUiState.installedVersionName} (Build ${updateUiState.installedVersionCode}) • ${installedChannel.installedBadgeLabel}",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = ElectricCyan,
@@ -134,12 +135,12 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Installed Version",
+                            text = "Installed Build",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Version ${updateUiState.installedVersionName} (Build ${updateUiState.installedVersionCode})",
+                            text = "Version ${updateUiState.installedVersionName} (Build ${updateUiState.installedVersionCode}) • ${installedChannel.shortBadgeLabel}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -161,11 +162,22 @@ fun AboutScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Update Channel",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Update Channel",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (selectedChannel == UpdateChannel.BETA) {
+                                "Checks Beta prereleases and compatible stable releases"
+                            } else {
+                                "Checks stable releases only"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     GlassButton(
                         onClick = {
                             if (selectedChannel == UpdateChannel.RELEASE) {

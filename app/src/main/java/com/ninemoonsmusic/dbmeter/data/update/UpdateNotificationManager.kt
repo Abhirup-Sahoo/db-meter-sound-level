@@ -107,11 +107,7 @@ object UpdateNotificationManager {
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val pendingIntent = PendingIntent.getActivity(context, NOTIFICATION_ID, intent, pendingFlags)
 
-        val channelLabel = if (updateInfo.releaseChannel.equals("Beta", ignoreCase = true)) {
-            "Beta — Early Access"
-        } else {
-            "Release — Stable"
-        }
+        val channelLabel = UpdateChannel.fromApiName(updateInfo.releaseChannel).displayName
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_news)
             .setContentTitle("Update Available • $channelLabel")

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.ninemoonsmusic.dbmeter.R
 import com.ninemoonsmusic.dbmeter.domain.changelog.ChangelogCategory
 import com.ninemoonsmusic.dbmeter.domain.changelog.ChangelogProvider
+import com.ninemoonsmusic.dbmeter.domain.model.UpdateChannel
 import com.ninemoonsmusic.dbmeter.ui.components.LiquidGlassButton
 import com.ninemoonsmusic.dbmeter.ui.components.LiquidGlassCard
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
@@ -41,9 +42,16 @@ import com.ninemoonsmusic.dbmeter.ui.theme.WarmAmber
 @Composable
 fun WhatsNewScreen(
     onContinue: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    installedVersionName: String? = null,
+    installedVersionCode: Long? = null,
+    installedChannel: UpdateChannel? = null
 ) {
     val changelog = ChangelogProvider.CURRENT_VERSION_CHANGELOG
+    val displayVersionName = installedVersionName?.takeIf { it.isNotBlank() } ?: changelog.versionName
+    val displayVersionCode = installedVersionCode?.takeIf { it > 0L } ?: changelog.versionCode.toLong()
+    val resolvedChannel = installedChannel ?: UpdateChannel.fromApiName(changelog.releaseChannel)
+    val channelBadgeColor = if (resolvedChannel.isPrerelease) WarmAmber else LevelGreen
 
     Column(
         modifier = modifier
@@ -96,7 +104,7 @@ fun WhatsNewScreen(
                         .padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "Version ${changelog.versionName}",
+                        text = "Version $displayVersionName (Build $displayVersionCode)",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = ElectricCyan
@@ -109,18 +117,14 @@ fun WhatsNewScreen(
                 Box(
                     modifier = Modifier
                         .clip(pillShape)
-                        .background(WarmAmber.copy(alpha = 0.18f), pillShape)
+                        .background(channelBadgeColor.copy(alpha = 0.18f), pillShape)
                         .padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = if (changelog.releaseChannel.equals("Release", ignoreCase = true)) {
-                            "Stable Release"
-                        } else {
-                            "${changelog.releaseChannel} Release"
-                        },
+                        text = resolvedChannel.installedBadgeLabel,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            color = WarmAmber
+                            color = channelBadgeColor
                         )
                     )
                 }
@@ -144,6 +148,12 @@ fun WhatsNewScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+
+        HorizontalDivider(
+            thickness = 0.75.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+        )
+        Spacer(modifier = Modifier.height(10.dp))
 
         // Bottom Continue Action Button (lightweight backdrop-free glass for instant Frame 1 startup)
         CompositionLocalProvider(com.ninemoonsmusic.dbmeter.ui.glass.LocalAmbientGlassBackdrop provides null) {

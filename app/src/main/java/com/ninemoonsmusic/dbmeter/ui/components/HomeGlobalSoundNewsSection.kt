@@ -247,17 +247,17 @@ fun HomeGlobalSoundNewsSection(
                                     text = featured.headline,
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontWeight = FontWeight.Bold,
-                                        lineHeight = 18.sp
+                                        lineHeight = 19.sp
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
+                                    maxLines = 3,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${featured.sourceName} • ${featured.publishedDateLabel}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }

@@ -63,11 +63,8 @@ fun AppUpdateDialog(
     }
     val canOfferInstall = eligibility == UpdateEligibility.UPDATE_AVAILABLE && updateInfo.downloadUrl.isNotBlank()
     val activeChannelLabel = UpdateChannel.fromApiName(activeUpdateChannel).displayName
-    val updateTypeLabel = if (updateInfo.releaseChannel.equals("Beta", ignoreCase = true)) {
-        "Beta prerelease"
-    } else {
-        "Stable release"
-    }
+    val releaseChannel = UpdateChannel.fromApiName(updateInfo.releaseChannel)
+    val updateTypeLabel = releaseChannel.installedBadgeLabel
 
     Dialog(
         onDismissRequest = {
@@ -148,7 +145,7 @@ fun AppUpdateDialog(
                                 Text(
                                     text = updateTypeLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (updateInfo.releaseChannel.equals("Beta", ignoreCase = true)) WarmAmber else LevelGreen
+                                    color = if (releaseChannel.isPrerelease) WarmAmber else LevelGreen
                                 )
                             }
                         }

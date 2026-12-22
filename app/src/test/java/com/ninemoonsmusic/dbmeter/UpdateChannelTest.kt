@@ -206,4 +206,92 @@ class UpdateChannelTest {
         coordinator.finish(first)
         assertNotNull(coordinator.tryStart("25:https://example.com/b.apk"))
     }
+
+    @Test
+    fun releaseMetadata_usesGitHubPrereleaseFlagNeverVersionName() {
+        // Tag lacks "-beta" but prerelease=true -> MUST be classified as Beta
+        // Tag contains "-beta" but prerelease=false -> MUST be classified as Release
+        val json = """
+            [
+              {
+                "tag_name": "v2.0.0",
+                "name": "dB Meter v2.0.0 (Build 30)",
+                "draft": false,
+                "prerelease": true,
+                "published_at": "2026-12-22T10:00:00Z",
+                "html_url": "https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/tag/v2.0.0",
+                "body": "Version Code: 30\n### New\n- Prerelease without suffix",
+                "assets": [
+                  {
+                    "name": "dB-Meter-v2.0.0-Build30-Release.apk",
+                    "content_type": "application/vnd.android.package-archive",
+                    "size": 22000000,
+                    "browser_download_url": "https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/download/v2.0.0/dB-Meter-v2.0.0-Build30-Release.apk"
+                  }
+                ]
+              },
+              {
+                "tag_name": "v1.9.0-beta.9",
+                "name": "dB Meter v1.9.0-beta.9 (Build 25)",
+                "draft": false,
+                "prerelease": false,
+                "published_at": "2026-12-21T10:00:00Z",
+                "html_url": "https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/tag/v1.9.0-beta.9",
+                "body": "Version Code: 25\n### Fixed\n- Marked stable by GitHub flag",
+                "assets": [
+                  {
+                    "name": "dB-Meter-v1.9.0-Build25-Release.apk",
+                    "content_type": "application/vnd.android.package-archive",
+                    "size": 22000000,
+                    "browser_download_url": "https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/download/v1.9.0-beta.9/dB-Meter-v1.9.0-Build25-Release.apk"
+                  }
+                ]
+              }
+            ]
+        """.trimIndent()
+
+        val releasePick = AppUpdateInfo.fromGitHubReleasesJson(
+            jsonStr = json,
+            releaseChannel = UpdateChannel.RELEASE.apiName,
+            currentVersionCode = 23,
+            currentVersionName = "1.4.10"
+        )
+        assertTrue(releasePick is GitHubReleasesParseResult.UpdateAvailable)
+        val stableInfo = (releasePick as GitHubReleasesParseResult.UpdateAvailable).updateInfo
+        assertEquals(25, stableInfo.versionCode)
+        assertEquals("Release", stableInfo.releaseChannel)
+        assertEquals("Stable Release", UpdateChannel.fromApiName(stableInfo.releaseChannel).installedBadgeLabel)
+
+        val betaPick = AppUpdateInfo.fromGitHubReleasesJson(
+            jsonStr = json,
+            releaseChannel = UpdateChannel.BETA.apiName,
+            currentVersionCode = 23,
+            currentVersionName = "1.4.10"
+        )
+        assertTrue(betaPick is GitHubReleasesParseResult.UpdateAvailable)
+        val betaInfo = (betaPick as GitHubReleasesParseResult.UpdateAvailable).updateInfo
+        assertEquals(30, betaInfo.versionCode)
+        assertEquals("Beta", betaInfo.releaseChannel)
+        assertEquals("Beta Prerelease", UpdateChannel.fromApiName(betaInfo.releaseChannel).installedBadgeLabel)
+    }
+
+    @Test
+    fun installedBuildChannelAndUpdatePreferenceChannelAreIndependent() {
+        val stableInstalled = UpdateChannel.fromGitHubPrerelease(false)
+        val betaInstalled = UpdateChannel.fromGitHubPrerelease(true)
+
+        // Installed Stable APK while user subscribes to Beta update checks:
+        assertEquals("Stable Release", stableInstalled.installedBadgeLabel)
+        assertEquals("Stable", stableInstalled.shortBadgeLabel)
+        assertFalse(stableInstalled.isPrerelease)
+        assertEquals("BETA ACTIVE", UpdateChannel.BETA.activeBadgeText)
+        assertEquals("Switch to Release", UpdateChannel.BETA.switchActionLabel)
+
+        // Installed Beta APK while user switches update checks back to Release:
+        assertEquals("Beta Prerelease", betaInstalled.installedBadgeLabel)
+        assertEquals("Beta", betaInstalled.shortBadgeLabel)
+        assertTrue(betaInstalled.isPrerelease)
+        assertEquals("RELEASE ACTIVE", UpdateChannel.RELEASE.activeBadgeText)
+        assertEquals("Switch to Beta", UpdateChannel.RELEASE.switchActionLabel)
+    }
 }

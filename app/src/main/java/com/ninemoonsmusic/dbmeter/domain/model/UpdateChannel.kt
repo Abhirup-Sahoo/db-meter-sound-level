@@ -4,6 +4,21 @@ enum class UpdateChannel(val apiName: String, val displayName: String) {
     RELEASE("Release", "Release — Stable"),
     BETA("Beta", "Beta — Early Access");
 
+    val isPrerelease: Boolean
+        get() = this == BETA
+
+    val shortBadgeLabel: String
+        get() = when (this) {
+            RELEASE -> "Stable"
+            BETA -> "Beta"
+        }
+
+    val installedBadgeLabel: String
+        get() = when (this) {
+            RELEASE -> "Stable Release"
+            BETA -> "Beta Prerelease"
+        }
+
     val activeBadgeText: String
         get() = when (this) {
             RELEASE -> "RELEASE ACTIVE"
@@ -34,5 +49,8 @@ enum class UpdateChannel(val apiName: String, val displayName: String) {
     companion object {
         fun fromApiName(value: String?): UpdateChannel =
             entries.firstOrNull { it.apiName.equals(value?.trim(), ignoreCase = true) } ?: RELEASE
+
+        fun fromGitHubPrerelease(isPrerelease: Boolean): UpdateChannel =
+            if (isPrerelease) BETA else RELEASE
     }
 }

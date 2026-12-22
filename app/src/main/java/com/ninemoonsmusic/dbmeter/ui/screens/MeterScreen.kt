@@ -253,8 +253,8 @@ private fun MeterDialAndCategorySection(viewModel: MeterViewModel) {
     val dialState by remember(viewModel) {
         viewModel.uiState
             .map { state ->
-                val isIdle = state.meterState == AudioMeterState.IDLE &&
-                    state.reading.currentDb <= 0f
+                val isIdle = state.reading.currentDb <= 0f &&
+                    (state.meterState == AudioMeterState.IDLE || state.meterState == AudioMeterState.RUNNING)
                 Triple(state.reading.currentDb, state.reading.category, isIdle)
             }
             .distinctUntilChanged()

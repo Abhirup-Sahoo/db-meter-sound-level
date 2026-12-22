@@ -52,10 +52,17 @@ android {
         applicationId = "com.ninemoonsmusic.dbmeter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 23
-        versionName = "1.4.10"
+        versionCode = 24
+        versionName = "1.4.11"
 
-        buildConfigField("String", "RELEASE_CHANNEL", "\"Release\"")
+        val configuredReleaseChannel = (project.findProperty("releaseChannel") as? String)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "Release"
+        require(configuredReleaseChannel == "Release" || configuredReleaseChannel == "Beta") {
+            "Invalid -PreleaseChannel='$configuredReleaseChannel'. Expected 'Release' or 'Beta'."
+        }
+        buildConfigField("String", "RELEASE_CHANNEL", "\"$configuredReleaseChannel\"")
         buildConfigField(
             "String",
             "DEFAULT_UPDATE_METADATA_URL",

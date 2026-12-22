@@ -121,7 +121,10 @@ fun SoundMeterApp(
                     AppAmbientBackground(dark = darkTheme)
                 }
                 WhatsNewScreen(
-                    onContinue = { updateViewModel.acknowledgeCurrentVersion() }
+                    onContinue = { updateViewModel.acknowledgeCurrentVersion() },
+                    installedVersionName = updateUiState.installedVersionName,
+                    installedVersionCode = updateUiState.installedVersionCode,
+                    installedChannel = updateUiState.installedReleaseChannel
                 )
                 if (showStartupIntro) {
                     StartupIntroOverlay(onFinished = onStartupIntroFinished)
@@ -232,7 +235,11 @@ fun SoundMeterApp(
         val defaultDockTotalHeight = dockSystemInsetBottom + AppGlassTokens.NavDockHeight + 20.dp
         var measuredDockHeightDp by remember { mutableStateOf<Dp?>(null) }
         // Actual measured dock container height + 16.dp clear breathing gap above dock pill (zero inset double-counting)
-        val dockClearance = (measuredDockHeightDp ?: defaultDockTotalHeight) + 16.dp
+        val dockClearance = computeBottomDockClearance(
+            measuredDockHeightDp = measuredDockHeightDp?.value,
+            fallbackDockHeightDp = defaultDockTotalHeight.value,
+            breathingGapDp = 16f
+        ).dp
         val defaultTopBarHeight = WindowInsets.statusBars
             .asPaddingValues()
             .calculateTopPadding() + AppGlassTokens.TopBarHeight + 12.dp
@@ -412,7 +419,10 @@ fun SoundMeterApp(
                                 onContinue = {
                                     updateViewModel.acknowledgeCurrentVersion()
                                     navController.popBackStack()
-                                }
+                                },
+                                installedVersionName = updateUiState.installedVersionName,
+                                installedVersionCode = updateUiState.installedVersionCode,
+                                installedChannel = updateUiState.installedReleaseChannel
                             )
                         }
                     }
@@ -497,4 +507,20 @@ fun SoundMeterApp(
         }
     }
     }
+}
+
+/**
+ * Pure clearance calculation shared by all top-level screens so content scrolls cleanly above the
+ * floating navigation dock without double-counting system navigation insets.
+ */
+internal fun computeBottomDockClearance(
+    measuredDockHeightDp: Float?,
+    fallbackDockHeightDp: Float,
+    breathingGapDp: Float = 16f
+): Float {
+    val safeMeasured = measuredDockHeightDp?.takeIf { it.isFinite() && it > 0f }
+    val safeFallback = fallbackDockHeightDp.takeIf { it.isFinite() && it > 0f } ?: 0f
+    val baseHeight = maxOf(safeMeasured ?: safeFallback, safeFallback)
+    val gap = breathingGapDp.coerceAtLeast(0f)
+    return baseHeight + gap
 }

@@ -247,7 +247,11 @@ fun NewsDetailScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(
+                        modifier = Modifier
+                            .navigationBarsPadding()
+                            .height(24.dp)
+                    )
                 }
             }
         }

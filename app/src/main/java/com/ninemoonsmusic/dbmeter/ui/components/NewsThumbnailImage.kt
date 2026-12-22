@@ -6,9 +6,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.Icon
@@ -17,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -26,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.data.news.RssFeedParser
 import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import kotlinx.coroutines.Dispatchers
@@ -91,35 +97,79 @@ fun NewsThumbnailImage(
 
     val loaded = bitmapState.value
     if (loaded == null) {
-        Box(modifier = modifier.background(
-            Brush.linearGradient(
-                if (isDark) listOf(Color(0xFF10293C), Color(0xFF17454D), Color(0xFF18283C))
-                else listOf(Color(0xFFE4F2F2), Color(0xFFC7E3E5), Color(0xFFE8EEF5))
-            )
-        ), contentAlignment = Alignment.Center) {
-            Column(
-                modifier = Modifier
-                    .background(Color.Black.copy(alpha = if (isDark) 0.12f else 0.05f))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = Color(0xFF53D7D0))
-                Text(
-                    fallbackLabel.uppercase(),
-                    color = if (isDark) Color.White else Color(0xFF173346),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        BoxWithConstraints(
+            modifier = modifier.background(
+                Brush.linearGradient(
+                    if (isDark) listOf(Color(0xFF0E2538), Color(0xFF133E4A), Color(0xFF19273E))
+                    else listOf(Color(0xFFE0F1F3), Color(0xFFC3E1E6), Color(0xFFE5EDF7))
                 )
-                Text(
-                    "Sound research",
-                    color = if (isDark) Color(0xFFB9CFDA) else Color(0xFF436273),
-                    fontSize = 9.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            val isCompactSlot = maxWidth < 110.dp || maxHeight < 96.dp
+            val isTightCompact = maxWidth <= 68.dp
+            if (isCompactSlot) {
+                Box(
+                    modifier = Modifier
+                        .size(if (isTightCompact) 38.dp else 44.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isDark) Color(0x2E00D9EC) else Color(0x24007A8C),
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        tint = if (isDark) Color(0xFF53E2DC) else Color(0xFF006D7D),
+                        modifier = Modifier.size(if (isTightCompact) 22.dp else 26.dp)
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isDark) Color(0x2E00D9EC) else Color(0x24007A8C),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = null,
+                            tint = if (isDark) Color(0xFF53E2DC) else Color(0xFF006D7D),
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Text(
+                        text = fallbackLabel.uppercase(),
+                        color = if (isDark) Color.White else Color(0xFF123044),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.6.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (isDark) Color(0x33000000) else Color(0x180F172A))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
+                    Text(
+                        text = "Acoustic & Sound Report",
+                        color = if (isDark) Color(0xFFBDD4E0) else Color(0xFF3E5E70),
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     } else {
@@ -138,7 +188,7 @@ private fun decodeScaledThumbnail(imageUrl: String): ImageBitmap? {
             connectTimeout = 3500
             readTimeout = 3500
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "dBMeter-Android/1.4.9")
+            setRequestProperty("User-Agent", "dBMeter-Android/${BuildConfig.VERSION_NAME}")
         }
         try {
             if (conn.responseCode !in 200..299) return null
