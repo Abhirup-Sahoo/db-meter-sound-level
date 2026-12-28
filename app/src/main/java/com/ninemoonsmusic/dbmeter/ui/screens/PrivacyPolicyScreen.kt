@@ -136,6 +136,14 @@ fun PrivacyPolicyScreen(
             icon = Icons.Default.Public
         )
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        PrivacyPointLiquidCard(
+            title = "6. Optional World Noise Map (Beta, Opt-In Only)",
+            description = "Viewing the World Noise Map loads public vector map tiles from OpenFreeMap without an account or API key. Contributing readings is strictly opt-in and OFF by default. If you choose to enable anonymous contribution, only an approximate ~5.5 km grid cell (derived from ACCESS_COARSE_LOCATION — never fine or background GPS), an estimated scalar dB value, weighting mode (A/Z), app version, and a weekly rotating SHA-256 hash are submitted. Audio recordings, raw PCM samples, and personal identity are never uploaded, and cells remain hidden until at least 3 distinct contributors report.",
+            icon = Icons.Default.Public
+        )
+
         if (isPrivacyOptionsRequired && activity != null) {
             Spacer(modifier = Modifier.height(14.dp))
             GlassButton(

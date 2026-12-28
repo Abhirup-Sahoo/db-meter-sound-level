@@ -1,7 +1,7 @@
 # Third-Party Licenses and Attributions
 
 **Application:** dB Meter – Sound Level (`com.ninemoonsmusic.dbmeter`)  
-**Version:** `1.4.9` (`versionCode 22`)
+**Version:** `1.4.50` (`versionCode 50`, `Beta`)
 
 ## compose-glass 2.4.0
 
@@ -22,6 +22,9 @@
 | `androidx.core:core-ktx:1.13.1` | AndroidX Core Kotlin extensions | Apache License 2.0 |
 | `androidx.lifecycle:lifecycle-runtime-compose:2.8.3` | Lifecycle-aware Compose state | Apache License 2.0 |
 | `androidx.navigation:navigation-compose:2.7.7` | Compose navigation | Apache License 2.0 |
+| `org.maplibre.gl:android-sdk-opengl:13.8.1` | MapLibre Native Android SDK (OpenGL renderer) | BSD 2-Clause License |
+| `com.squareup.okhttp3:okhttp:4.12.0` | HTTP client used with MapLibre networking | Apache License 2.0 |
+| `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2` | Kotlin coroutines Android dispatcher | Apache License 2.0 |
 | `junit:junit:4.13.2` (test) | JVM unit testing | Eclipse Public License 1.0 |
 ## Apache License, Version 2.0 (Full Text for compose-glass)
 
@@ -205,3 +208,51 @@
 ```
 
 ---
+
+## World Noise Map (MapLibre, OpenFreeMap, OpenStreetMap & Natural Earth)
+
+### MapLibre Native Android (`org.maplibre.gl:android-sdk-opengl:13.8.1`)
+
+- Project: [maplibre/maplibre-native](https://github.com/maplibre/maplibre-native)
+- License: BSD 2-Clause "Simplified" License
+
+```text
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### OpenFreeMap & OpenMapTiles
+
+- Tile & Style Service: [OpenFreeMap](https://openfreemap.org/) (`https://tiles.openfreemap.org/styles/liberty`)
+- Vector Tile Schema: [OpenMapTiles](https://openmaptiles.org/) (`© OpenMapTiles`)
+- Map attribution displayed in-app: `Map: OpenFreeMap © OpenMapTiles • Data © OpenStreetMap contributors`
+
+### OpenStreetMap Data (`ODbL`)
+
+- Project: [OpenStreetMap](https://www.openstreetmap.org/copyright)
+- License: Open Data Commons Open Database License (ODbL) v1.0 (`© OpenStreetMap contributors`)
+- Summary: OpenStreetMap data is available under the Open Database License (https://opendatacommons.org/licenses/odbl/).
+
+### Natural Earth Populated Places
+
+- Project: [Natural Earth](https://www.naturalearthdata.com/)
+- License: Public Domain (`Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.`)
+- Usage: Bundled offline city/area lookup dataset (`app/src/main/assets/world_cities.tsv`) for offline search and coarse area labeling.

@@ -87,6 +87,7 @@ fun MeterScreen(
     bottomClearance: Dp = 120.dp,
     onNavigate: (Screen) -> Unit = {},
     onViewAllNews: () -> Unit = {},
+    onOpenWorldMap: () -> Unit = {},
     onOpenArticle: (NewsArticle) -> Unit = {},
     onOpenOriginalSource: (NewsArticle) -> Unit = {},
     onRetryNews: () -> Unit = {},
@@ -240,6 +241,13 @@ fun MeterScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // 4b. Isolated Compact World Noise Map Entry Card (Beta)
+        Box(modifier = Modifier.liquidEntrance(index = 2)) {
+            HomeWorldMapCard(onOpenWorldMap = onOpenWorldMap)
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         // 5. Live Statistics & Realtime Decibel Graph
         MeterStatsAndGraphSection(
             viewModel = viewModel,
@@ -250,7 +258,9 @@ fun MeterScreen(
 
 @Composable
 private fun MeterDialAndCategorySection(viewModel: MeterViewModel) {
-    val dialState by remember(viewModel) {
+    val reducedMotion = com.ninemoonsmusic.dbmeter.ui.glass.LocalPrefersReducedMotion.current == true
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val rawDialState by remember(viewModel) {
         viewModel.uiState
             .map { state ->
                 val isIdle = state.reading.currentDb <= 0f &&
@@ -258,11 +268,41 @@ private fun MeterDialAndCategorySection(viewModel: MeterViewModel) {
                 Triple(state.reading.currentDb, state.reading.category, isIdle)
             }
             .distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = Triple(0f, com.ninemoonsmusic.dbmeter.domain.model.NoiseCategory.VERY_QUIET, true))
+    }.collectAsStateWithLifecycle(
+        initialValue = Triple(0f, com.ninemoonsmusic.dbmeter.domain.model.NoiseCategory.VERY_QUIET, true)
+    )
 
-    val (currentDb, category, isIdlePlaceholder) = dialState
+    val (rawDb, category, isIdlePlaceholder) = rawDialState
+    val smoother = remember { com.ninemoonsmusic.dbmeter.domain.model.DbDisplaySmoother() }
+    var smoothedDb by remember { mutableStateOf(0f) }
+
+    // Presentation-only EMA interpolation (raw AudioCaptureManager / History / Analytics untouched)
+    LaunchedEffect(rawDb, isIdlePlaceholder, reducedMotion, lifecycleOwner) {
+        val target = if (isIdlePlaceholder || rawDb <= 0f || !rawDb.isFinite()) null else rawDb
+        if (target == null) {
+            smoother.reset()
+            smoothedDb = 0f
+            return@LaunchedEffect
+        }
+        val startMs = android.os.SystemClock.elapsedRealtime()
+        val first = smoother.update(target, startMs, reducedMotion = reducedMotion) ?: target
+        smoothedDb = first
+        if (reducedMotion || kotlin.math.abs(target - first) < 0.05f) {
+            return@LaunchedEffect
+        }
+        while (kotlin.math.abs(target - smoothedDb) >= 0.05f &&
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        ) {
+            kotlinx.coroutines.delay(16L)
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            val next = smoother.update(target, nowMs, reducedMotion = false) ?: break
+            smoothedDb = next
+        }
+        smoothedDb = smoother.update(target, android.os.SystemClock.elapsedRealtime(), reducedMotion = true) ?: target
+    }
+
     CircularDbGauge(
-        currentDb = currentDb,
+        currentDb = smoothedDb,
         category = category,
         modifier = Modifier.size(244.dp),
         showIdlePlaceholder = isIdlePlaceholder

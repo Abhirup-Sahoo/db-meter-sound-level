@@ -51,12 +51,12 @@ fun GlassTopBar(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         preset = AppGlassPreset.REGULAR,
-        cornerRadius = 24.dp,
+        cornerRadius = 26.dp,
         backdrop = backdrop,
         useLiveBackdrop = true,
-        elevation = 4.dp,
+        elevation = 6.dp,
         dark = dark
     ) {
         Column(

@@ -21,6 +21,7 @@ sealed class Screen(
     data object Privacy : Screen("privacy", "Privacy Policy", Icons.Default.PrivacyTip)
     data object WhatsNew : Screen("whats_new", "What's New", Icons.Default.NewReleases)
     data object SoundNews : Screen("sound_news", "Global Sound News", Icons.Default.Public)
+    data object WorldMap : Screen("world_map", "World Noise Map", Icons.Default.Map)
     data object NewsDetail : Screen("news_detail/{articleId}", "Article Summary", Icons.AutoMirrored.Filled.Article) {
         fun routeFor(articleId: String): String = "news_detail/$articleId"
     }

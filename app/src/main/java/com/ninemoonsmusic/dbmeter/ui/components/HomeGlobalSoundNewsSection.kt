@@ -221,6 +221,7 @@ fun HomeGlobalSoundNewsSection(
                         ) {
                             NewsThumbnailImage(
                                 thumbnailUrl = featured.thumbnailUrl,
+                                articleUrl = featured.originalUrl,
                                 contentDescription = featured.headline,
                                 fallbackLabel = featured.category.displayName,
                                 modifier = Modifier

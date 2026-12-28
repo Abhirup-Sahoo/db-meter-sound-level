@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.domain.export.SessionExportPayload
 import com.ninemoonsmusic.dbmeter.domain.model.MeasurementSample
 import kotlinx.coroutines.Dispatchers
@@ -151,7 +152,7 @@ object PdfReportGenerator {
         )
         canvas.drawText("dB Meter – Sound Level", MARGIN_H + 16f, 54f, p.headerTitle)
         canvas.drawText("Acoustic Measurement & Exposure Report", MARGIN_H + 16f, 75f, p.headerSub)
-        canvas.drawText("v1.3.0", PAGE_WIDTH - MARGIN_H - 16f, 54f, p.headerVersionRight)
+        canvas.drawText("v${BuildConfig.VERSION_NAME}", PAGE_WIDTH - MARGIN_H - 16f, 54f, p.headerVersionRight)
 
         // Session Title & Date
         var y = 118f

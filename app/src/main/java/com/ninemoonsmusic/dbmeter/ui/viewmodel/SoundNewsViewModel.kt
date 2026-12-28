@@ -54,7 +54,10 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
     private var lastManualRefreshAtMs = 0L
 
     fun ensureLoaded() {
-        if (hasInitialized) return
+        if (hasInitialized) {
+            refreshIfStale()
+            return
+        }
         hasInitialized = true
         viewModelScope.launch(Dispatchers.IO) {
             NewsRefreshWorker.schedulePeriodicRefresh(getApplication())
@@ -72,6 +75,22 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
                 if (!cached.isExpired) return@launch
             }
             fetchInternal(forceRefresh = true)
+        }
+    }
+
+    /**
+     * Automatically refreshes feeds when returning to foreground or opening News if cached data
+     * is older than [AUTO_REFRESH_TTL_MS] and network connectivity is available.
+     */
+    fun refreshIfStale() {
+        val current = _uiState.value
+        if (current.isLoading || current.isRefreshing) return
+        if (!isNetworkConnected()) return
+        val ageMs = System.currentTimeMillis() - current.lastUpdatedMs
+        if (current.allArticles.isEmpty() || ageMs >= AUTO_REFRESH_TTL_MS) {
+            viewModelScope.launch(Dispatchers.IO) {
+                fetchInternal(forceRefresh = true)
+            }
         }
     }
 
@@ -127,5 +146,6 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
 
     private companion object {
         const val MANUAL_REFRESH_DEBOUNCE_MS = 10_000L
+        const val AUTO_REFRESH_TTL_MS = 30L * 60L * 1000L
     }
 }

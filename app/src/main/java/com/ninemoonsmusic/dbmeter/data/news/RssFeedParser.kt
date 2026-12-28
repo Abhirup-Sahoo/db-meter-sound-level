@@ -12,6 +12,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
@@ -73,7 +74,9 @@ object RssFeedParser {
             val trimmed = xmlContent.trimStart('\uFEFF', ' ', '\t', '\r', '\n')
             val factory = DocumentBuilderFactory.newInstance().apply {
                 isNamespaceAware = true
+                runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
                 runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+                runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
                 runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
                 runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
                 runCatching { isExpandEntityReferences = false }
@@ -140,7 +143,7 @@ object RssFeedParser {
             .ifBlank { firstChildText(item, "date") }
             .ifBlank { firstChildText(item, "published") }
         val publishedMs = parseTimestampMs(rawDate)
-        val thumbnailUrl = extractRssThumbnail(item)
+        val thumbnailUrl = extractRssThumbnail(item, baseUrl = linkCandidate, rawHtml = rawDesc)
 
         return buildArticle(
             headline = headline,
@@ -188,7 +191,7 @@ object RssFeedParser {
         val rawDate = firstChildText(entry, "updated")
             .ifBlank { firstChildText(entry, "published") }
         val publishedMs = parseTimestampMs(rawDate)
-        val thumbnailUrl = extractRssThumbnail(entry)
+        val thumbnailUrl = extractRssThumbnail(entry, baseUrl = linkUrl, rawHtml = rawSummary)
 
         return buildArticle(
             headline = headline,
@@ -288,7 +291,36 @@ object RssFeedParser {
         return try {
             val uri = URI(trimmed)
             val scheme = uri.scheme?.lowercase(Locale.US)
-            (scheme == "https" || scheme == "http") && !uri.host.isNullOrBlank()
+            (scheme == "https" || scheme == "http") && !uri.host.isNullOrBlank() && uri.userInfo.isNullOrEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Strict HTTPS-only validator for background image fetches that blocks cleartext,
+     * embedded credentials, localhost, loopback, link-local, and RFC-1918 private hosts.
+     */
+    fun isSafePublicHttpsUrl(rawUrl: String?): Boolean {
+        if (rawUrl.isNullOrBlank()) return false
+        return try {
+            val uri = URI(rawUrl.trim())
+            val scheme = uri.scheme?.lowercase(Locale.US) ?: return false
+            if (scheme != "https") return false
+            if (!uri.userInfo.isNullOrEmpty()) return false
+            val host = uri.host?.lowercase(Locale.US)?.trimEnd('.') ?: return false
+            if (host.isBlank() || host == "localhost" || host.endsWith(".local")) return false
+            if (host == "::1" || host == "[::1]" || host == "0.0.0.0") return false
+            val ipv4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$").matchEntire(host)
+            if (ipv4 != null) {
+                val o1 = ipv4.groupValues[1].toIntOrNull() ?: return false
+                val o2 = ipv4.groupValues[2].toIntOrNull() ?: return false
+                if (o1 == 10 || o1 == 127 || o1 == 0) return false
+                if (o1 == 169 && o2 == 254) return false
+                if (o1 == 192 && o2 == 168) return false
+                if (o1 == 172 && o2 in 16..31) return false
+            }
+            true
         } catch (_: Exception) {
             false
         }
@@ -401,27 +433,86 @@ object RssFeedParser {
         return result
     }
 
-    private fun extractRssThumbnail(element: Element): String? {
+    private val HTML_IMG_SRC_REGEX = Regex(
+        """<img[^>]+?(?:src|data-src)\s*=\s*["']([^"']+)["']""",
+        RegexOption.IGNORE_CASE
+    )
+    private val OG_IMAGE_META_REGEX = Regex(
+        """<meta[^>]+(?:property|name)\s*=\s*["'](?:og:image|og:image:secure_url|twitter:image(?::src)?)["'][^>]+content\s*=\s*["']([^"']+)["']""",
+        RegexOption.IGNORE_CASE
+    )
+    private val OG_IMAGE_META_REVERSED_REGEX = Regex(
+        """<meta[^>]+content\s*=\s*["']([^"']+)["'][^>]+(?:property|name)\s*=\s*["'](?:og:image|og:image:secure_url|twitter:image(?::src)?)["']""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Resolves a possibly relative URL against [baseUrl] and accepts only safe public HTTPS URLs.
+     */
+    fun resolveSafeImageUrl(candidate: String?, baseUrl: String?): String? {
+        if (candidate.isNullOrBlank()) return null
+        val cleaned = decodeHtmlEntities(candidate.trim())
+            .replace("http://", "https://", ignoreCase = true)
+        val resolved = try {
+            if (cleaned.startsWith("https://", ignoreCase = true)) {
+                cleaned
+            } else if (!baseUrl.isNullOrBlank()) {
+                URI(baseUrl.trim()).resolve(cleaned).toString()
+                    .replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+            } else {
+                cleaned
+            }
+        } catch (_: Exception) {
+            return null
+        }
+        return resolved.takeIf { isSafePublicHttpsUrl(it) }
+    }
+
+    /**
+     * Extracts a safe public HTTPS Open Graph / Twitter image URL from an article HTML `<head>`.
+     */
+    fun extractOgImageUrl(html: String, baseUrl: String): String? {
+        if (html.isBlank()) return null
+        val match = OG_IMAGE_META_REGEX.find(html) ?: OG_IMAGE_META_REVERSED_REGEX.find(html) ?: return null
+        return resolveSafeImageUrl(match.groupValues.getOrNull(1), baseUrl)
+    }
+
+    private fun extractRssThumbnail(element: Element, baseUrl: String = "", rawHtml: String = ""): String? {
         val mediaThumbnails = collectElementsByLocalName(element, "thumbnail")
         for (thumb in mediaThumbnails) {
-            val url = thumb.getAttribute("url").trim()
-            if (isValidHttpUrl(url)) return url
+            resolveSafeImageUrl(thumb.getAttribute("url"), baseUrl)?.let { return it }
         }
         val mediaContent = collectElementsByLocalName(element, "content")
         for (mc in mediaContent) {
             val medium = mc.getAttribute("medium").lowercase(Locale.US)
             val type = mc.getAttribute("type").lowercase(Locale.US)
-            val url = mc.getAttribute("url").trim()
-            if (isValidHttpUrl(url) && (medium == "image" || type.startsWith("image/"))) {
-                return url
+            if (medium == "image" || type.startsWith("image/") || medium.isEmpty()) {
+                resolveSafeImageUrl(mc.getAttribute("url"), baseUrl)?.let { return it }
             }
         }
         val enclosures = childElementsByLocalName(element, "enclosure")
         for (enc in enclosures) {
             val type = enc.getAttribute("type").lowercase(Locale.US)
-            val url = enc.getAttribute("url").trim()
-            if (isValidHttpUrl(url) && type.startsWith("image/")) {
-                return url
+            if (type.startsWith("image/") || type.isEmpty()) {
+                resolveSafeImageUrl(enc.getAttribute("url"), baseUrl)?.let { return it }
+            }
+        }
+        // Atom <link rel="enclosure" type="image/..." href="...">
+        val links = childElementsByLocalName(element, "link")
+        for (link in links) {
+            val rel = link.getAttribute("rel").lowercase(Locale.US)
+            val type = link.getAttribute("type").lowercase(Locale.US)
+            if (rel == "enclosure" && type.startsWith("image/")) {
+                resolveSafeImageUrl(link.getAttribute("href"), baseUrl)?.let { return it }
+            }
+        }
+        // Embedded <img src="..."> inside description / content:encoded / summary HTML
+        if (rawHtml.isNotBlank()) {
+            val decoded = decodeHtmlEntities(rawHtml)
+            for (match in HTML_IMG_SRC_REGEX.findAll(decoded)) {
+                val src = match.groupValues.getOrNull(1).orEmpty()
+                if (src.contains("pixel", ignoreCase = true) || src.contains("spacer", ignoreCase = true)) continue
+                resolveSafeImageUrl(src, baseUrl)?.let { return it }
             }
         }
         return null

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.50] - 2026-12-28 - WORLD NOISE MAP BETA, FROSTED GLASS UI, dB SMOOTHING & SECURITY FIXES (Build 50 Beta)
+
+### Added
+- **World Noise Map (Beta):** Full-screen MapLibre Native Android (`13.8.1`) map using OpenFreeMap Liberty vector tiles (`https://tiles.openfreemap.org/styles/liberty`, zero API keys) with clustered circular noise markers, `Live` / `1h` / `24h` / `7d` filters, bundled offline city search (`628` cities), intensity legend, approximate location button (`ACCESS_COARSE_LOCATION` only), opt-in `"Contribute anonymously"` consent flow, and genuine `"No community readings yet."` empty state.
+- **Supabase Backend Schema (Ready for Connection):** Added `supabase/migrations/20261226000001_world_noise_map.sql` with RLS, `>= 3` distinct contributor suppression, server-side logarithmic energy averaging, symmetric coarse grid quantization (`* 20.0`), rate limiting, and optional Edge Function template.
+- **Presentation-Only dB Smoothing:** Added `DbDisplaySmoother` time-based EMA filter (instant first valid sample, fast attack/calm release, reduced-motion bypass) leaving raw measurement, history, and calibration records untouched.
+- **Release Pipeline Tooling:** Added `.github/workflows/release-uptodown.yml` (`workflow_dispatch`, fail-closed signing, approval gate) and `scripts/prepare-uptodown-release.ps1` for manual Uptodown submission packaging.
+
+### Improved
+- Refined dark obsidian frosted-glass surfaces, ambient luminous depth orbs, and crisp specular hairline rims using `compose-glass:2.4.0`.
+- Added automatic stale-news refresh (`refreshIfStale()`, 30-min TTL + `ON_RESUME`), embedded HTML `<img>` & Atom enclosure image extraction, bounded HTTPS-only `og:image`/`twitter:image` fallback, and `image/` `Content-Type` validation.
+
+### Security & Fixes
+- Neutralized CSV formula injection in `CsvExportManager`, added XML `FEATURE_SECURE_PROCESSING` / `load-external-dtd = false`, enforced bounded HTTPS-only redirects + private-host SSRF guards on news image loaders, and stripped MapLibre's transitive `ACCESS_FINE_LOCATION` permission via `tools:node="remove"`.
+- Replaced `java.util.Base64.getUrlDecoder()` (API 26+) with an API 24+/JVM Base64URL decoder for Supabase anon key validation (`0` lint errors).
+- Fixed IEEE-754 grid half-tie rounding in `CoarseLocationGrid` / SQL migration and relaxed `WorldMapViewModel` network check to avoid false offline states when `NET_CAPABILITY_VALIDATED` lags.
+
 ## [1.4.11] - 2026-12-22 - RELEASE METADATA, INSET & NEWS POLISH (Build 24)
 
 ### Fixed

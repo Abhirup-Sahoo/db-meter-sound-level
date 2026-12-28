@@ -143,7 +143,9 @@ fun NewsDetailScreen(
                         ) {
                             NewsThumbnailImage(
                                 thumbnailUrl = article.thumbnailUrl,
+                                articleUrl = article.originalUrl,
                                 contentDescription = article.headline,
+                                fallbackLabel = article.category.displayName,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(16f / 9f)

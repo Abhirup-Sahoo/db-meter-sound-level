@@ -21,14 +21,14 @@ val AquamorphicCyanGlow = ElectricCyanGlow
 val AquamorphicBlue = OceanBlue
 val AquamorphicEmerald = MintGreen
 
-// Dark SONIC FLOW Swiss Foundation (Deep Navy Slate)
-val DarkBackground = Color(0xFF070C16)
-val DarkSurface = Color(0xFF0E1627)
-val DarkSurfaceElevated = Color(0xFF141F35)
-val DarkSurfaceVariant = Color(0xFF1A2741)
-val DarkBorder = Color(0x284A638D)
-val DarkBorderGlow = Color(0x5200D5E8)
-val DarkOutline = Color(0xFF233452)
+// Dark Original Obsidian Glass Foundation (Deep Black-Navy Slate)
+val DarkBackground = Color(0xFF04070E)
+val DarkSurface = Color(0xFF0B1220)
+val DarkSurfaceElevated = Color(0xFF101A2D)
+val DarkSurfaceVariant = Color(0xFF152239)
+val DarkBorder = Color(0x2491A9CC)
+val DarkBorderGlow = Color(0x4700D5E8)
+val DarkOutline = Color(0xFF1F304B)
 
 // Light SONIC FLOW Architectural Paper Foundation
 val LightBackground = Color(0xFFEFF3F8)

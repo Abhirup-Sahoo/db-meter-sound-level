@@ -25,8 +25,15 @@ object CsvExportManager {
     const val SUMMARY_CSV_HEADER =
         "session_id,session_name,timestamp,duration_seconds,sample_count,laeq_db,lmin_db,avg_db,l50_db,l10_db,l90_db,lmax_db,peak_db,calibration_offset,response_mode,weighting_mode,notes"
 
+    private val FORMULA_PREFIX_CHARS = setOf('=', '+', '-', '@', '\t', '\r')
+
     fun escapeCsv(value: String?): String {
-        val text = value ?: ""
+        val raw = value ?: ""
+        val text = if (raw.isNotEmpty() && raw[0] in FORMULA_PREFIX_CHARS) {
+            "'$raw"
+        } else {
+            raw
+        }
         val needsQuoting = text.any { it == ',' || it == '"' || it == '\n' || it == '\r' }
         return if (!needsQuoting) {
             text

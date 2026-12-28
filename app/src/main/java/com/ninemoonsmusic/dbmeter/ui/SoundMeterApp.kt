@@ -49,8 +49,11 @@ import com.ninemoonsmusic.dbmeter.ui.viewmodel.HistoryViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.MeterViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.NewsDetailViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SettingsViewModel
+import com.ninemoonsmusic.dbmeter.data.audio.AudioMeterState
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.LiveMeterSnapshot
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.SoundNewsViewModel
 import com.ninemoonsmusic.dbmeter.ui.viewmodel.UpdateViewModel
+import com.ninemoonsmusic.dbmeter.ui.viewmodel.WorldMapViewModel
 import com.ninemoonsmusic.dbmeter.widget.SoundWidgetContract
 import io.github.angelomarzocchi.glass.glassBackdrop
 import io.github.angelomarzocchi.glass.prepareGlass
@@ -138,12 +141,23 @@ fun SoundMeterApp(
         val exportViewModel: ExportViewModel = viewModel()
         val soundNewsViewModel: SoundNewsViewModel = viewModel()
         val newsDetailViewModel: NewsDetailViewModel = viewModel()
+        val worldMapViewModel: WorldMapViewModel = viewModel()
         val newsUiState by soundNewsViewModel.uiState.collectAsStateWithLifecycle()
         val settingsPreferences by settingsViewModel.preferences.collectAsStateWithLifecycle()
 
-        // Start fetching/loading cached Global Sound News asynchronously on IO so Home shows live articles immediately
+        // Start fetching/loading cached Global Sound News asynchronously on IO and refresh if stale on resume
         LaunchedEffect(Unit) {
             soundNewsViewModel.ensureLoaded()
+        }
+        val appLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(appLifecycleOwner) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    soundNewsViewModel.refreshIfStale()
+                }
+            }
+            appLifecycleOwner.lifecycle.addObserver(obs)
+            onDispose { appLifecycleOwner.lifecycle.removeObserver(obs) }
         }
 
         val navController = rememberNavController()
@@ -217,6 +231,7 @@ fun SoundMeterApp(
             Screen.Privacy.route -> Screen.Privacy
             Screen.WhatsNew.route -> Screen.WhatsNew
             Screen.SoundNews.route -> Screen.SoundNews
+            Screen.WorldMap.route -> Screen.WorldMap
             Screen.AdMobDiagnostics.route -> Screen.AdMobDiagnostics
             else -> if (currentRoute.startsWith("news_detail/")) Screen.NewsDetail else Screen.Meter
         }
@@ -224,6 +239,7 @@ fun SoundMeterApp(
         val hideBars = currentRoute == Screen.Privacy.route ||
             currentRoute == Screen.WhatsNew.route ||
             currentRoute == Screen.SoundNews.route ||
+            currentRoute == Screen.WorldMap.route ||
             currentRoute == Screen.AdMobDiagnostics.route ||
             currentRoute.startsWith("news_detail/")
         val density = LocalDensity.current
@@ -300,6 +316,9 @@ fun SoundMeterApp(
                                 onNavigate = navigateTopLevel,
                                 onViewAllNews = {
                                     navController.navigate(Screen.SoundNews.route)
+                                },
+                                onOpenWorldMap = {
+                                    navController.navigate(Screen.WorldMap.route)
                                 },
                                 onOpenArticle = { article ->
                                     newsDetailViewModel.setArticle(article)
@@ -389,6 +408,21 @@ fun SoundMeterApp(
                                     newsDetailViewModel.setArticle(article)
                                     navController.navigate(Screen.NewsDetail.routeFor(article.id))
                                 }
+                            )
+                        }
+                        composable(Screen.WorldMap.route) {
+                            val meterState by meterViewModel.uiState.collectAsStateWithLifecycle()
+                            val snapshot = LiveMeterSnapshot(
+                                estimatedDb = meterState.reading.currentDb.toDouble(),
+                                weightingMode = meterState.userPreferences.weightingMode.code,
+                                responseSpeed = meterState.userPreferences.responseSpeed.name,
+                                isCalibrated = meterState.userPreferences.calibrationOffset != 0.0f,
+                                isMeasuring = meterState.meterState == AudioMeterState.RUNNING
+                            )
+                            WorldMapScreen(
+                                viewModel = worldMapViewModel,
+                                liveMeterSnapshot = snapshot,
+                                onNavigateBack = { navController.popBackStack() }
                             )
                         }
                         composable(

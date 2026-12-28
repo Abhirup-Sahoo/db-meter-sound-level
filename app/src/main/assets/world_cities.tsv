@@ -1,0 +1,628 @@
+New York	United States	40.7128	-74.0060	8335897
+Los Angeles	United States	34.0522	-118.2437	3822238
+Chicago	United States	41.8781	-87.6298	2665039
+Houston	United States	29.7604	-95.3698	2302878
+Phoenix	United States	33.4484	-112.0740	1644409
+Philadelphia	United States	39.9526	-75.1652	1567258
+San Antonio	United States	29.4241	-98.4936	1472909
+San Diego	United States	32.7157	-117.1611	1381162
+Dallas	United States	32.7767	-96.7970	1299544
+Austin	United States	30.2672	-97.7431	974447
+San Jose	United States	37.3382	-121.8863	971233
+San Francisco	United States	37.7749	-122.4194	808437
+Seattle	United States	47.6062	-122.3321	749256
+Denver	United States	39.7392	-104.9903	713252
+Washington	United States	38.9072	-77.0369	671803
+Boston	United States	42.3601	-71.0589	650706
+Nashville	United States	36.1627	-86.7816	683622
+Detroit	United States	42.3314	-83.0458	620376
+Portland	United States	45.5152	-122.6784	635067
+Las Vegas	United States	36.1699	-115.1398	656274
+Miami	United States	25.7617	-80.1918	449514
+Atlanta	United States	33.7490	-84.3880	499127
+Minneapolis	United States	44.9778	-93.2650	425096
+New Orleans	United States	29.9511	-90.0715	369749
+Honolulu	United States	21.3069	-157.8583	343421
+Anchorage	United States	61.2181	-149.9003	287145
+Salt Lake City	United States	40.7608	-111.8910	204657
+Pittsburgh	United States	40.4406	-79.9959	302898
+Charlotte	United States	35.2271	-80.8431	897720
+Orlando	United States	28.5383	-81.3792	316081
+Toronto	Canada	43.6532	-79.3832	2794356
+Montreal	Canada	45.5017	-73.5673	1762949
+Vancouver	Canada	49.2827	-123.1207	662248
+Calgary	Canada	51.0447	-114.0719	1306784
+Ottawa	Canada	45.4215	-75.6972	1017449
+Edmonton	Canada	53.5461	-113.4938	1010899
+Winnipeg	Canada	49.8951	-97.1384	749607
+Quebec City	Canada	46.8139	-71.2080	549459
+Halifax	Canada	44.6488	-63.5752	439819
+Victoria	Canada	48.4284	-123.3656	91867
+Mexico City	Mexico	19.4326	-99.1332	9209944
+Guadalajara	Mexico	20.6597	-103.3496	1385629
+Monterrey	Mexico	25.6866	-100.3161	1142994
+Puebla	Mexico	19.0414	-98.2063	1692181
+Tijuana	Mexico	32.5149	-117.0382	1922523
+Leon	Mexico	21.1250	-101.6860	1721215
+Cancun	Mexico	21.1619	-86.8515	888797
+Merida	Mexico	20.9674	-89.5926	921771
+Havana	Cuba	23.1136	-82.3666	2137847
+Kingston	Jamaica	17.9714	-76.7936	662426
+Santo Domingo	Dominican Republic	18.4861	-69.9312	1029110
+San Juan	Puerto Rico	18.4655	-66.1057	342259
+Guatemala City	Guatemala	14.6349	-90.5069	1221739
+San Jose	Costa Rica	9.9281	-84.0907	342188
+Panama City	Panama	8.9824	-79.5199	430299
+San Salvador	El Salvador	13.6929	-89.2182	525990
+Tegucigalpa	Honduras	14.0723	-87.1921	1157509
+Managua	Nicaragua	12.1150	-86.2362	1055247
+Sao Paulo	Brazil	-23.5505	-46.6333	11451245
+Rio de Janeiro	Brazil	-22.9068	-43.1729	6211423
+Brasilia	Brazil	-15.7975	-47.8919	2817068
+Salvador	Brazil	-12.9714	-38.5014	2418005
+Fortaleza	Brazil	-3.7319	-38.5267	2428678
+Belo Horizonte	Brazil	-19.9167	-43.9345	2315560
+Manaus	Brazil	-3.1190	-60.0217	2063547
+Curitiba	Brazil	-25.4284	-49.2733	1773733
+Recife	Brazil	-8.0476	-34.8770	1488920
+Porto Alegre	Brazil	-30.0346	-51.2177	1332570
+Belem	Brazil	-1.4558	-48.4902	1303389
+Buenos Aires	Argentina	-34.6037	-58.3816	3120612
+Cordoba	Argentina	-31.4201	-64.1888	1565112
+Rosario	Argentina	-32.9442	-60.6505	1342619
+Mendoza	Argentina	-32.8895	-68.8458	115041
+Bogota	Colombia	4.7110	-74.0721	7901653
+Medellin	Colombia	6.2442	-75.5812	2612958
+Cali	Colombia	3.4516	-76.5320	2280522
+Barranquilla	Colombia	10.9685	-74.7813	1327209
+Cartagena	Colombia	10.3910	-75.4794	1055035
+Lima	Peru	-12.0464	-77.0428	10092000
+Arequipa	Peru	-16.4090	-71.5375	1008290
+Cusco	Peru	-13.5319	-71.9675	428450
+Santiago	Chile	-33.4489	-70.6693	6257516
+Valparaiso	Chile	-33.0472	-71.6127	296655
+Concepcion	Chile	-36.8201	-73.0444	223574
+Caracas	Venezuela	10.4806	-66.9036	2245744
+Maracaibo	Venezuela	10.6427	-71.6125	1551539
+Quito	Ecuador	-0.1807	-78.4678	2011388
+Guayaquil	Ecuador	-2.1710	-79.9224	2723665
+La Paz	Bolivia	-16.4897	-68.1193	755732
+Santa Cruz de la Sierra	Bolivia	-17.7833	-63.1821	1903398
+Asuncion	Paraguay	-25.2637	-57.5759	462241
+Montevideo	Uruguay	-34.9011	-56.1645	1302954
+Georgetown	Guyana	6.8013	-58.1551	235017
+Paramaribo	Suriname	5.8520	-55.2038	240924
+London	United Kingdom	51.5074	-0.1278	8866180
+Birmingham	United Kingdom	52.4862	-1.8904	1144919
+Manchester	United Kingdom	53.4808	-2.2426	568996
+Glasgow	United Kingdom	55.8642	-4.2518	635130
+Liverpool	United Kingdom	53.4084	-2.9916	496784
+Edinburgh	United Kingdom	55.9533	-3.1883	512700
+Bristol	United Kingdom	51.4545	-2.5879	472400
+Leeds	United Kingdom	53.8008	-1.5491	516298
+Belfast	United Kingdom	54.5973	-5.9301	345418
+Dublin	Ireland	53.3498	-6.2603	592713
+Cork	Ireland	51.8985	-8.4756	224004
+Paris	France	48.8566	2.3522	2102650
+Marseille	France	43.2965	5.3698	873076
+Lyon	France	45.7640	4.8357	522250
+Toulouse	France	43.6047	1.4442	504078
+Nice	France	43.7102	7.2620	348085
+Nantes	France	47.2184	-1.5536	323204
+Strasbourg	France	48.5734	7.7521	291313
+Bordeaux	France	44.8378	-0.5792	261804
+Lille	France	50.6292	3.0573	236710
+Berlin	Germany	52.5200	13.4050	3755251
+Hamburg	Germany	53.5511	9.9937	1892122
+Munich	Germany	48.1351	11.5820	1512491
+Cologne	Germany	50.9375	6.9603	1084831
+Frankfurt	Germany	50.1109	8.6821	773068
+Stuttgart	Germany	48.7758	9.1829	632865
+Dusseldorf	Germany	51.2277	6.7735	629047
+Leipzig	Germany	51.3397	12.3731	616093
+Dresden	Germany	51.0504	13.7373	563311
+Hannover	Germany	52.3759	9.7320	545045
+Nuremberg	Germany	49.4521	11.0767	523026
+Madrid	Spain	40.4168	-3.7038	3332035
+Barcelona	Spain	41.3874	2.1686	1660122
+Valencia	Spain	39.4699	-0.3763	807693
+Seville	Spain	37.3891	-5.9845	684025
+Zaragoza	Spain	41.6488	-0.8891	682513
+Malaga	Spain	36.7213	-4.4214	586384
+Bilbao	Spain	43.2630	-2.9350	346096
+Lisbon	Portugal	38.7223	-9.1393	545796
+Porto	Portugal	41.1579	-8.6291	231800
+Rome	Italy	41.9028	12.4964	2748109
+Milan	Italy	45.4642	9.1900	1354196
+Naples	Italy	40.8518	14.2681	913462
+Turin	Italy	45.0703	7.6869	841600
+Palermo	Italy	38.1157	13.3615	630167
+Genoa	Italy	44.4056	8.9463	558745
+Bologna	Italy	44.4949	11.3426	387971
+Florence	Italy	43.7696	11.2558	360930
+Venice	Italy	45.4408	12.3155	250369
+Amsterdam	Netherlands	52.3676	4.9041	918117
+Rotterdam	Netherlands	51.9244	4.4777	663900
+The Hague	Netherlands	52.0705	4.3007	562839
+Utrecht	Netherlands	52.0907	5.1214	367984
+Brussels	Belgium	50.8503	4.3517	1235192
+Antwerp	Belgium	51.2194	4.4025	536079
+Ghent	Belgium	51.0543	3.7174	267709
+Luxembourg	Luxembourg	49.6116	6.1319	132780
+Zurich	Switzerland	47.3769	8.5417	427721
+Geneva	Switzerland	46.2044	6.1432	203840
+Basel	Switzerland	47.5596	7.5886	173552
+Bern	Switzerland	46.9480	7.4474	134506
+Vienna	Austria	48.2082	16.3738	1982097
+Graz	Austria	47.0707	15.4395	298479
+Salzburg	Austria	47.8095	13.0550	156619
+Copenhagen	Denmark	55.6761	12.5683	653664
+Aarhus	Denmark	56.1629	10.2039	285273
+Oslo	Norway	59.9139	10.7522	709037
+Bergen	Norway	60.3913	5.3221	289330
+Stockholm	Sweden	59.3293	18.0686	984748
+Gothenburg	Sweden	57.7089	11.9746	596841
+Malmo	Sweden	55.6050	13.0038	357377
+Helsinki	Finland	60.1699	24.9384	664921
+Tampere	Finland	61.4978	23.7610	249009
+Reykjavik	Iceland	64.1466	-21.9426	139875
+Warsaw	Poland	52.2297	21.0122	1861975
+Krakow	Poland	50.0647	19.9450	803282
+Wroclaw	Poland	51.1079	17.0385	674079
+Gdansk	Poland	54.3520	18.6466	486345
+Poznan	Poland	52.4064	16.9252	541316
+Prague	Czechia	50.0755	14.4378	1357326
+Brno	Czechia	49.1951	16.6068	396101
+Bratislava	Slovakia	48.1486	17.1077	475503
+Budapest	Hungary	47.4979	19.0402	1671004
+Bucharest	Romania	44.4268	26.1025	1716983
+Cluj-Napoca	Romania	46.7712	23.6236	286598
+Sofia	Bulgaria	42.6977	23.3219	1280334
+Athens	Greece	37.9838	23.7275	643452
+Thessaloniki	Greece	40.6401	22.9444	319045
+Belgrade	Serbia	44.7866	20.4489	1197714
+Zagreb	Croatia	45.8150	15.9819	767131
+Ljubljana	Slovenia	46.0569	14.5058	285604
+Sarajevo	Bosnia and Herzegovina	43.8563	18.4131	275524
+Skopje	North Macedonia	41.9981	21.4254	526502
+Tirana	Albania	41.3275	19.8187	557422
+Podgorica	Montenegro	42.4304	19.2594	179505
+Pristina	Kosovo	42.6629	21.1655	227466
+Chisinau	Moldova	47.0105	28.8638	639000
+Kyiv	Ukraine	50.4501	30.5234	2952301
+Kharkiv	Ukraine	49.9935	36.2304	1421125
+Odesa	Ukraine	46.4825	30.7233	1010537
+Lviv	Ukraine	49.8397	24.0297	717273
+Minsk	Belarus	53.9006	27.5590	1995471
+Vilnius	Lithuania	54.6872	25.2797	592389
+Riga	Latvia	56.9496	24.1052	605802
+Tallinn	Estonia	59.4370	24.7536	453864
+Moscow	Russia	55.7558	37.6173	13104177
+Saint Petersburg	Russia	59.9311	30.3609	5600044
+Novosibirsk	Russia	55.0084	82.9357	1635338
+Yekaterinburg	Russia	56.8389	60.6057	1539371
+Kazan	Russia	55.8304	49.0661	1314685
+Vladivostok	Russia	43.1155	131.8855	597237
+Istanbul	Turkey	41.0082	28.9784	15907951
+Ankara	Turkey	39.9334	32.8597	5782285
+Izmir	Turkey	38.4237	27.1428	4462056
+Antalya	Turkey	36.8969	30.7133	2688004
+Bursa	Turkey	40.1885	29.0610	3194720
+Nicosia	Cyprus	35.1856	33.3823	244200
+Valletta	Malta	35.8989	14.5146	5827
+Tbilisi	Georgia	41.7151	44.8271	1240542
+Yerevan	Armenia	40.1872	44.5152	1098900
+Baku	Azerbaijan	40.4093	49.8671	2336600
+Cairo	Egypt	30.0444	31.2357	9540000
+Alexandria	Egypt	31.2001	29.9187	5263542
+Giza	Egypt	30.0131	31.2089	4458135
+Casablanca	Morocco	33.5731	-7.5898	3359818
+Rabat	Morocco	34.0209	-6.8416	577827
+Marrakesh	Morocco	31.6295	-7.9811	928850
+Tunis	Tunisia	36.8065	10.1815	1056247
+Algiers	Algeria	36.7538	3.0588	3415811
+Tripoli	Libya	32.8872	13.1913	1176000
+Khartoum	Sudan	15.5007	32.5599	6344348
+Lagos	Nigeria	6.5244	3.3792	15946000
+Abuja	Nigeria	9.0765	7.3986	3840000
+Kano	Nigeria	12.0022	8.5920	4348000
+Ibadan	Nigeria	7.3775	3.9470	3875000
+Accra	Ghana	5.6037	-0.1870	2660072
+Kumasi	Ghana	6.6885	-1.6244	3768000
+Abidjan	Ivory Coast	5.3600	-4.0083	5616633
+Dakar	Senegal	14.7167	-17.4677	1146053
+Bamako	Mali	12.6392	-8.0029	2929000
+Ouagadougou	Burkina Faso	12.3714	-1.5197	2415266
+Niamey	Niger	13.5116	2.1254	1437000
+N'Djamena	Chad	12.1348	15.0557	1592000
+Douala	Cameroon	4.0511	9.7679	4063000
+Yaounde	Cameroon	3.8480	11.5021	4515000
+Kinshasa	DR Congo	-4.4419	15.2663	16316000
+Lubumbashi	DR Congo	-11.6876	27.5026	2812000
+Brazzaville	Republic of the Congo	-4.2634	15.2429	2638000
+Luanda	Angola	-8.8390	13.2894	9292000
+Addis Ababa	Ethiopia	9.0320	38.7469	5461000
+Nairobi	Kenya	-1.2921	36.8219	5325000
+Mombasa	Kenya	-4.0435	39.6682	1440000
+Kampala	Uganda	0.3476	32.5825	3846000
+Kigali	Rwanda	-1.9403	29.8739	1248000
+Dar es Salaam	Tanzania	-6.7924	39.2083	7776000
+Dodoma	Tanzania	-6.1630	35.7516	410956
+Lusaka	Zambia	-15.3875	28.3228	3181000
+Harare	Zimbabwe	-17.8252	31.0335	1578000
+Maputo	Mozambique	-25.9692	32.5732	1133200
+Antananarivo	Madagascar	-18.8792	47.5079	3872000
+Gaborone	Botswana	-24.6282	25.9231	246325
+Windhoek	Namibia	-22.5609	17.0658	486169
+Johannesburg	South Africa	-26.2041	28.0473	6198000
+Cape Town	South Africa	-33.9249	18.4241	4890000
+Durban	South Africa	-29.8587	31.0218	3228000
+Pretoria	South Africa	-25.7479	28.2293	2818000
+Port Louis	Mauritius	-20.1609	57.5012	147066
+Riyadh	Saudi Arabia	24.7136	46.6753	7009120
+Jeddah	Saudi Arabia	21.4858	39.1925	3712917
+Mecca	Saudi Arabia	21.3891	39.8579	2385509
+Medina	Saudi Arabia	24.5247	39.5692	1411599
+Dubai	United Arab Emirates	25.2048	55.2708	3550000
+Abu Dhabi	United Arab Emirates	24.4539	54.3773	1570000
+Doha	Qatar	25.2854	51.5310	1186023
+Kuwait City	Kuwait	29.3759	47.9774	3295000
+Manama	Bahrain	26.2285	50.5860	707000
+Muscat	Oman	23.5880	58.3829	1720000
+Amman	Jordan	31.9454	35.9284	4061150
+Beirut	Lebanon	33.8938	35.5018	2421000
+Jerusalem	Israel	31.7683	35.2137	981711
+Tel Aviv	Israel	32.0853	34.7818	474530
+Baghdad	Iraq	33.3152	44.3661	7682000
+Basra	Iraq	30.5085	47.7804	1475000
+Damascus	Syria	33.5138	36.2765	2585000
+Sanaa	Yemen	15.3694	44.1910	3292000
+Tehran	Iran	35.6892	51.3890	9500000
+Mashhad	Iran	36.2605	59.6168	3372000
+Isfahan	Iran	32.6539	51.6660	2220000
+Shiraz	Iran	29.5918	52.5837	1700000
+Tashkent	Uzbekistan	41.2995	69.2401	2956384
+Almaty	Kazakhstan	43.2220	76.8512	2161797
+Astana	Kazakhstan	51.1605	71.4704	1350228
+Bishkek	Kyrgyzstan	42.8746	74.5698	1120000
+Dushanbe	Tajikistan	38.5598	68.7870	1201800
+Ashgabat	Turkmenistan	37.9601	58.3261	1030063
+Kabul	Afghanistan	34.5553	69.2075	4601789
+Karachi	Pakistan	24.8607	67.0011	20382881
+Lahore	Pakistan	31.5204	74.3587	13004135
+Faisalabad	Pakistan	31.4504	73.1350	3691999
+Rawalpindi	Pakistan	33.5651	73.0169	3357612
+Islamabad	Pakistan	33.6844	73.0479	1108872
+Peshawar	Pakistan	34.0151	71.5249	1905975
+Mumbai	India	19.0760	72.8777	21297000
+Delhi	India	28.7041	77.1025	32941000
+New Delhi	India	28.6139	77.2090	257803
+Bengaluru	India	12.9716	77.5946	13608000
+Hyderabad	India	17.3850	78.4867	10801000
+Ahmedabad	India	23.0225	72.5714	8651000
+Chennai	India	13.0827	80.2707	11776000
+Kolkata	India	22.5726	88.3639	15333000
+Pune	India	18.5204	73.8567	7184000
+Surat	India	21.1702	72.8311	8065000
+Jaipur	India	26.9124	75.7873	4207000
+Lucknow	India	26.8467	80.9462	3945000
+Kanpur	India	26.4499	80.3319	3200000
+Nagpur	India	21.1458	79.0882	3047000
+Indore	India	22.7196	75.8577	3300000
+Bhopal	India	23.2599	77.4126	2562000
+Patna	India	25.5941	85.1376	2580000
+Vadodara	India	22.3072	73.1812	2322000
+Kochi	India	9.9312	76.2673	3410000
+Thiruvananthapuram	India	8.5241	76.9366	2790000
+Coimbatore	India	11.0168	76.9558	3009000
+Visakhapatnam	India	17.6868	83.2185	2338000
+Guwahati	India	26.1445	91.7362	1192000
+Chandigarh	India	30.7333	76.7794	1216000
+Bhubaneswar	India	20.2961	85.8245	1258000
+Srinagar	India	34.0837	74.7973	1724000
+Kathmandu	Nepal	27.7172	85.3240	1571000
+Dhaka	Bangladesh	23.8103	90.4125	23210000
+Chattogram	Bangladesh	22.3569	91.7832	5379000
+Colombo	Sri Lanka	6.9271	79.8612	636000
+Thimphu	Bhutan	27.4728	89.6390	114551
+Male	Maldives	4.1755	73.5093	211908
+Bangkok	Thailand	13.7563	100.5018	11070000
+Chiang Mai	Thailand	18.7883	98.9853	1227000
+Phuket	Thailand	7.8804	98.3923	418000
+Ho Chi Minh City	Vietnam	10.8231	106.6297	9320000
+Hanoi	Vietnam	21.0278	105.8342	5253000
+Da Nang	Vietnam	16.0544	108.2022	1227000
+Phnom Penh	Cambodia	11.5564	104.9282	2282000
+Vientiane	Laos	17.9757	102.6331	740000
+Yangon	Myanmar	16.8409	96.1735	5608000
+Mandalay	Myanmar	21.9588	96.0891	1540000
+Kuala Lumpur	Malaysia	3.1390	101.6869	8622000
+George Town	Malaysia	5.4141	100.3288	794000
+Johor Bahru	Malaysia	1.4927	103.7414	1088000
+Singapore	Singapore	1.3521	103.8198	5917600
+Jakarta	Indonesia	-6.2088	106.8456	11249000
+Surabaya	Indonesia	-7.2575	112.7521	2972000
+Bandung	Indonesia	-6.9175	107.6191	2664000
+Medan	Indonesia	3.5952	98.6722	2494000
+Semarang	Indonesia	-6.9932	110.4203	1688000
+Makassar	Indonesia	-5.1477	119.4327	1477000
+Denpasar	Indonesia	-8.6705	115.2126	952000
+Bandar Seri Begawan	Brunei	4.9031	114.9398	100700
+Dili	Timor-Leste	-8.5569	125.5603	281000
+Manila	Philippines	14.5995	120.9842	14667000
+Quezon City	Philippines	14.6760	121.0437	2960048
+Cebu City	Philippines	10.3157	123.8854	964169
+Davao City	Philippines	7.1907	125.4553	1776949
+Beijing	China	39.9042	116.4074	21766000
+Shanghai	China	31.2304	121.4737	29211000
+Guangzhou	China	23.1291	113.2644	14284000
+Shenzhen	China	22.5431	114.0579	13073000
+Chengdu	China	30.5728	104.0668	9748000
+Chongqing	China	29.4316	106.9123	17341000
+Wuhan	China	30.5928	114.3055	8718000
+Xi'an	China	34.3416	108.9398	8767000
+Hangzhou	China	30.2741	120.1551	8246000
+Nanjing	China	32.0603	118.7969	9649000
+Tianjin	China	39.3434	117.3616	14239000
+Shenyang	China	41.8057	123.4315	7682000
+Harbin	China	45.8038	126.5350	6778000
+Suzhou	China	31.2989	120.5853	8127000
+Qingdao	China	36.0671	120.3826	5991000
+Dalian	China	38.9140	121.6147	6057000
+Xiamen	China	24.4798	118.0894	4007000
+Kunming	China	25.0389	102.7183	4679000
+Urumqi	China	43.8256	87.6168	4729000
+Hong Kong	Hong Kong	22.3193	114.1694	7498100
+Macau	Macau	22.1987	113.5439	678800
+Taipei	Taiwan	25.0330	121.5654	2511886
+Kaohsiung	Taiwan	22.6273	120.3014	2737660
+Taichung	Taiwan	24.1477	120.6736	2845909
+Seoul	South Korea	37.5665	126.9780	9988000
+Busan	South Korea	35.1796	129.0756	3476000
+Incheon	South Korea	37.4563	126.7052	2842000
+Daegu	South Korea	35.8714	128.6014	2175000
+Daejeon	South Korea	36.3504	127.3845	1551000
+Gwangju	South Korea	35.1595	126.8526	1535000
+Tokyo	Japan	35.6762	139.6503	37194000
+Osaka	Japan	34.6937	135.5023	19013000
+Yokohama	Japan	35.4437	139.6380	3772000
+Nagoya	Japan	35.1815	136.9066	9571000
+Sapporo	Japan	43.0618	141.3545	2673000
+Fukuoka	Japan	33.5902	130.4017	5478000
+Kobe	Japan	34.6901	135.1955	1508000
+Kyoto	Japan	35.0116	135.7681	1448000
+Hiroshima	Japan	34.3853	132.4553	2093000
+Sendai	Japan	38.2682	140.8694	2355000
+Naha	Japan	26.2124	127.6809	314000
+Ulaanbaatar	Mongolia	47.8864	106.9057	1672000
+Pyongyang	North Korea	39.0392	125.7625	3158000
+Sydney	Australia	-33.8688	151.2093	5121000
+Melbourne	Australia	-37.8136	144.9631	5235000
+Brisbane	Australia	-27.4698	153.0251	2505000
+Perth	Australia	-31.9505	115.8605	2118000
+Adelaide	Australia	-34.9285	138.6007	1367000
+Canberra	Australia	-35.2809	149.1300	472000
+Gold Coast	Australia	-28.0167	153.4000	724000
+Hobart	Australia	-42.8821	147.3272	247000
+Darwin	Australia	-12.4634	130.8456	148000
+Auckland	New Zealand	-36.8485	174.7633	1673000
+Wellington	New Zealand	-41.2865	174.7762	422000
+Christchurch	New Zealand	-43.5321	172.6362	394000
+Suva	Fiji	-18.1416	178.4419	185913
+Port Moresby	Papua New Guinea	-9.4438	147.1803	410000
+Noumea	New Caledonia	-22.2758	166.4580	182341
+Papeete	French Polynesia	-17.5516	-149.5585	136771
+Apia	Samoa	-13.8507	-171.7514	37708
+Nuku'alofa	Tonga	-21.1394	-175.2049	24571
+Port Vila	Vanuatu	-17.7333	168.3273	51437
+Honiara	Solomon Islands	-9.4456	159.9729	92344
+Charleston	United States	32.7765	-79.9311	153672
+Raleigh	United States	35.7796	-78.6382	476587
+Baltimore	United States	39.2904	-76.6122	569931
+Cleveland	United States	41.4993	-81.6944	361607
+Columbus	United States	39.9612	-82.9988	907971
+Indianapolis	United States	39.7684	-86.1581	880621
+Kansas City	United States	39.0997	-94.5786	509297
+St. Louis	United States	38.6270	-90.1994	286578
+Milwaukee	United States	43.0389	-87.9065	563305
+Oklahoma City	United States	35.4676	-97.5164	694800
+Memphis	United States	35.1495	-90.0490	621056
+Louisville	United States	38.2527	-85.7585	624444
+Tucson	United States	32.2226	-110.9747	546574
+Albuquerque	United States	35.0844	-106.6504	561008
+Sacramento	United States	38.5816	-121.4944	528001
+Omaha	United States	41.2565	-95.9345	485153
+Tampa	United States	27.9506	-82.4572	398173
+Jacksonville	United States	30.3322	-81.6557	971319
+Boise	United States	43.6150	-116.2023	236634
+Des Moines	United States	41.5868	-93.6250	211034
+Baton Rouge	United States	30.4515	-91.1871	221453
+Richmond	United States	37.5407	-77.4360	229395
+Providence	United States	41.8240	-71.4128	189563
+Hartford	United States	41.7658	-72.6734	120686
+Buffalo	United States	42.8864	-78.8784	276486
+Saskatoon	Canada	52.1579	-106.6702	266141
+Regina	Canada	50.4452	-104.6189	226404
+St. John's	Canada	47.5615	-52.7126	110525
+Hamilton	Canada	43.2557	-79.8711	569353
+London	Canada	42.9849	-81.2453	422324
+Veracruz	Mexico	19.1738	-96.1342	607209
+Oaxaca	Mexico	17.0732	-96.7266	270955
+Chihuahua	Mexico	28.6330	-106.0691	925762
+Hermosillo	Mexico	29.0729	-110.9559	855563
+San Luis Potosi	Mexico	22.1565	-100.9855	911908
+Acapulco	Mexico	16.8531	-99.8237	658609
+Nassau	Bahamas	25.0480	-77.3554	274400
+Belmopan	Belize	17.2510	-88.7590	20621
+Bridgetown	Barbados	13.1132	-59.5988	110000
+Port of Spain	Trinidad and Tobago	10.6549	-61.5019	37074
+Port-au-Prince	Haiti	18.5944	-72.3074	1234742
+Goiania	Brazil	-16.6869	-49.2648	1437237
+Campinas	Brazil	-22.9099	-47.0626	1138309
+Florianopolis	Brazil	-27.5954	-48.5480	537213
+Natal	Brazil	-5.7793	-35.2009	751300
+Vitoria	Brazil	-20.3155	-40.3128	322869
+Tucuman	Argentina	-26.8083	-65.2176	605767
+Mar del Plata	Argentina	-38.0055	-57.5426	682605
+Salta	Argentina	-24.7821	-65.4232	618375
+Ushuaia	Argentina	-54.8019	-68.3030	82615
+Trujillo	Peru	-8.1116	-79.0287	919899
+Bucaramanga	Colombia	7.1193	-73.1227	613400
+Pereira	Colombia	4.8087	-75.6906	482000
+Cuenca	Ecuador	-2.9001	-79.0059	361524
+Cochabamba	Bolivia	-17.4140	-66.1653	632013
+Antofagasta	Chile	-23.6509	-70.3975	361873
+Punta Arenas	Chile	-53.1638	-70.9171	131592
+Valencia	Venezuela	10.1620	-68.0077	1585502
+Sheffield	United Kingdom	53.3811	-1.4701	556500
+Newcastle upon Tyne	United Kingdom	54.9783	-1.6178	300196
+Cardiff	United Kingdom	51.4816	-3.1791	362310
+Aberdeen	United Kingdom	57.1497	-2.0943	198590
+Galway	Ireland	53.2707	-9.0568	85910
+Montpellier	France	43.6108	3.8767	302454
+Rennes	France	48.1173	-1.6778	225081
+Brest	France	48.3904	-4.4861	139619
+Bremen	Germany	53.0793	8.8017	569396
+Dortmund	Germany	51.5136	7.4653	593317
+Essen	Germany	51.4556	7.0116	584580
+Freiburg	Germany	47.9990	7.8421	236140
+Palma	Spain	39.5696	2.6502	423350
+Las Palmas	Spain	28.1235	-15.4363	378027
+Granada	Spain	37.1773	-3.5986	230595
+Coimbra	Portugal	40.2033	-8.4103	140816
+Funchal	Portugal	32.6669	-16.9241	105795
+Bari	Italy	41.1171	16.8719	315948
+Catania	Italy	37.5079	15.0830	298762
+Verona	Italy	45.4384	10.9916	255588
+Eindhoven	Netherlands	51.4416	5.4697	243730
+Groningen	Netherlands	53.2194	6.5665	238147
+Liege	Belgium	50.6326	5.5797	195278
+Bruges	Belgium	51.2093	3.2247	119541
+Lausanne	Switzerland	46.5197	6.6323	141418
+Innsbruck	Austria	47.2692	11.4041	131059
+Linz	Austria	48.3069	14.2858	210118
+Odense	Denmark	55.4038	10.4024	182387
+Trondheim	Norway	63.4305	10.3951	212660
+Tromso	Norway	69.6492	18.9553	77992
+Uppsala	Sweden	59.8586	17.6389	166698
+Oulu	Finland	65.0121	25.4651	212101
+Turku	Finland	60.4518	22.2666	197900
+Lodz	Poland	51.7592	19.4560	658444
+Szczecin	Poland	53.4285	14.5528	391566
+Ostrava	Czechia	49.8209	18.2625	283504
+Debrecen	Hungary	47.5316	21.6273	201582
+Timisoara	Romania	45.7489	21.2087	250849
+Iasi	Romania	47.1585	27.6014	271692
+Plovdiv	Bulgaria	42.1354	24.7453	319612
+Varna	Bulgaria	43.2141	27.9147	310664
+Heraklion	Greece	35.3387	25.1442	145440
+Split	Croatia	43.5081	16.4402	160577
+Novi Sad	Serbia	45.2671	19.8335	260438
+Dnipro	Ukraine	48.4647	35.0462	968502
+Kaunas	Lithuania	54.8985	23.9036	305120
+Tartu	Estonia	58.3780	26.7290	97524
+Nizhny Novgorod	Russia	56.2965	43.9361	1213477
+Samara	Russia	53.1959	50.1002	1163645
+Omsk	Russia	54.9885	73.3242	1110836
+Rostov-on-Don	Russia	47.2357	39.7015	1135968
+Sochi	Russia	43.6028	39.7342	446599
+Irkutsk	Russia	52.2869	104.3050	611215
+Adana	Turkey	37.0000	35.3213	2274106
+Gaziantep	Turkey	37.0662	37.3833	2154051
+Konya	Turkey	37.8746	32.4932	2296347
+Trabzon	Turkey	41.0027	39.7168	818023
+Fes	Morocco	34.0181	-5.0078	1112072
+Tangier	Morocco	35.7595	-5.8340	947952
+Oran	Algeria	35.6971	-0.6308	1560329
+Constantine	Algeria	36.3650	6.6147	448374
+Sfax	Tunisia	34.7406	10.7603	330440
+Benghazi	Libya	32.1194	20.0868	631555
+Port Harcourt	Nigeria	4.8156	7.0498	3480000
+Enugu	Nigeria	6.4584	7.5464	847000
+Freetown	Sierra Leone	8.4657	-13.2317	1309000
+Monrovia	Liberia	6.3156	-10.8074	1678000
+Conakry	Guinea	9.6412	-13.5784	2095000
+Lome	Togo	6.1256	1.2254	1978000
+Cotonou	Benin	6.3703	2.3912	1228000
+Libreville	Gabon	0.4162	9.4673	870000
+Bangui	Central African Republic	4.3947	18.5582	958000
+Juba	South Sudan	4.8594	31.5713	459000
+Asmara	Eritrea	15.3229	38.9251	1073000
+Djibouti	Djibouti	11.8251	42.5903	603900
+Mogadishu	Somalia	2.0469	45.3182	2610000
+Arusha	Tanzania	-3.3869	36.6830	617631
+Mwanza	Tanzania	-2.5164	32.9175	1182000
+Lilongwe	Malawi	-13.9626	33.7741	1282000
+Blantyre	Malawi	-15.7861	35.0058	994000
+Bulawayo	Zimbabwe	-20.1325	28.6265	665940
+Maseru	Lesotho	-29.3151	27.4869	330760
+Mbabane	Eswatini	-26.3054	31.1367	94874
+Bloemfontein	South Africa	-29.0852	26.1596	556000
+Gqeberha	South Africa	-33.9608	25.6022	1293000
+Dammam	Saudi Arabia	26.4207	50.0888	1532326
+Sharjah	United Arab Emirates	25.3463	55.4209	1800000
+Haifa	Israel	32.7940	34.9896	290306
+Erbil	Iraq	36.1911	44.0092	932800
+Tabriz	Iran	38.0962	46.2738	1660000
+Samarkand	Uzbekistan	39.6542	66.9597	573200
+Shymkent	Kazakhstan	42.3417	69.5901	1192120
+Multan	Pakistan	30.1575	71.5249	2215381
+Quetta	Pakistan	30.1798	66.9750	1565546
+Agra	India	27.1767	78.0081	2355000
+Varanasi	India	25.3176	82.9739	1739000
+Amritsar	India	31.6340	74.8723	1443000
+Madurai	India	9.9252	78.1198	1830000
+Mysuru	India	12.2958	76.6394	1288000
+Mangaluru	India	12.9141	74.8560	747000
+Vijayawada	India	16.5062	80.6480	2204000
+Ranchi	India	23.3441	85.3096	1547000
+Raipur	India	21.2514	81.6296	1828000
+Dehradun	India	30.3165	78.0322	1007000
+Shimla	India	31.1048	77.1734	206575
+Pokhara	Nepal	28.2096	83.9856	513504
+Sylhet	Bangladesh	24.8949	91.8687	956000
+Khulna	Bangladesh	22.8456	89.5403	966000
+Kandy	Sri Lanka	7.2906	80.6337	125400
+Pattaya	Thailand	12.9236	100.8825	320262
+Hue	Vietnam	16.4637	107.5909	652572
+Siem Reap	Cambodia	13.3633	103.8564	245494
+Luang Prabang	Laos	19.8833	102.1333	90000
+Naypyidaw	Myanmar	19.7633	96.0785	1160242
+Penang	Malaysia	5.4164	100.3327	794000
+Kuching	Malaysia	1.5533	110.3592	617887
+Kota Kinabalu	Malaysia	5.9804	116.0735	500425
+Yogyakarta	Indonesia	-7.7956	110.3695	422732
+Palembang	Indonesia	-2.9761	104.7754	1707996
+Balikpapan	Indonesia	-1.2379	116.8529	727655
+Iloilo City	Philippines	10.7202	122.5621	457626
+Baguio	Philippines	16.4023	120.5960	366358
+Changsha	China	28.2282	112.9388	5075000
+Zhengzhou	China	34.7466	113.6253	5871000
+Jinan	China	36.6512	117.1201	5867000
+Hefei	China	31.8206	117.2272	4618000
+Fuzhou	China	26.0745	119.2965	4173000
+Ningbo	China	29.8683	121.5440	4723000
+Wuxi	China	31.4912	120.3119	4242000
+Changchun	China	43.8171	125.3235	4737000
+Nanning	China	22.8170	108.3665	4087000
+Guiyang	China	26.6470	106.6302	4136000
+Lhasa	China	29.6525	91.1721	867891
+Tainan	Taiwan	22.9997	120.2270	1859946
+Hsinchu	Taiwan	24.8138	120.9675	456475
+Suwon	South Korea	37.2636	127.0286	1190000
+Ulsan	South Korea	35.5384	129.3114	1110000
+Jeju	South Korea	33.4996	126.5312	492306
+Kawasaki	Japan	35.5308	139.7029	1540000
+Saitama	Japan	35.8617	139.6455	1340000
+Kitakyushu	Japan	33.8834	130.8752	924000
+Kanazawa	Japan	36.5613	136.6562	462000
+Nagasaki	Japan	32.7503	129.8777	400000
+Newcastle	Australia	-32.9283	151.7817	464000
+Wollongong	Australia	-34.4278	150.8931	312000
+Geelong	Australia	-38.1499	144.3617	274000
+Townsville	Australia	-19.2590	146.8169	183000
+Cairns	Australia	-16.9186	145.7781	157000
+Hamilton	New Zealand	-37.7870	175.2793	185000
+Tauranga	New Zealand	-37.6878	176.1651	161000
+Dunedin	New Zealand	-45.8788	170.5028	134000
+Queenstown	New Zealand	-45.0312	168.6626	47800

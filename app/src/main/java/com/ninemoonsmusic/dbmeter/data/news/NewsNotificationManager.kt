@@ -15,6 +15,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.MainActivity
 import com.ninemoonsmusic.dbmeter.R
 import com.ninemoonsmusic.dbmeter.domain.news.NewsArticle
@@ -237,45 +238,61 @@ object NewsNotificationManager {
     }
 
     fun loadSafeNotificationThumbnail(rawUrl: String?): Bitmap? {
-        if (!RssFeedParser.isValidHttpUrl(rawUrl)) return null
-        val url = rawUrl!!.trim()
+        if (!RssFeedParser.isSafePublicHttpsUrl(rawUrl)) return null
         return runCatching {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 4000
-                readTimeout = 4000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "dBMeter-Android/1.4.9")
-            }
-            try {
-                if (conn.responseCode !in 200..299) return@runCatching null
-                val bytes = conn.inputStream.use { input ->
-                    val buf = ByteArray(4096)
-                    val out = ByteArrayOutputStream()
-                    var total = 0
-                    while (true) {
-                        val read = input.read(buf)
-                        if (read <= 0) break
-                        total += read
-                        if (total > MAX_IMAGE_BYTES) return@runCatching null
-                        out.write(buf, 0, read)
+            var currentUrl = rawUrl!!.trim()
+            var redirectsRemaining = 2
+            while (true) {
+                val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 4000
+                    readTimeout = 4000
+                    instanceFollowRedirects = false
+                    setRequestProperty("User-Agent", "dBMeter-Android/${BuildConfig.VERSION_NAME}")
+                }
+                try {
+                    val code = conn.responseCode
+                    if (code in 301..308 && redirectsRemaining > 0) {
+                        val location = conn.getHeaderField("Location") ?: return@runCatching null
+                        val resolved = URL(URL(currentUrl), location).toString()
+                        if (!RssFeedParser.isSafePublicHttpsUrl(resolved)) return@runCatching null
+                        currentUrl = resolved
+                        redirectsRemaining--
+                        continue
                     }
-                    out.toByteArray()
+                    if (code !in 200..299) return@runCatching null
+                    val contentType = conn.contentType?.lowercase().orEmpty()
+                    if (contentType.isNotEmpty() && !contentType.startsWith("image/")) return@runCatching null
+                    val bytes = conn.inputStream.use { input ->
+                        val buf = ByteArray(4096)
+                        val out = ByteArrayOutputStream()
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            total += read
+                            if (total > MAX_IMAGE_BYTES) return@runCatching null
+                            out.write(buf, 0, read)
+                        }
+                        out.toByteArray()
+                    }
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    var sample = 1
+                    while ((bounds.outWidth / sample) > 640 || (bounds.outHeight / sample) > 360) {
+                        sample *= 2
+                    }
+                    return@runCatching BitmapFactory.decodeByteArray(
+                        bytes,
+                        0,
+                        bytes.size,
+                        BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+                    )
+                } finally {
+                    conn.disconnect()
                 }
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                var sample = 1
-                while ((bounds.outWidth / sample) > 640 || (bounds.outHeight / sample) > 360) {
-                    sample *= 2
-                }
-                BitmapFactory.decodeByteArray(
-                    bytes,
-                    0,
-                    bytes.size,
-                    BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
-                )
-            } finally {
-                conn.disconnect()
             }
+            @Suppress("UNREACHABLE_CODE")
+            null
         }.getOrNull()
     }
 }

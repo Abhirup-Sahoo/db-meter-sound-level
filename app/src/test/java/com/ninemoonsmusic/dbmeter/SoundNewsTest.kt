@@ -113,6 +113,37 @@ class SoundNewsTest {
     }
 
     @Test
+    fun parseXxePayloadAndUnsafeUrls_areBlocked() {
+        val xxe = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE foo [
+              <!ENTITY xxe SYSTEM "file:///etc/passwd">
+            ]>
+            <rss version="2.0"><channel>
+              <item>
+                <title>Acoustic Research &xxe;</title>
+                <link>https://example.org/noise-study</link>
+                <description>Noise pollution analysis.</description>
+              </item>
+            </channel></rss>
+        """.trimIndent()
+        assertTrue(RssFeedParser.parse(xxe, researchSource).isFailure)
+
+        assertTrue(RssFeedParser.isSafePublicHttpsUrl("https://cdn.example.org/image.png"))
+        assertFalse(RssFeedParser.isSafePublicHttpsUrl("http://cdn.example.org/image.png"))
+        assertFalse(RssFeedParser.isSafePublicHttpsUrl("https://localhost/img.png"))
+        assertFalse(RssFeedParser.isSafePublicHttpsUrl("https://127.0.0.1/img.png"))
+        assertFalse(RssFeedParser.isSafePublicHttpsUrl("https://169.254.169.254/latest/meta-data/"))
+        assertFalse(RssFeedParser.isSafePublicHttpsUrl("https://192.168.1.1/admin.png"))
+        assertFalse(RssFeedParser.isSafePublicHttpsUrl("https://10.0.0.1/internal.png"))
+        assertFalse(RssFeedParser.isSafePublicHttpsUrl("https://172.16.0.1/internal.png"))
+        assertFalse(RssFeedParser.isSafePublicHttpsUrl("https://user:pass@example.org/img.png"))
+        assertFalse(RssFeedParser.isHttpUrlSafeCheckFallback("file:///etc/passwd"))
+    }
+
+    private fun RssFeedParser.isHttpUrlSafeCheckFallback(url: String): Boolean = isValidHttpUrl(url)
+
+    @Test
     fun broadAgencyFilter_excludesOffTopicAndTruncatesLongSummaries() {
         val longDesc = "Acoustic exposure and hearing protection research ".repeat(15)
         val xml = """

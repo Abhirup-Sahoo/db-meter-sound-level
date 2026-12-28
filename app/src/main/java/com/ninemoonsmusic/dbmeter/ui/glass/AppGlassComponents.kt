@@ -128,7 +128,7 @@ object AppGlassTokens {
     val ControlHeight = 48.dp
     val HairlineWidth = 1.dp
     val FocusBorderWidth = 1.35.dp
-    val NavDockHeight = 66.dp
+    val NavDockHeight = 64.dp
     val TabBarHeight = 48.dp
     const val MotionFastMs = 150
     const val MotionMediumMs = 220
@@ -147,7 +147,7 @@ object AppGlassTokens {
     const val ExpressiveDamping = 0.76f
     const val ExpressiveStiffness = 380f
     const val EntranceStaggerStepMs = 38L
-    val DarkBackdropBase = Color(0xFF060B15)
+    val DarkBackdropBase = Color(0xFF04070E)
     val LightBackdropBase = Color(0xFFEDF3FA)
     val CyanAccent = Color(0xFF00D9EC)
     val TealAccent = Color(0xFF14B8AD)
@@ -169,18 +169,18 @@ object AppGlassTokens {
     val DarkLiquidMid = Color(0x52101B2B)
     val DarkLiquidBottom = Color(0x8A0A111D)
     val DarkSmokedBottom = Color(0xB3090E18)
-    val DarkBorderTop = Color(0x70FFFFFF)
-    val DarkBorderBottom = Color(0x16FFFFFF)
+    val DarkBorderTop = Color(0x78FFFFFF)
+    val DarkBorderBottom = Color(0x14FFFFFF)
     val LightBorderTop = Color(0xEDFFFFFF)
     val LightBorderBottom = Color(0x2E122C46)
-    const val DarkShadowAlpha = 0.28f
+    const val DarkShadowAlpha = 0.34f
     const val LightShadowAlpha = 0.11f
     val CardRadius get() = CardCornerRadius
     val ButtonRadius get() = ControlCornerRadius
     val CompactRadius get() = 14.dp
-    fun primaryInk(dark: Boolean) = if (dark) Color(0xFFF3F8FF) else Color(0xFF0B1626)
-    fun secondaryInk(dark: Boolean) = if (dark) Color(0xFFC2D2E8) else Color(0xFF42546B)
-    fun activeTabInk(dark: Boolean) = if (dark) Color(0xFFF5FCFF) else Color(0xFF006474)
+    fun primaryInk(dark: Boolean) = if (dark) Color(0xFFF5F8FE) else Color(0xFF0B1626)
+    fun secondaryInk(dark: Boolean) = if (dark) Color(0xFFAAB9CF) else Color(0xFF42546B)
+    fun activeTabInk(dark: Boolean) = if (dark) Color(0xFFF7FCFF) else Color(0xFF006474)
     fun dialogScrim(dark: Boolean) = if (dark) Color(0xAC030710) else Color(0x660F1D32)
     val DarkTealPrimary get() = DarkAccentPrimary
     val DarkTealSecondary get() = DarkSelectionFill
@@ -190,25 +190,25 @@ object AppGlassTokens {
 }
 
 internal fun appGlassMaterialFor(preset: AppGlassPreset, dark: Boolean): GlassMaterial = when (preset) {
-    AppGlassPreset.REGULAR -> GlassMaterial.liquid(dark, finish = 0.36f).copy(
-        bevel = 16.dp,
-        refraction = 6.dp,
-        falloff = 2.2f,
-        dispersion = 0.02f,
-        frost = 10.dp,
-        tint = if (dark) Color(0xFF132238) else Color(0xFFF3F8FF),
-        tintAmount = if (dark) 0.48f else 0.44f,
-        edge = 0.06f,
-        rim = if (dark) 0.14f else 0.20f,
-        specular = 0.10f,
-        hairline = if (dark) 0.56f else 0.72f,
-        farHairline = if (dark) 0.28f else 0.36f,
-        hairlineWidth = 0.9.dp,
-        hairlineFocus = 1.9f,
-        saturation = 1.18f,
-        rimGlow = if (dark) 0.09f else 0.12f,
-        shadow = if (dark) 0.22f else 0.08f,
-        selectionSpill = 0.15f
+    AppGlassPreset.REGULAR -> GlassMaterial.liquid(dark, finish = 0.26f).copy(
+        bevel = 18.dp,
+        refraction = 7.5.dp,
+        falloff = 2.15f,
+        dispersion = 0.028f,
+        frost = 14.dp,
+        tint = if (dark) Color(0xFF122136) else Color(0xFFF3F8FF),
+        tintAmount = if (dark) 0.34f else 0.36f,
+        edge = 0.10f,
+        rim = if (dark) 0.20f else 0.24f,
+        specular = 0.18f,
+        hairline = if (dark) 0.72f else 0.78f,
+        farHairline = if (dark) 0.32f else 0.40f,
+        hairlineWidth = 0.95.dp,
+        hairlineFocus = 2.1f,
+        saturation = 1.28f,
+        rimGlow = if (dark) 0.12f else 0.14f,
+        shadow = if (dark) 0.28f else 0.10f,
+        selectionSpill = 0.16f
     )
     AppGlassPreset.CLEAR -> GlassMaterial.clear(dark).copy(
         bevel = 14.dp,
@@ -230,32 +230,44 @@ internal fun appGlassMaterialFor(preset: AppGlassPreset, dark: Boolean): GlassMa
     )
     // Primary floating optical glass (dock, top bar, tabs, primary controls).
     // Note: refraction * falloff = 11 * 2.0 = 22 < bevel (24) so edges never fold over.
-    AppGlassPreset.LIQUID -> GlassMaterial.liquid(dark, finish = 0.12f).copy(
+    AppGlassPreset.LIQUID -> GlassMaterial.liquid(dark, finish = 0.14f).copy(
         bevel = 24.dp,
         refraction = 11.dp,
         falloff = 2.0f,
-        dispersion = 0.045f,
-        frost = 2.5.dp,
-        tint = if (dark) Color(0xFF0B1525) else Color(0xFFF2F8FF),
-        tintAmount = if (dark) 0.26f else 0.16f,
+        dispersion = 0.042f,
+        frost = 3.5.dp,
+        tint = if (dark) Color(0xFF0A1322) else Color(0xFFF2F8FF),
+        tintAmount = if (dark) 0.24f else 0.16f,
         edge = 0f,
         rim = 0f,
         specular = 0f,
-        hairline = if (dark) 0.78f else 0.88f,
-        farHairline = if (dark) 0.44f else 0.50f,
-        hairlineWidth = 1.dp,
-        hairlineFocus = 2.2f,
-        saturation = 1.32f,
+        hairline = if (dark) 0.80f else 0.88f,
+        farHairline = if (dark) 0.42f else 0.50f,
+        hairlineWidth = 0.95.dp,
+        hairlineFocus = 2.25f,
+        saturation = 1.30f,
         rimGlow = if (dark) 0.14f else 0.18f,
-        shadow = if (dark) 0.34f else 0.13f,
+        shadow = if (dark) 0.38f else 0.13f,
         selectionSpill = 0f
     )
-    AppGlassPreset.MATTE -> GlassMaterial.matte(dark).copy(
-        tint = if (dark) Color(0xFF101B2D) else Color(0xFFF6F9FE),
-        tintAmount = if (dark) 0.66f else 0.58f,
-        hairline = if (dark) 0.42f else 0.56f,
-        farHairline = if (dark) 0.20f else 0.28f,
-        rimGlow = if (dark) 0.06f else 0.08f
+    AppGlassPreset.MATTE -> GlassMaterial.liquid(dark, finish = 0.42f).copy(
+        bevel = 14.dp,
+        refraction = 5.dp,
+        falloff = 2.2f,
+        dispersion = 0.016f,
+        frost = 16.dp,
+        tint = if (dark) Color(0xFF0F1B2E) else Color(0xFFF4F8FE),
+        tintAmount = if (dark) 0.42f else 0.44f,
+        edge = 0.06f,
+        rim = if (dark) 0.14f else 0.18f,
+        specular = 0.10f,
+        hairline = if (dark) 0.52f else 0.62f,
+        farHairline = if (dark) 0.24f else 0.32f,
+        hairlineWidth = 0.85.dp,
+        hairlineFocus = 1.9f,
+        saturation = 1.22f,
+        rimGlow = if (dark) 0.09f else 0.10f,
+        shadow = if (dark) 0.20f else 0.07f
     )
     AppGlassPreset.CRYSTAL -> GlassMaterial.liquid(dark, finish = 0.06f).copy(
         bevel = 20.dp,
@@ -360,18 +372,18 @@ fun AppGlassSurface(
         )
     } else {
         val fallbackTop = if (dark) {
-            lerp(Color(0xFF15253D), accentColor ?: Color(0xFF15253D), 0.12f).copy(alpha = 0.96f)
+            lerp(Color(0xFF13243B), accentColor ?: Color(0xFF13243B), 0.14f).copy(alpha = 0.80f)
         } else {
-            lerp(Color(0xFFFFFFFF), accentColor ?: Color(0xFFFFFFFF), 0.05f).copy(alpha = 0.98f)
+            lerp(Color(0xFFFFFFFF), accentColor ?: Color(0xFFFFFFFF), 0.05f).copy(alpha = 0.88f)
         }
         val fallbackBottom = if (dark) {
-            lerp(Color(0xFF0B1424), accentColor ?: Color(0xFF0B1424), 0.08f).copy(alpha = 0.98f)
+            lerp(Color(0xFF0A1221), accentColor ?: Color(0xFF0A1221), 0.10f).copy(alpha = 0.86f)
         } else {
-            lerp(Color(0xFFECF3FC), accentColor ?: Color(0xFFECF3FC), 0.07f).copy(alpha = 0.99f)
+            lerp(Color(0xFFECF3FC), accentColor ?: Color(0xFFECF3FC), 0.07f).copy(alpha = 0.92f)
         }
         val borderBrush = Brush.verticalGradient(
             if (dark) {
-                listOf(Color(0x66CFE6FF), Color(0x22FFFFFF), Color(0x3082A9DC))
+                listOf(Color(0x8CD8ECFF), Color(0x2EFFFFFF), Color(0x4586B2E6))
             } else {
                 listOf(Color(0xF5FFFFFF), Color(0x4A122A46), Color(0x3C204064))
             }
@@ -391,7 +403,7 @@ fun AppGlassSurface(
 @Composable
 fun AppGlassCard(
     modifier: Modifier = Modifier,
-    preset: AppGlassPreset = AppGlassPreset.MATTE,
+    preset: AppGlassPreset = AppGlassPreset.REGULAR,
     cornerRadius: Dp = AppGlassTokens.CardCornerRadius,
     accentColor: Color? = null,
     useLiveBackdrop: Boolean = true,
@@ -623,7 +635,7 @@ fun AppGlassNavigation(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout))
-            .padding(horizontal = if (isCompactWidth) 10.dp else 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (isCompactWidth) 10.dp else 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         AppGlassSurface(
@@ -662,6 +674,14 @@ fun AppGlassNavigation(
                 items.forEach { screen ->
                     val isSelected = currentRoute == screen.route
                     val tint = if (isSelected) AppGlassTokens.activeTabInk(dark) else AppGlassTokens.secondaryInk(dark)
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.07f else 1f,
+                        animationSpec = if (reducedMotion) snap() else spring(
+                            dampingRatio = AppGlassTokens.PressSpringDamping,
+                            stiffness = AppGlassTokens.PressSpringStiffness
+                        ),
+                        label = "navIconScale"
+                    )
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -676,7 +696,12 @@ fun AppGlassNavigation(
                             imageVector = screen.icon,
                             contentDescription = null,
                             tint = tint,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier
+                                .size(20.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(

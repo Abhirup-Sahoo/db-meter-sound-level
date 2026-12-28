@@ -20,6 +20,15 @@ class CsvAndPdfExportTest {
     }
 
     @Test
+    fun csvEscape_neutralizesSpreadsheetFormulaInjection() {
+        assertEquals("'=SUM(A1:A2)", CsvExportManager.escapeCsv("=SUM(A1:A2)"))
+        assertEquals("'+cmd|' /C calc'!A0", CsvExportManager.escapeCsv("+cmd|' /C calc'!A0"))
+        assertEquals("'-2+3", CsvExportManager.escapeCsv("-2+3"))
+        assertEquals("\"'@IMPORTXML(\"\"https://evil\"\")\"", CsvExportManager.escapeCsv("@IMPORTXML(\"https://evil\")"))
+        assertEquals("'\tTAB", CsvExportManager.escapeCsv("\tTAB"))
+    }
+
+    @Test
     fun formatIsoTimestamp_outputsUtcIso8601() {
         val iso = CsvExportManager.formatIsoTimestamp(0L)
         assertEquals("1970-01-01T00:00:00.000Z", iso)

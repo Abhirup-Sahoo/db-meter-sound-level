@@ -1,0 +1,388 @@
+name: Release & Uptodown Package Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_channel:
+        description: "Build release channel (Release = stable, Beta = prerelease)"
+        required: true
+        type: choice
+        options:
+          - Release
+          - Beta
+        default: Release
+      publish_github_release:
+        description: "Publish a GitHub Release after verification (requires production-release environment approval)"
+        required: false
+        type: boolean
+        default: false
+      create_as_draft:
+        description: "When publishing a GitHub Release, create it as a Draft first"
+        required: false
+        type: boolean
+        default: true
+      allow_same_version_dry_run:
+        description: "Allow packaging the same versionCode as the latest release (dry-run only; ignored when publishing)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-uptodown-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  EXPECTED_PACKAGE_NAME: "com.ninemoonsmusic.dbmeter"
+  EXPECTED_CERT_SHA256: "052a57e5a3f30b9fb73de8ce7b0bc29522cc8ca7b4eaeb29828648497d5159aa"
+  JAVA_VERSION: "17"
+
+jobs:
+  build-and-verify:
+    name: Build, Verify & Prepare Uptodown Package
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      version_name: ${{ steps.verify_apk.outputs.version_name }}
+      version_code: ${{ steps.verify_apk.outputs.version_code }}
+      apk_filename: ${{ steps.package.outputs.apk_filename }}
+      apk_sha256: ${{ steps.verify_apk.outputs.apk_sha256 }}
+      apk_size: ${{ steps.verify_apk.outputs.apk_size }}
+      cert_sha256: ${{ steps.verify_apk.outputs.cert_sha256 }}
+      release_channel: ${{ inputs.release_channel }}
+      tag_name: ${{ steps.package.outputs.tag_name }}
+      bundle_dir: ${{ steps.package.outputs.bundle_dir }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate required signing secrets exist (fail closed)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for var in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Missing required encrypted secret: ${var}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Aborting to prevent fallback to debug signing."
+            exit 1
+          fi
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore temporary signing keystore and properties
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEYSTORE_PATH="${RUNNER_TEMP}/release-keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          cat > keystore.properties <<EOF
+          storeFile=${KEYSTORE_PATH}
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+
+      - name: Run unit tests and build signed Release APK
+        env:
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+          ADMOB_BANNER_AD_UNIT_ID: ${{ secrets.ADMOB_BANNER_AD_UNIT_ID }}
+          ADMOB_NATIVE_AD_UNIT_ID: ${{ secrets.ADMOB_NATIVE_AD_UNIT_ID }}
+          RELEASE_CHANNEL: ${{ inputs.release_channel }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew runUnitTests assembleRelease -PreleaseChannel="${RELEASE_CHANNEL}" --no-daemon --console=plain
+
+      - name: Verify APK identity, non-debuggable flag, monotonic versionCode, and signing certificate
+        id: verify_apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_RELEASE: ${{ inputs.publish_github_release }}
+          ALLOW_SAME_DRY_RUN: ${{ inputs.allow_same_version_dry_run }}
+        run: |
+          set -euo pipefail
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "::error::Release APK not found at ${APK_PATH}"
+            exit 1
+          fi
+
+          BUILD_TOOLS_DIR="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT2="${BUILD_TOOLS_DIR}/aapt2"
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+
+          BADGING="$("$AAPT2" dump badging "$APK_PATH")"
+          PKG_NAME="$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n 1)"
+          VERSION_NAME="$(printf '%s\n' "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+          MIN_SDK="$(printf '%s\n' "$BADGING" | sed -n "s/^minSdkVersion:'\([0-9]*\)'.*/\1/p" | head -n 1)"
+          TARGET_SDK="$(printf '%s\n' "$BADGING" | sed -n "s/^targetSdkVersion:'\([0-9]*\)'.*/\1/p" | head -n 1)"
+
+          if [ "$PKG_NAME" != "$EXPECTED_PACKAGE_NAME" ]; then
+            echo "::error::Package mismatch. Expected '${EXPECTED_PACKAGE_NAME}', got '${PKG_NAME}'."
+            exit 1
+          fi
+
+          if printf '%s\n' "$BADGING" | grep -q "application-debuggable"; then
+            echo "::error::APK is marked debuggable. Refusing to continue."
+            exit 1
+          fi
+
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::Failed to parse versionName or versionCode from APK."
+            exit 1
+          fi
+
+          # Check monotonically increasing versionCode against existing GitHub Releases
+          HIGHEST_CODE="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '
+            [ .[] | select(.draft == false) | (
+              (try ((.name // "") | capture("Build[[:space:]]+(?<c>[0-9]+)").c) catch empty),
+              (try ((.body // "") | capture("versionCode:[[:space:]]*(?<c>[0-9]+)").c) catch empty)
+            ) | tonumber ] | max // 0
+          ')"
+          echo "Highest published GitHub release versionCode: ${HIGHEST_CODE}"
+          if [ "$PUBLISH_RELEASE" = "true" ] || [ "$ALLOW_SAME_DRY_RUN" != "true" ]; then
+            if [ "$VERSION_CODE" -le "$HIGHEST_CODE" ]; then
+              echo "::error::versionCode (${VERSION_CODE}) must be strictly greater than highest published versionCode (${HIGHEST_CODE})."
+              exit 1
+            fi
+          fi
+
+          SIGN_OUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH")"
+          printf '%s\n' "$SIGN_OUT" | grep -E "Verifies|Signer #1 certificate DN|Signer #1 certificate SHA-256"
+          CERT_SHA256="$(printf '%s\n' "$SIGN_OUT" | sed -n 's/^Signer #1 certificate SHA-256 digest: \([0-9a-fA-F]*\).*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          EXPECTED_LOWER="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:upper:]' '[:lower:]')"
+
+          if [ -z "$CERT_SHA256" ] || [ "$CERT_SHA256" != "$EXPECTED_LOWER" ]; then
+            echo "::error::Signing certificate mismatch! Expected ${EXPECTED_LOWER}, got ${CERT_SHA256:-none}."
+            exit 1
+          fi
+
+          APK_SHA256="$(sha256sum "$APK_PATH" | awk '{print tolower($1)}')"
+          APK_SIZE="$(stat -c%s "$APK_PATH")"
+
+          {
+            echo "version_name=${VERSION_NAME}"
+            echo "version_code=${VERSION_CODE}"
+            echo "min_sdk=${MIN_SDK}"
+            echo "target_sdk=${TARGET_SDK}"
+            echo "cert_sha256=${CERT_SHA256}"
+            echo "apk_sha256=${APK_SHA256}"
+            echo "apk_size=${APK_SIZE}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Generate SHA-256, release notes, and Uptodown submission bundle
+        id: package
+        env:
+          VERSION_NAME: ${{ steps.verify_apk.outputs.version_name }}
+          VERSION_CODE: ${{ steps.verify_apk.outputs.version_code }}
+          MIN_SDK: ${{ steps.verify_apk.outputs.min_sdk }}
+          TARGET_SDK: ${{ steps.verify_apk.outputs.target_sdk }}
+          CERT_SHA256: ${{ steps.verify_apk.outputs.cert_sha256 }}
+          APK_SHA256: ${{ steps.verify_apk.outputs.apk_sha256 }}
+          APK_SIZE: ${{ steps.verify_apk.outputs.apk_size }}
+          RELEASE_CHANNEL: ${{ inputs.release_channel }}
+        run: |
+          set -euo pipefail
+          if [ "$RELEASE_CHANNEL" = "Beta" ]; then
+            TAG_NAME="v${VERSION_NAME}-beta.${VERSION_CODE}"
+            APK_FILENAME="dB-Meter-Sound-Level-v${VERSION_NAME}-Build${VERSION_CODE}-Beta.apk"
+          else
+            TAG_NAME="v${VERSION_NAME}"
+            APK_FILENAME="dB-Meter-Sound-Level-v${VERSION_NAME}-Build${VERSION_CODE}-Release.apk"
+          fi
+
+          BUNDLE_DIR="${RUNNER_TEMP}/uptodown-submission-v${VERSION_NAME}-build${VERSION_CODE}"
+          mkdir -p "$BUNDLE_DIR"
+          cp "app/build/outputs/apk/release/app-release.apk" "${BUNDLE_DIR}/${APK_FILENAME}"
+          printf '%s  %s\n' "$APK_SHA256" "$APK_FILENAME" > "${BUNDLE_DIR}/SHA256SUMS.txt"
+
+          CHANGELOG_SECTION="$(awk -v ver="## [${VERSION_NAME}]" '
+            index($0, ver) == 1 { capture=1; next }
+            capture && /^## \[/ { exit }
+            capture { print }
+          ' CHANGELOG.md)"
+
+          if [ -z "${CHANGELOG_SECTION//[[:space:]]/}" ]; then
+            CHANGELOG_SECTION="Verified ${RELEASE_CHANNEL} build for version ${VERSION_NAME} (Build ${VERSION_CODE})."
+          fi
+
+          cat > "${BUNDLE_DIR}/RELEASE_NOTES.md" <<EOF
+          ${CHANGELOG_SECTION}
+
+          ### Verification & Checksum
+
+          - Package: \`${EXPECTED_PACKAGE_NAME}\`
+          - Channel: \`${RELEASE_CHANNEL}\`
+          - Version: \`${VERSION_NAME}\` (\`versionCode: ${VERSION_CODE}\`)
+          - Android SDK: \`minSdk ${MIN_SDK}\` / \`targetSdk ${TARGET_SDK}\`
+          - Release Asset: \`${APK_FILENAME}\`
+          - Size: \`${APK_SIZE}\` bytes
+          - Signing Cert SHA-256: \`${CERT_SHA256}\`
+          - SHA256: \`${APK_SHA256}\`
+          EOF
+
+          GITHUB_ASSET_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG_NAME}/${APK_FILENAME}"
+          cat > "${BUNDLE_DIR}/uptodown-metadata.json" <<EOF
+          {
+            "packageName": "${EXPECTED_PACKAGE_NAME}",
+            "appName": "dB Meter – Sound Level",
+            "versionName": "${VERSION_NAME}",
+            "versionCode": ${VERSION_CODE},
+            "releaseChannel": "${RELEASE_CHANNEL}",
+            "minSdk": ${MIN_SDK},
+            "targetSdk": ${TARGET_SDK},
+            "apkFilename": "${APK_FILENAME}",
+            "apkSizeBytes": ${APK_SIZE},
+            "apkSha256": "${APK_SHA256}",
+            "signingCertSha256": "${CERT_SHA256}",
+            "githubTag": "${TAG_NAME}",
+            "githubReleaseAssetUrl": "${GITHUB_ASSET_URL}",
+            "uptodownOfficialUploadApiAvailable": false,
+            "submissionMode": "manual-console-upload",
+            "generatedAtUtc": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          }
+          EOF
+
+          cat > "${BUNDLE_DIR}/UPTODOWN_SUBMISSION_CHECKLIST.md" <<EOF
+          # Uptodown Developer Console Submission Checklist
+
+          > **Important:** Uptodown does not provide a public, documented developer upload API or CI/CD integration. Submission must be completed manually in the official Uptodown Developers Console.
+
+          ## Verified Release Package
+          - **File:** \`${APK_FILENAME}\`
+          - **Package:** \`${EXPECTED_PACKAGE_NAME}\`
+          - **Version:** \`${VERSION_NAME}\` (\`versionCode: ${VERSION_CODE}\`)
+          - **Channel:** \`${RELEASE_CHANNEL}\`
+          - **Size:** \`${APK_SIZE}\` bytes
+          - **SHA-256:** \`${APK_SHA256}\`
+          - **Signing Cert SHA-256:** \`${CERT_SHA256}\`
+          - **Direct GitHub Release Asset URL (after GitHub Release is published):** \`${GITHUB_ASSET_URL}\`
+
+          ## Console Steps
+          1. Sign in to the official **Uptodown Developers Console** (\`https://developers.uptodown.com/\`).
+          2. Open **Apps** → find **dB Meter – Sound Level** (\`${EXPECTED_PACKAGE_NAME}\`) → click **Edit**.
+          3. Go to the **Files** tab → click **+ Add new version**.
+          4. Upload \`${APK_FILENAME}\` directly (or provide the direct GitHub Release asset URL only after verifying the release is public and non-draft).
+          5. Copy the verified changelog from \`RELEASE_NOTES.md\`.
+          6. Confirm **versionCode ${VERSION_CODE}** is higher than the currently live version on Uptodown.
+          7. Review the **Disable uploads by Uptodown editors** setting if you want manual-only release control.
+          8. Submit for Uptodown review (updates typically go live within ~24 hours).
+          EOF
+
+          {
+            echo "apk_filename=${APK_FILENAME}"
+            echo "tag_name=${TAG_NAME}"
+            echo "bundle_dir=${BUNDLE_DIR}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified Uptodown submission bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uptodown-submission-v${{ steps.verify_apk.outputs.version_name }}-build${{ steps.verify_apk.outputs.version_code }}
+          path: ${{ steps.package.outputs.bundle_dir }}
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Scrub temporary signing keystore and properties
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/release-keystore.jks" keystore.properties
+
+  publish-github-release:
+    name: Publish GitHub Release (Approval Required)
+    needs: build-and-verify
+    if: ${{ inputs.publish_github_release == true }}
+    runs-on: ubuntu-latest
+    environment: production-release
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified submission bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: uptodown-submission-v${{ needs.build-and-verify.outputs.version_name }}-build${{ needs.build-and-verify.outputs.version_code }}
+          path: bundle
+
+      - name: Create GitHub Release and attach verified APK asset only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.build-and-verify.outputs.tag_name }}
+          VERSION_NAME: ${{ needs.build-and-verify.outputs.version_name }}
+          VERSION_CODE: ${{ needs.build-and-verify.outputs.version_code }}
+          APK_FILENAME: ${{ needs.build-and-verify.outputs.apk_filename }}
+          RELEASE_CHANNEL: ${{ needs.build-and-verify.outputs.release_channel }}
+          CREATE_AS_DRAFT: ${{ inputs.create_as_draft }}
+        run: |
+          set -euo pipefail
+          # Re-verify checksum before uploading
+          (cd bundle && sha256sum -c SHA256SUMS.txt)
+
+          FLAGS=()
+          if [ "$CREATE_AS_DRAFT" = "true" ]; then
+            FLAGS+=(--draft)
+          fi
+          if [ "$RELEASE_CHANNEL" = "Beta" ]; then
+            FLAGS+=(--prerelease)
+          elif [ "$CREATE_AS_DRAFT" != "true" ]; then
+            FLAGS+=(--latest)
+          fi
+
+          TITLE="dB Meter – Sound Level v${VERSION_NAME} (Build ${VERSION_CODE})"
+          if [ "$RELEASE_CHANNEL" = "Beta" ]; then
+            TITLE="dB Meter – Sound Level v${VERSION_NAME} Beta (Build ${VERSION_CODE})"
+          fi
+
+          gh release create "$TAG_NAME" \
+            "bundle/${APK_FILENAME}" \
+            "bundle/SHA256SUMS.txt" \
+            --target "${GITHUB_SHA}" \
+            --title "$TITLE" \
+            --notes-file "bundle/RELEASE_NOTES.md" \
+            "${FLAGS[@]}"
+
+      - name: Write manual Uptodown submission summary
+        env:
+          TAG_NAME: ${{ needs.build-and-verify.outputs.tag_name }}
+          APK_FILENAME: ${{ needs.build-and-verify.outputs.apk_filename }}
+          APK_SHA256: ${{ needs.build-and-verify.outputs.apk_sha256 }}
+          CERT_SHA256: ${{ needs.build-and-verify.outputs.cert_sha256 }}
+          CREATE_AS_DRAFT: ${{ inputs.create_as_draft }}
+        run: |
+          {
+            echo "## Verified Release Summary"
+            echo ""
+            echo "- **GitHub Release Tag:** \`${TAG_NAME}\`"
+            echo "- **APK Asset:** \`${APK_FILENAME}\`"
+            echo "- **SHA-256:** \`${APK_SHA256}\`"
+            echo "- **Signing Cert SHA-256:** \`${CERT_SHA256}\`"
+            echo "- **Draft:** \`${CREATE_AS_DRAFT}\`"
+            echo "- **Uptodown Upload API:** Not publicly available — complete submission manually via Uptodown Developers Console using the downloaded bundle artifact."
+          } >> "$GITHUB_STEP_SUMMARY"

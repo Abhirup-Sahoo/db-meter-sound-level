@@ -44,7 +44,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 private object NewsThumbnailMemoryCache {
     private const val NEGATIVE_TTL_MS = 5 * 60 * 1000L
-    val lru = object : LruCache<String, ImageBitmap>(48) {}
+    val lru: LruCache<String, ImageBitmap> = LruCache(48)
+    val ogImageCache = ConcurrentHashMap<String, String>()
     private val failedUntilMs = ConcurrentHashMap<String, Long>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,22 +77,37 @@ fun NewsThumbnailImage(
     thumbnailUrl: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    fallbackLabel: String = "Sound research"
+    fallbackLabel: String = "Sound research",
+    articleUrl: String? = null
 ) {
-    val url = thumbnailUrl?.trim()?.takeIf { RssFeedParser.isValidHttpUrl(it) }
+    val directUrl = thumbnailUrl?.trim()?.takeIf { RssFeedParser.isSafePublicHttpsUrl(it) }
+    val safeArticleUrl = articleUrl?.trim()?.takeIf { RssFeedParser.isSafePublicHttpsUrl(it) }
+    val lookupKey = directUrl ?: safeArticleUrl
     val isDark = isAppDarkTheme()
 
     val bitmapState = produceState<ImageBitmap?>(
-        initialValue = url?.let { NewsThumbnailMemoryCache.lru.get(it) },
-        key1 = url
+        initialValue = directUrl?.let { NewsThumbnailMemoryCache.lru.get(it) }
+            ?: safeArticleUrl?.let { NewsThumbnailMemoryCache.ogImageCache[it]?.let { og -> NewsThumbnailMemoryCache.lru.get(og) } },
+        key1 = lookupKey
     ) {
-        if (url == null || value != null || NewsThumbnailMemoryCache.isRecentlyFailed(url)) return@produceState
-        val decoded = withContext(NewsThumbnailMemoryCache.decodeDispatcher) { decodeScaledThumbnail(url) }
+        if (lookupKey == null || value != null || NewsThumbnailMemoryCache.isRecentlyFailed(lookupKey)) return@produceState
+        val resolvedImageUrl = directUrl ?: withContext(NewsThumbnailMemoryCache.decodeDispatcher) {
+            safeArticleUrl?.let { fetchSafeOgImageUrl(it) }
+        }
+        if (resolvedImageUrl == null) {
+            NewsThumbnailMemoryCache.markFailed(lookupKey)
+            return@produceState
+        }
+        NewsThumbnailMemoryCache.lru.get(resolvedImageUrl)?.let { cachedBmp ->
+            value = cachedBmp
+            return@produceState
+        }
+        val decoded = withContext(NewsThumbnailMemoryCache.decodeDispatcher) { decodeScaledThumbnail(resolvedImageUrl) }
         if (decoded != null) {
-            NewsThumbnailMemoryCache.lru.put(url, decoded)
+            NewsThumbnailMemoryCache.lru.put(resolvedImageUrl, decoded)
             value = decoded
         } else {
-            NewsThumbnailMemoryCache.markFailed(url)
+            NewsThumbnailMemoryCache.markFailed(lookupKey)
         }
     }
 
@@ -183,39 +199,118 @@ fun NewsThumbnailImage(
 }
 
 private fun decodeScaledThumbnail(imageUrl: String): ImageBitmap? {
+    if (!RssFeedParser.isSafePublicHttpsUrl(imageUrl)) return null
     return try {
-        val conn = (URL(imageUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 3500
-            readTimeout = 3500
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "dBMeter-Android/${BuildConfig.VERSION_NAME}")
-        }
-        try {
-            if (conn.responseCode !in 200..299) return null
-            val bytes = conn.inputStream.use { input ->
-                val buf = ByteArray(4096)
-                val out = ByteArrayOutputStream()
-                var total = 0
-                while (true) {
-                    val read = input.read(buf)
-                    if (read <= 0) break
-                    total += read
-                    if (total > 1_500_000) return null
-                    out.write(buf, 0, read)
+        var currentUrl = imageUrl.trim()
+        var redirectsRemaining = 2
+        while (true) {
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 3500
+                readTimeout = 3500
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "dBMeter-Android/${BuildConfig.VERSION_NAME}")
+            }
+            try {
+                val code = conn.responseCode
+                if (code in 301..308 && redirectsRemaining > 0) {
+                    val location = conn.getHeaderField("Location") ?: return null
+                    val resolved = URL(URL(currentUrl), location).toString()
+                    if (!RssFeedParser.isSafePublicHttpsUrl(resolved)) return null
+                    currentUrl = resolved
+                    redirectsRemaining--
+                    continue
                 }
-                out.toByteArray()
+                if (code !in 200..299) return null
+                val contentType = conn.contentType?.lowercase().orEmpty()
+                if (contentType.isNotEmpty() && !contentType.startsWith("image/")) return null
+                val bytes = conn.inputStream.use { input ->
+                    val buf = ByteArray(4096)
+                    val out = ByteArrayOutputStream()
+                    var total = 0
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        total += read
+                        if (total > 1_500_000) return null
+                        out.write(buf, 0, read)
+                    }
+                    out.toByteArray()
+                }
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, 240, 160)
+                }
+                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+                bmp.prepareToDraw()
+                return bmp.asImageBitmap()
+            } finally {
+                conn.disconnect()
             }
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            val opts = BitmapFactory.Options().apply {
-                inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, 240, 160)
-            }
-            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
-            bmp.prepareToDraw()
-            bmp.asImageBitmap()
-        } finally {
-            conn.disconnect()
         }
+        @Suppress("UNREACHABLE_CODE")
+        null
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun fetchSafeOgImageUrl(articleUrl: String): String? {
+    NewsThumbnailMemoryCache.ogImageCache[articleUrl]?.let { return it }
+    if (!RssFeedParser.isSafePublicHttpsUrl(articleUrl)) return null
+    return try {
+        var currentUrl = articleUrl
+        var redirectsRemaining = 2
+        while (true) {
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 3000
+                readTimeout = 3000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "dBMeter-Android/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("Accept", "text/html")
+            }
+            try {
+                val code = conn.responseCode
+                if (code in 301..308 && redirectsRemaining > 0) {
+                    val location = conn.getHeaderField("Location") ?: return null
+                    val resolved = URL(URL(currentUrl), location).toString()
+                    if (!RssFeedParser.isSafePublicHttpsUrl(resolved)) return null
+                    currentUrl = resolved
+                    redirectsRemaining--
+                    continue
+                }
+                if (code !in 200..299) return null
+                val contentType = conn.contentType?.lowercase().orEmpty()
+                if (contentType.isNotEmpty() && !contentType.contains("html")) return null
+                // Bounded read of the HTML <head> (max 128 KB, stops as soon as </head> is seen)
+                val htmlHead = conn.inputStream.use { input ->
+                    val buf = ByteArray(4096)
+                    val out = ByteArrayOutputStream()
+                    var total = 0
+                    while (total < 131_072) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        out.write(buf, 0, read)
+                        total += read
+                        val snapshot = out.toString(Charsets.UTF_8.name())
+                        if (snapshot.contains("</head>", ignoreCase = true)) {
+                            return@use snapshot
+                        }
+                    }
+                    out.toString(Charsets.UTF_8.name())
+                }
+                val extracted = RssFeedParser.extractOgImageUrl(htmlHead, currentUrl) ?: return null
+                if (NewsThumbnailMemoryCache.ogImageCache.size > 160) {
+                    NewsThumbnailMemoryCache.ogImageCache.clear()
+                }
+                NewsThumbnailMemoryCache.ogImageCache[articleUrl] = extracted
+                return extracted
+            } finally {
+                conn.disconnect()
+            }
+        }
+        @Suppress("UNREACHABLE_CODE")
+        null
     } catch (_: Exception) {
         null
     }

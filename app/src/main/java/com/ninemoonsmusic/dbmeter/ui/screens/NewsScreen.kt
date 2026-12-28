@@ -577,6 +577,7 @@ private fun FeaturedArticleCard(
         Column(modifier = Modifier.fillMaxWidth()) {
             NewsThumbnailImage(
                 thumbnailUrl = article.thumbnailUrl,
+                articleUrl = article.originalUrl,
                 contentDescription = article.headline,
                 fallbackLabel = article.category.displayName,
                 modifier = Modifier
@@ -712,6 +713,7 @@ private fun LatestNewsCarouselCard(
         Column(modifier = Modifier.fillMaxWidth()) {
             NewsThumbnailImage(
                 thumbnailUrl = article.thumbnailUrl,
+                articleUrl = article.originalUrl,
                 contentDescription = article.headline,
                 fallbackLabel = article.category.displayName,
                 modifier = Modifier
@@ -833,6 +835,7 @@ private fun NewsArticleListCard(
 
             NewsThumbnailImage(
                 thumbnailUrl = article.thumbnailUrl,
+                articleUrl = article.originalUrl,
                 contentDescription = article.headline,
                 fallbackLabel = article.category.displayName,
                 modifier = Modifier

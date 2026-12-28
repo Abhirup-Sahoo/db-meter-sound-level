@@ -22,23 +22,28 @@ object ChangelogProvider {
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE,
             releaseChannel = UpdateChannel.fromApiName(BuildConfig.RELEASE_CHANNEL).apiName,
-            releaseDate = "December 22, 2026",
+            releaseDate = "December 28, 2026",
             categories = listOf(
                 ChangelogCategory(
-                    title = "FIXED",
+                    title = "NEW",
                     items = listOf(
-                        "Separated installed build channel (Stable Release / Beta Prerelease from BuildConfig) from the selectable update-check channel across About, What's New, update dialogs, and notifications",
-                        "Added divider and spacing above the CONTINUE button on What's New so the last bullet never overlaps",
-                        "Eliminated the brief 0.0 dB SPL startup flash when tapping START on Meter before the first live audio frame arrives",
-                        "Added bottom navigation bar padding on News Detail and extracted shared dock-clearance calculation across all scrollable destinations"
+                        "World Noise Map (Beta) powered by MapLibre Native and OpenFreeMap Liberty vector tiles with zero API keys",
+                        "Clustered circular noise intensity markers, Live/1h/24h/7d filters, bundled offline city search, legend, and selected-area energy-average summaries",
+                        "Strictly opt-in anonymous contribution using coarse ~5.5 km grid cells, weekly rotating SHA-256 hashes, and Supabase RPC backend schema requiring >= 3 distinct contributors"
+                    )
+                ),
+                ChangelogCategory(
+                    title = "SECURITY",
+                    items = listOf(
+                        "CSV export formula-injection neutralization and hardened XML secure-processing configuration",
+                        "Bounded HTTPS-only redirect and private-host SSRF guards for news image loaders",
+                        "Dynamic BuildConfig version headers in PDF exports and news network requests"
                     )
                 ),
                 ChangelogCategory(
                     title = "IMPROVED",
                     items = listOf(
-                        "Increased Global Sound News headline, summary, and attribution line limits to reduce truncation across Home and News",
-                        "Upgraded News thumbnail fallback artwork to a size-aware editorial layout (clean circular waveform on compact cards, category badge on wide cards)",
-                        "Added optional validated -PreleaseChannel=Release|Beta build property and expanded unit tests for release metadata and navigation insets"
+                        "Aligned Beta release metadata across Gradle, About, What's New, and update dialogs"
                     )
                 )
             )

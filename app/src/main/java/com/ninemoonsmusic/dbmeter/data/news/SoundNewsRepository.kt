@@ -1,6 +1,7 @@
 package com.ninemoonsmusic.dbmeter.data.news
 
 import android.content.Context
+import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.domain.news.NewsArticle
 import com.ninemoonsmusic.dbmeter.domain.news.NewsFetchOutcome
 import com.ninemoonsmusic.dbmeter.domain.news.NewsSource
@@ -187,7 +188,7 @@ class SoundNewsRepository internal constructor(
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
                     instanceFollowRedirects = false
-                    setRequestProperty("User-Agent", "dBMeter-Android/1.4.0 (+https://github.com/Abhirup-Sahoo/db-meter-sound-level)")
+                    setRequestProperty("User-Agent", "dBMeter-Android/${BuildConfig.VERSION_NAME} (+https://github.com/Abhirup-Sahoo/db-meter-sound-level)")
                     setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
                 }
                 try {

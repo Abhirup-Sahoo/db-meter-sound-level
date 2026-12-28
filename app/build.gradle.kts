@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -26,6 +27,26 @@ if (localPropertiesFile.exists()) {
 fun sanitizeConfigValue(raw: String): String =
     raw.trim().takeIf { !it.contains("\"") && !it.contains("\\") }.orEmpty()
 
+fun sanitizeSupabaseUrl(raw: String): String {
+    val cleaned = sanitizeConfigValue(raw).trimEnd('/')
+    return if (cleaned.startsWith("https://") && cleaned.length > "https://".length) cleaned else ""
+}
+
+fun sanitizeSupabaseAnonKey(raw: String): String {
+    val cleaned = sanitizeConfigValue(raw)
+    if (cleaned.isEmpty()) return ""
+    if (cleaned.contains("service_role", ignoreCase = true)) return ""
+    val jwtParts = cleaned.split('.')
+    if (jwtParts.size >= 2) {
+        val payloadContainsServiceRole = runCatching {
+            val decoded = String(Base64.getUrlDecoder().decode(jwtParts[1]), Charsets.UTF_8)
+            decoded.contains("service_role", ignoreCase = true)
+        }.getOrDefault(false)
+        if (payloadContainsServiceRole) return ""
+    }
+    return cleaned
+}
+
 val configuredTestDeviceIdsCsv = localProperties.getProperty("ADMOB_TEST_DEVICE_IDS", "")
     .split(',')
     .map { it.trim() }
@@ -43,6 +64,13 @@ val releaseAdmobNativeId = sanitizeConfigValue(
 val hasReleaseAdmobConfig = releaseAdmobAppId.isNotEmpty() &&
     releaseAdmobBannerId.isNotEmpty() &&
     releaseAdmobNativeId.isNotEmpty()
+val supabaseUrl = sanitizeSupabaseUrl(
+    localProperties.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: ""
+)
+val supabaseAnonKey = sanitizeSupabaseAnonKey(
+    localProperties.getProperty("SUPABASE_ANON_KEY") ?: System.getenv("SUPABASE_ANON_KEY") ?: ""
+)
+val isSupabaseConfigured = supabaseUrl.startsWith("https://") && supabaseAnonKey.isNotBlank()
 
 android {
     namespace = "com.ninemoonsmusic.dbmeter"
@@ -52,17 +80,20 @@ android {
         applicationId = "com.ninemoonsmusic.dbmeter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 24
-        versionName = "1.4.11"
+        versionCode = 50
+        versionName = "1.4.50"
 
         val configuredReleaseChannel = (project.findProperty("releaseChannel") as? String)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: "Release"
+            ?: "Beta"
         require(configuredReleaseChannel == "Release" || configuredReleaseChannel == "Beta") {
             "Invalid -PreleaseChannel='$configuredReleaseChannel'. Expected 'Release' or 'Beta'."
         }
         buildConfigField("String", "RELEASE_CHANNEL", "\"$configuredReleaseChannel\"")
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+        buildConfigField("boolean", "IS_SUPABASE_CONFIGURED", isSupabaseConfigured.toString())
         buildConfigField(
             "String",
             "DEFAULT_UPDATE_METADATA_URL",
@@ -178,7 +209,9 @@ dependencies {
 
     implementation("androidx.navigation:navigation-compose:2.7.7")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
