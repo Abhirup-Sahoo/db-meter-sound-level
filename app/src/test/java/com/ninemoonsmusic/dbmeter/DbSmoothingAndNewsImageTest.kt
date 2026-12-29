@@ -106,4 +106,57 @@ class DbSmoothingAndNewsImageTest {
         assertNull(RssFeedParser.resolveSafeImageUrl("javascript:alert(1)", "https://example.org/"))
         assertFalse(RssFeedParser.isSafePublicHttpsUrl("https://127.0.0.1/a.png"))
     }
+
+    @Test
+    fun dbDisplaySmoother_convergesOnStableSoundAndHandlesRapidChanges() {
+        val smoother = DbDisplaySmoother(attackTauMs = 110.0, releaseTauMs = 240.0)
+        smoother.update(40f, 0L)
+        var t = 0L
+        var value = 40f
+        // Rapid jump to 82 dB across 16ms frame ticks
+        repeat(60) {
+            t += 16L
+            value = smoother.update(82f, t)!!
+        }
+        assertEquals(82f, value, 0.1f)
+
+        // Rapid alternating bursts remain bounded and finite
+        var burst = value
+        listOf(55f, 92f, 48f, 88f, 60f).forEach { target ->
+            t += 32L
+            burst = smoother.update(target, t)!!
+            assertTrue(burst.isFinite() && burst in 40f..95f)
+        }
+    }
+
+    @Test
+    fun rssParser_doesNotMisclassifyResearchReportAsGovernmentAndSkipsGenericLogo() {
+        val category = RssFeedParser.classifyCategory(
+            headline = "The mysterious hum heard around the world may finally have an explanation",
+            summary = "New acoustic report investigates low-frequency vibration findings from researchers.",
+            fallback = NewsCategory.PUBLIC_HEALTH_EXPOSURE
+        )
+        assertEquals(NewsCategory.PUBLIC_HEALTH_EXPOSURE, category)
+
+        val govCategory = RssFeedParser.classifyCategory(
+            headline = "New EEA directive updates urban noise guideline",
+            summary = "Policy assessment for city traffic noise.",
+            fallback = NewsCategory.ACOUSTIC_RESEARCH
+        )
+        assertEquals(NewsCategory.GLOBAL_NOISE_POLLUTION, govCategory)
+
+        val rss = """
+            <rss version="2.0"><channel>
+              <item>
+                <title>Noise Exposure Hearing Study</title>
+                <link>https://tools.cdc.gov/media/123</link>
+                <enclosure url="https://www.cdc.gov/media/images/releases/iconic-images/cdc-logo.jpg" type="image/jpeg" />
+                <description>&lt;p&gt;&lt;img src="https://www.cdc.gov/media/images/cdc-logo.jpg"&gt; Research on occupational noise exposure.&lt;/p&gt;</description>
+              </item>
+            </channel></rss>
+        """.trimIndent()
+        val parsed = RssFeedParser.parse(rss, testSource).getOrThrow()
+        assertEquals(1, parsed.size)
+        assertNull(parsed.first().thumbnailUrl)
+    }
 }

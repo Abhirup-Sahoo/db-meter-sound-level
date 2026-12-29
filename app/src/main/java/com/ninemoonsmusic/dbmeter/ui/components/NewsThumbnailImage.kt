@@ -90,7 +90,10 @@ fun NewsThumbnailImage(
             ?: safeArticleUrl?.let { NewsThumbnailMemoryCache.ogImageCache[it]?.let { og -> NewsThumbnailMemoryCache.lru.get(og) } },
         key1 = lookupKey
     ) {
-        if (lookupKey == null || value != null || NewsThumbnailMemoryCache.isRecentlyFailed(lookupKey)) return@produceState
+        val cachedNow = directUrl?.let { NewsThumbnailMemoryCache.lru.get(it) }
+            ?: safeArticleUrl?.let { NewsThumbnailMemoryCache.ogImageCache[it]?.let { og -> NewsThumbnailMemoryCache.lru.get(og) } }
+        value = cachedNow
+        if (lookupKey == null || cachedNow != null || NewsThumbnailMemoryCache.isRecentlyFailed(lookupKey)) return@produceState
         val resolvedImageUrl = directUrl ?: withContext(NewsThumbnailMemoryCache.decodeDispatcher) {
             safeArticleUrl?.let { fetchSafeOgImageUrl(it) }
         }

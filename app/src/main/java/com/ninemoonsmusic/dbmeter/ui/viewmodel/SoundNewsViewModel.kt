@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ninemoonsmusic.dbmeter.data.news.NewsRefreshWorker
@@ -63,6 +64,8 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
             NewsRefreshWorker.schedulePeriodicRefresh(getApplication())
             val cached = repository.getCachedArticles()
             if (cached != null && cached.articles.isNotEmpty()) {
+                val ageMin = ((System.currentTimeMillis() - cached.lastUpdatedMs).coerceAtLeast(0L)) / 60_000L
+                Log.i(TAG, "Loaded ${cached.articles.size} cached articles (age=${ageMin}m, expired=${cached.isExpired}, offline=${!isNetworkConnected()})")
                 _uiState.update {
                     it.copy(
                         allArticles = cached.articles,
@@ -73,6 +76,8 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
                 if (!cached.isExpired) return@launch
+            } else {
+                Log.i(TAG, "No cached news found; fetching feeds")
             }
             fetchInternal(forceRefresh = true)
         }
@@ -88,6 +93,7 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
         if (!isNetworkConnected()) return
         val ageMs = System.currentTimeMillis() - current.lastUpdatedMs
         if (current.allArticles.isEmpty() || ageMs >= AUTO_REFRESH_TTL_MS) {
+            Log.i(TAG, "Auto-refresh triggered (articles=${current.allArticles.size}, ageMin=${ageMs / 60_000L})")
             viewModelScope.launch(Dispatchers.IO) {
                 fetchInternal(forceRefresh = true)
             }
@@ -121,6 +127,7 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         val outcome = repository.loadNews(forceRefresh = forceRefresh)
+        Log.i(TAG, "Refresh complete: articles=${outcome.articles.size}, fromCache=${outcome.fromCache}, okSources=${outcome.succeededSources}, failedSources=${outcome.failedSources}, offline=${outcome.isOfflineOrNetworkError}")
         _uiState.update {
             it.copy(
                 allArticles = outcome.articles,
@@ -145,6 +152,7 @@ class SoundNewsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private companion object {
+        const val TAG = "SoundNewsVM"
         const val MANUAL_REFRESH_DEBOUNCE_MS = 10_000L
         const val AUTO_REFRESH_TTL_MS = 30L * 60L * 1000L
     }

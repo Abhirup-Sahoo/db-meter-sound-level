@@ -157,7 +157,7 @@ fun SmokedOpticSurface(
         preset = AppGlassPreset.REGULAR,
         cornerRadius = if (capsuleMode) AppGlassTokens.PillCornerRadius else cornerRadius,
         accentColor = accentColor,
-        useLiveBackdrop = false,
+        useLiveBackdrop = true,
         elevation = elevation,
         dark = dark,
         contentAlignment = contentAlignment,
@@ -178,7 +178,7 @@ fun LiquidGlassTabIndicator(
         preset = AppGlassPreset.CRYSTAL,
         cornerRadius = cornerRadius,
         accentColor = activeAccent,
-        useLiveBackdrop = false,
+        useLiveBackdrop = true,
         elevation = 2.dp,
         dark = dark,
         content = {}

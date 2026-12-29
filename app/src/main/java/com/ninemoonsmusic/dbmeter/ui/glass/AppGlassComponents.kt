@@ -190,64 +190,64 @@ object AppGlassTokens {
 }
 
 internal fun appGlassMaterialFor(preset: AppGlassPreset, dark: Boolean): GlassMaterial = when (preset) {
-    AppGlassPreset.REGULAR -> GlassMaterial.liquid(dark, finish = 0.26f).copy(
-        bevel = 18.dp,
-        refraction = 7.5.dp,
+    AppGlassPreset.REGULAR -> GlassMaterial.liquid(dark, finish = 0.24f).copy(
+        bevel = 20.dp,
+        refraction = 8.dp,
         falloff = 2.15f,
-        dispersion = 0.028f,
-        frost = 14.dp,
-        tint = if (dark) Color(0xFF122136) else Color(0xFFF3F8FF),
-        tintAmount = if (dark) 0.34f else 0.36f,
-        edge = 0.10f,
-        rim = if (dark) 0.20f else 0.24f,
-        specular = 0.18f,
-        hairline = if (dark) 0.72f else 0.78f,
-        farHairline = if (dark) 0.32f else 0.40f,
-        hairlineWidth = 0.95.dp,
-        hairlineFocus = 2.1f,
-        saturation = 1.28f,
-        rimGlow = if (dark) 0.12f else 0.14f,
-        shadow = if (dark) 0.28f else 0.10f,
-        selectionSpill = 0.16f
+        dispersion = 0.032f,
+        frost = 12.dp,
+        tint = if (dark) Color(0xFF0F1E34) else Color(0xFFF3F8FF),
+        tintAmount = if (dark) 0.26f else 0.28f,
+        edge = 0.07f,
+        rim = if (dark) 0.16f else 0.20f,
+        specular = 0.14f,
+        hairline = if (dark) 0.44f else 0.56f,
+        farHairline = if (dark) 0.18f else 0.24f,
+        hairlineWidth = 0.80.dp,
+        hairlineFocus = 2.25f,
+        saturation = 1.32f,
+        rimGlow = if (dark) 0.11f else 0.13f,
+        shadow = if (dark) 0.24f else 0.09f,
+        selectionSpill = 0.12f
     )
     AppGlassPreset.CLEAR -> GlassMaterial.clear(dark).copy(
-        bevel = 14.dp,
+        bevel = 18.dp,
         refraction = 9.dp,
-        falloff = 2.4f,
-        dispersion = 0.035f,
-        frost = 3.dp,
-        tint = if (dark) Color(0xFF0E1A2E) else Color(0xFFF5F9FF),
-        tintAmount = if (dark) 0.38f else 0.28f,
-        edge = 0.18f,
-        rim = if (dark) 0.24f else 0.32f,
-        specular = 0.22f,
-        hairline = if (dark) 0.68f else 0.80f,
-        farHairline = if (dark) 0.36f else 0.44f,
-        hairlineWidth = 1.dp,
-        hairlineFocus = 2.0f,
-        saturation = 1.28f,
-        rimGlow = if (dark) 0.10f else 0.14f
+        falloff = 1.95f,
+        dispersion = 0.038f,
+        frost = 3.5.dp,
+        tint = if (dark) Color(0xFF0C182B) else Color(0xFFF5F9FF),
+        tintAmount = if (dark) 0.24f else 0.20f,
+        edge = 0.10f,
+        rim = if (dark) 0.18f else 0.26f,
+        specular = 0.18f,
+        hairline = if (dark) 0.48f else 0.62f,
+        farHairline = if (dark) 0.22f else 0.30f,
+        hairlineWidth = 0.85.dp,
+        hairlineFocus = 2.15f,
+        saturation = 1.34f,
+        rimGlow = if (dark) 0.11f else 0.15f
     )
     // Primary floating optical glass (dock, top bar, tabs, primary controls).
-    // Note: refraction * falloff = 11 * 2.0 = 22 < bevel (24) so edges never fold over.
-    AppGlassPreset.LIQUID -> GlassMaterial.liquid(dark, finish = 0.14f).copy(
+    // Note: refraction * falloff = 11.5 * 1.95 = 22.425 < bevel (24) so edges never fold over.
+    AppGlassPreset.LIQUID -> GlassMaterial.liquid(dark, finish = 0.11f).copy(
         bevel = 24.dp,
-        refraction = 11.dp,
-        falloff = 2.0f,
-        dispersion = 0.042f,
-        frost = 3.5.dp,
-        tint = if (dark) Color(0xFF0A1322) else Color(0xFFF2F8FF),
-        tintAmount = if (dark) 0.24f else 0.16f,
+        refraction = 11.5.dp,
+        falloff = 1.95f,
+        dispersion = 0.048f,
+        frost = 2.8.dp,
+        tint = if (dark) Color(0xFF091322) else Color(0xFFF2F8FF),
+        tintAmount = if (dark) 0.20f else 0.14f,
         edge = 0f,
         rim = 0f,
-        specular = 0f,
-        hairline = if (dark) 0.80f else 0.88f,
-        farHairline = if (dark) 0.42f else 0.50f,
-        hairlineWidth = 0.95.dp,
-        hairlineFocus = 2.25f,
-        saturation = 1.30f,
-        rimGlow = if (dark) 0.14f else 0.18f,
-        shadow = if (dark) 0.38f else 0.13f,
+        specular = 0.08f,
+        hairline = if (dark) 0.68f else 0.78f,
+        farHairline = if (dark) 0.30f else 0.40f,
+        hairlineWidth = 0.85.dp,
+        hairlineFocus = 2.35f,
+        saturation = 1.36f,
+        rimGlow = if (dark) 0.16f else 0.20f,
+        shadow = if (dark) 0.36f else 0.12f,
         selectionSpill = 0f
     )
     AppGlassPreset.MATTE -> GlassMaterial.liquid(dark, finish = 0.42f).copy(
@@ -560,8 +560,8 @@ fun <T> AppGlassTabBar(
                 val cellW = (size.width - insetPx * 2f) / count.toFloat()
                 val left = insetPx + cellW * animatedIndex
                 selection = Rect(left, insetPx, left + cellW, size.height - insetPx)
-                selectionOn = 0.92f
-                selectionColor = activeAccent.copy(alpha = if (dark) 0.44f else 0.28f)
+                selectionOn = 0.84f
+                selectionColor = activeAccent.copy(alpha = if (dark) 0.28f else 0.20f)
                 selectionInk = AppGlassTokens.activeTabInk(dark)
             }
         }
@@ -657,8 +657,8 @@ fun AppGlassNavigation(
                     val cellW = (size.width - insetPx * 2f) / count.toFloat()
                     val left = insetPx + cellW * animatedIndex
                     selection = Rect(left, insetPx, left + cellW, size.height - insetPx)
-                    selectionOn = 0.90f
-                    selectionColor = activeAccent.copy(alpha = if (dark) 0.38f else 0.26f)
+                    selectionOn = 0.82f
+                    selectionColor = activeAccent.copy(alpha = if (dark) 0.24f else 0.18f)
                     selectionInk = AppGlassTokens.activeTabInk(dark)
                 }
             },
@@ -991,8 +991,22 @@ fun AppGlassGauge(
     showIdlePlaceholder: Boolean = false
 ) {
     val dark = isAppDarkTheme()
+    val reducedMotion = rememberPrefersReducedMotion()
     val value = currentDb.coerceIn(minDbScale, maxDbScale)
-    val frac = ((value - minDbScale) / (maxDbScale - minDbScale).coerceAtLeast(1f)).coerceIn(0f, 1f)
+    val targetFrac = if (showIdlePlaceholder) {
+        0f
+    } else {
+        ((value - minDbScale) / (maxDbScale - minDbScale).coerceAtLeast(1f)).coerceIn(0f, 1f)
+    }
+    val frac by animateFloatAsState(
+        targetValue = targetFrac,
+        animationSpec = if (reducedMotion || showIdlePlaceholder) {
+            snap()
+        } else {
+            tween(durationMillis = 140)
+        },
+        label = "gaugeArcSweep"
+    )
     val statusAccent = if (showIdlePlaceholder) ElectricCyan else category.color
     val trackChannelColor = if (dark) Color(0x45182844) else Color(0x66BBD0E6)
     val tickLineColor = if (dark) Color(0x70BFD2EA) else Color(0x7A324861)
@@ -1104,26 +1118,34 @@ fun AppGlassGauge(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.padding(top = 4.dp)
         ) {
-            Text(
-                text = readout,
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 52.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-                maxLines = 1,
-                softWrap = false
-            )
-            Text(
-                text = if (showIdlePlaceholder) "-- dB • READY" else "dB SPL",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    letterSpacing = 1.2.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppGlassTokens.secondaryInk(dark)
-                )
-            )
+            androidx.compose.animation.Crossfade(
+                targetState = showIdlePlaceholder,
+                animationSpec = if (reducedMotion) snap() else tween(durationMillis = 180),
+                label = "gaugeReadoutCrossfade"
+            ) { idle ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = if (idle) "--" else readout,
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 52.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        text = if (idle) "-- dB • READY" else "dB SPL",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            letterSpacing = 1.2.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppGlassTokens.secondaryInk(dark)
+                        )
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1131,7 +1153,7 @@ fun AppGlassGauge(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(statusAccent.copy(alpha = if (dark) 0.16f else 0.12f))
-                    .border(0.9.dp, statusAccent.copy(alpha = 0.45f), CircleShape)
+                    .border(0.8.dp, statusAccent.copy(alpha = 0.42f), CircleShape)
                     .padding(horizontal = 11.dp, vertical = 3.5.dp)
             ) {
                 Box(

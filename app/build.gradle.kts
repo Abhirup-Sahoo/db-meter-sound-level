@@ -80,7 +80,7 @@ android {
         applicationId = "com.ninemoonsmusic.dbmeter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 50
+        versionCode = 51
         versionName = "1.4.50"
 
         val configuredReleaseChannel = (project.findProperty("releaseChannel") as? String)

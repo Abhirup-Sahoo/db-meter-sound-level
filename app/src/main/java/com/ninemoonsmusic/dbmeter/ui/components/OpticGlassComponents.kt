@@ -145,7 +145,7 @@ fun SmokedGlassSurface(
         preset = AppGlassPreset.REGULAR,
         cornerRadius = if (capsuleMode) AppGlassTokens.PillCornerRadius else cornerRadius,
         accentColor = accentColor,
-        useLiveBackdrop = false,
+        useLiveBackdrop = true,
         elevation = elevation,
         dark = dark,
         contentAlignment = Alignment.Center,

@@ -507,8 +507,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(previewShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), previewShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), previewShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f), previewShape)
                         .padding(14.dp)
                 ) {
                     Row(

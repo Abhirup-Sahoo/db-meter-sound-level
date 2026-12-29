@@ -22,7 +22,7 @@ object ChangelogProvider {
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE,
             releaseChannel = UpdateChannel.fromApiName(BuildConfig.RELEASE_CHANNEL).apiName,
-            releaseDate = "December 28, 2026",
+            releaseDate = "December 29, 2026",
             categories = listOf(
                 ChangelogCategory(
                     title = "NEW",
@@ -43,7 +43,9 @@ object ChangelogProvider {
                 ChangelogCategory(
                     title = "IMPROVED",
                     items = listOf(
-                        "Aligned Beta release metadata across Gradle, About, What's New, and update dialogs"
+                        "Enabled live compose-glass 2.4.0 optical rendering across Settings, About, News, History, Analytics, Calibration, and Export with refined edge depth and softer dock selection",
+                        "Upgraded Live Meter to frame-synced display interpolation, monotonic DSP timing, and an honest Standby card before the first valid reading",
+                        "Fixed covered World Map attribution margins and News category/thumbnail stability"
                     )
                 )
             )

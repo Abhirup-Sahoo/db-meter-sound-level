@@ -132,10 +132,19 @@ class SoundNewsRepository internal constructor(
                 withTimeoutOrNull(8500L) {
                     val rawResult = feedFetcher(source)
                     if (rawResult.isFailure) {
+                        runCatching {
+                            android.util.Log.w("SoundNewsRepo", "Feed failed: ${source.id} (${rawResult.exceptionOrNull()?.javaClass?.simpleName ?: "error"})")
+                        }
                         null
                     } else {
                         val xml = rawResult.getOrNull().orEmpty()
-                        RssFeedParser.parse(xml, source, nowMs).getOrNull()
+                        val parsed = RssFeedParser.parse(xml, source, nowMs)
+                        if (parsed.isFailure) {
+                            runCatching {
+                                android.util.Log.w("SoundNewsRepo", "Parse failed: ${source.id} (${parsed.exceptionOrNull()?.javaClass?.simpleName ?: "error"})")
+                            }
+                        }
+                        parsed.getOrNull()
                     }
                 }
             }

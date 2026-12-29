@@ -52,8 +52,8 @@ fun GlassTopBar(
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 14.dp, vertical = 6.dp),
-        preset = AppGlassPreset.REGULAR,
-        cornerRadius = 26.dp,
+        preset = AppGlassPreset.LIQUID,
+        cornerRadius = 28.dp,
         backdrop = backdrop,
         useLiveBackdrop = true,
         elevation = 6.dp,

@@ -52,7 +52,7 @@ fun GlassCard(
         preset = AppGlassPreset.REGULAR,
         cornerRadius = cornerRadius,
         accentColor = accentColor,
-        useLiveBackdrop = false,
+        useLiveBackdrop = backdrop != null,
         backdrop = backdrop,
         content = content
     )

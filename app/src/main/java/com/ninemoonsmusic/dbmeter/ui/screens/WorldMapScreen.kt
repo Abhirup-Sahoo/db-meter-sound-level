@@ -65,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -159,6 +160,10 @@ fun WorldMapScreen(
 
     var mapLibreRef by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleReady by remember { mutableStateOf(false) }
+    var bottomOverlayHeightPx by remember { mutableStateOf(0) }
+    val attribPadPx = with(density) { 8.dp.roundToPx() }
+    val attribStartPx = with(density) { 12.dp.roundToPx() }
+    val logoGapPx = with(density) { 26.dp.roundToPx() }
 
     // Initialize MapLibre once with applicationContext
     val mapView = remember(context) {
@@ -249,16 +254,23 @@ fun WorldMapScreen(
         }
     }
 
+    // Keep OpenFreeMap / OpenStreetMap attribution & MapLibre logo visibly above the bottom overlay stack
+    LaunchedEffect(mapLibreRef, bottomOverlayHeightPx) {
+        val map = mapLibreRef ?: return@LaunchedEffect
+        val bottomMargin = (if (bottomOverlayHeightPx > 0) bottomOverlayHeightPx else with(density) { 160.dp.roundToPx() }) + attribPadPx
+        map.uiSettings.setAttributionMargins(attribStartPx, 0, 0, bottomMargin)
+        map.uiSettings.setLogoMargins(attribStartPx, 0, 0, bottomMargin + logoGapPx)
+    }
+
     Box(modifier = modifier.fillMaxSize().background(Color(0xFF0A1220))) {
         // 1. Native MapLibre MapView
         AndroidView(
             factory = {
                 mapView.getMapAsync { map ->
                     mapLibreRef = map
-                    val marginPx = with(density) { 12.dp.roundToPx() }
-                    val bottomAttribPx = with(density) { 96.dp.roundToPx() }
-                    map.uiSettings.setAttributionMargins(marginPx, 0, 0, bottomAttribPx)
-                    map.uiSettings.setLogoMargins(marginPx, 0, 0, bottomAttribPx + with(density) { 26.dp.roundToPx() })
+                    val bottomAttribPx = (if (bottomOverlayHeightPx > 0) bottomOverlayHeightPx else with(density) { 160.dp.roundToPx() }) + attribPadPx
+                    map.uiSettings.setAttributionMargins(attribStartPx, 0, 0, bottomAttribPx)
+                    map.uiSettings.setLogoMargins(attribStartPx, 0, 0, bottomAttribPx + logoGapPx)
 
                     map.setStyle(Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)) { style ->
                         installNoiseMarkerLayers(style)
@@ -596,6 +608,11 @@ fun WorldMapScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .onSizeChanged { size ->
+                    if (size.height > 0 && size.height != bottomOverlayHeightPx) {
+                        bottomOverlayHeightPx = size.height
+                    }
+                }
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)

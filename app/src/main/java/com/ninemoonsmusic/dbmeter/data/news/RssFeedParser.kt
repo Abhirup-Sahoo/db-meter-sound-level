@@ -39,7 +39,7 @@ object RssFeedParser {
         RegexOption.IGNORE_CASE
     )
     private val NOISE_CATEGORY = Regex("\\b(?:noise pollution|urban noise|traffic noise|aircraft noise|city noise|quiet area)\\b")
-    private val GOVERNMENT_CATEGORY = Regex("\\b(?:eea|who|cdc|niosh|regulation|guideline|directive|assessment|policy|report)\\b")
+    private val GOVERNMENT_CATEGORY = Regex("\\b(?:eea|who|cdc|niosh|epa|regulation|guideline|directive|assessment|policy|government report|annual report|briefing)\\b")
     private val HEALTH_CATEGORY = Regex("\\b(?:hearing|tinnitus|ear|auditory|cochlear|health exposure|decibel exposure)\\b")
     private val AUDIO_INNOVATION_CATEGORY = Regex("\\b(?:speaker|microphone|codec|dsp|spatial audio|headphones|mixing|immersive|console)\\b")
     private val SOUND_TECH_CATEGORY = Regex("\\b(?:sensor|sonar|metamaterial|transducer|beamforming|ultrasound|device|technology)\\b")
@@ -493,8 +493,9 @@ object RssFeedParser {
         val enclosures = childElementsByLocalName(element, "enclosure")
         for (enc in enclosures) {
             val type = enc.getAttribute("type").lowercase(Locale.US)
-            if (type.startsWith("image/") || type.isEmpty()) {
-                resolveSafeImageUrl(enc.getAttribute("url"), baseUrl)?.let { return it }
+            val url = enc.getAttribute("url")
+            if ((type.startsWith("image/") || type.isEmpty()) && !isGenericOrTrackingImage(url)) {
+                resolveSafeImageUrl(url, baseUrl)?.let { return it }
             }
         }
         // Atom <link rel="enclosure" type="image/..." href="...">
@@ -511,11 +512,20 @@ object RssFeedParser {
             val decoded = decodeHtmlEntities(rawHtml)
             for (match in HTML_IMG_SRC_REGEX.findAll(decoded)) {
                 val src = match.groupValues.getOrNull(1).orEmpty()
-                if (src.contains("pixel", ignoreCase = true) || src.contains("spacer", ignoreCase = true)) continue
+                if (isGenericOrTrackingImage(src)) continue
                 resolveSafeImageUrl(src, baseUrl)?.let { return it }
             }
         }
         return null
+    }
+
+    private fun isGenericOrTrackingImage(url: String): Boolean {
+        val lower = url.lowercase(Locale.US)
+        return lower.contains("pixel") ||
+            lower.contains("spacer") ||
+            lower.contains("cdc-logo") ||
+            lower.contains("default-logo") ||
+            lower.contains("placeholder")
     }
 
     private fun childElementsByLocalName(parent: Element, localName: String): List<Element> {

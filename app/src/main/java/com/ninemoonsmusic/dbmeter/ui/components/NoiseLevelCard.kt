@@ -34,14 +34,16 @@ import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassTokens
 @Composable
 fun NoiseLevelCard(
     category: NoiseCategory,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isStandby: Boolean = false
 ) {
     val dark = isAppDarkTheme()
+    val accent = if (isStandby) com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan else category.color
     AppGlassCard(
         modifier = modifier.fillMaxWidth(),
         preset = AppGlassPreset.CLEAR,
         cornerRadius = AppGlassTokens.CardCornerRadius,
-        accentColor = category.color,
+        accentColor = accent,
         useLiveBackdrop = true
     ) {
         Column(
@@ -62,16 +64,16 @@ fun NoiseLevelCard(
                         modifier = Modifier
                             .size(9.dp)
                             .clip(CircleShape)
-                            .background(category.color, CircleShape)
+                            .background(accent, CircleShape)
                     )
                     Text(
-                        text = category.title,
+                        text = if (isStandby) "Ready to Measure" else category.title,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = category.color
+                        color = accent
                     )
                 }
                 Text(
-                    text = "${category.minDb.toInt()}–${category.maxDb.toInt()} dB",
+                    text = if (isStandby) "STANDBY" else "${category.minDb.toInt()}–${category.maxDb.toInt()} dB",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
                         color = AppGlassTokens.secondaryInk(dark)
@@ -85,13 +87,13 @@ fun NoiseLevelCard(
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = category.description,
+                text = if (isStandby) "Tap Start to begin live acoustic sampling from the microphone." else category.description,
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp),
                 color = AppGlassTokens.primaryInk(dark)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = category.safetyAdvice,
+                text = if (isStandby) "No artificial initial reading is shown while idle or initializing." else category.safetyAdvice,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp

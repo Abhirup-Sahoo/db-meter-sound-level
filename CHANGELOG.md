@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.50] - 2026-12-29 - GLASS UI, METER TRANSITION, NEWS & MAP ATTRIBUTION POLISH (Build 51 Beta)
+
+### Improved
+- **Live Optical Glass Across Screens:** Switched `GlassCard`, `SmokedOpticSurface`, `SmokedGlassSurface`, `LiquidGlassTabIndicator`, and `NewsArticleListCard` to live `compose-glass:2.4.0` backdrop sampling, upgraded `GlassTopBar` to `AppGlassPreset.LIQUID`, enriched ambient luminous depth orbs, and softened card hairlines and active dock/tab pill opacity to eliminate flat boxy outlines.
+- **Meter Startup & Display Smoothing:** Replaced the restarting `LaunchedEffect(rawDb)` loop in `MeterScreen` with a single frame-synced `withFrameNanos` EMA display interpolation loop, added smooth `Crossfade` readout and arc sweep transitions in `AppGlassGauge`, and updated `NoiseLevelCard` to display an honest `Ready to Measure / STANDBY` state before the first valid reading arrives (raw `AudioRecord`, history, analytics, and calibration math remain untouched).
+- **Monotonic DSP Time Weighting:** Passed `SystemClock.elapsedRealtime()` into `applyTimeWeighting` so wall-clock jumps cannot distort smoothing deltas.
+
+### Fixed
+- **World Map Attribution Visibility:** Dynamically measured the bottom overlay stack height in `WorldMapScreen` and updated MapLibre attribution and logo margins so `MapLibre` and `(i)` attribution stay cleanly visible whether the legend is collapsed or expanded.
+- **Global Sound News Accuracy & Image Stability:** Reset `produceState` value on `lookupKey` change in `NewsThumbnailImage` to prevent stale recycled-row thumbnails, tightened `GOVERNMENT_CATEGORY` so research articles mentioning `"report"` are no longer mis-classified as `GOVERNMENT REPORTS`, skipped generic `cdc-logo` / `default-logo` / `placeholder` URLs, and added concise cache/refresh diagnostics.
+
 ## [1.4.50] - 2026-12-28 - WORLD NOISE MAP BETA, FROSTED GLASS UI, dB SMOOTHING & SECURITY FIXES (Build 50 Beta)
 
 ### Added

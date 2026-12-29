@@ -11,7 +11,7 @@ class VersionTrackingTest {
         val changelog = ChangelogProvider.CURRENT_VERSION_CHANGELOG
 
         assertEquals("1.4.50", changelog.versionName)
-        assertEquals(50, changelog.versionCode)
+        assertEquals(51, changelog.versionCode)
         assertEquals("Beta", changelog.releaseChannel)
         assertTrue(changelog.releaseDate.isNotBlank())
 
@@ -26,9 +26,9 @@ class VersionTrackingTest {
     }
 
     @Test
-    fun testVersionUpgradeDetection_v1411Build24ToBuild50Simulation() {
-        val installedVersionBefore = 24
-        val installedVersionAfter = 50
+    fun testVersionUpgradeDetection_v1450Build50ToBuild51Simulation() {
+        val installedVersionBefore = 50
+        val installedVersionAfter = 51
         var lastAcknowledgedVersionCode = installedVersionBefore
 
         fun shouldShowWhatsNew(currentCode: Int, lastAckCode: Int): Boolean {

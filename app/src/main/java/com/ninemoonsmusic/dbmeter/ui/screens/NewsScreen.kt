@@ -771,19 +771,15 @@ private fun NewsArticleListCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    Surface(
+    com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard(
         modifier = modifier
             .fillMaxWidth()
-            .expressivePressScale(isPressed = isPressed, pressedScale = 0.985f)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
-        shape = RoundedCornerShape(AppGlassTokens.SurfaceRadius),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.56f else 0.78f),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+            .expressivePressScale(isPressed = isPressed, pressedScale = 0.985f),
+        preset = com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset.REGULAR,
+        cornerRadius = AppGlassTokens.SurfaceRadius,
+        accentColor = accent,
+        useLiveBackdrop = true,
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier

@@ -76,33 +76,33 @@ fun AppAmbientBackground(dark: Boolean, modifier: Modifier = Modifier) {
                 end = Offset(size.width * 0.72f, size.height)
             )
         )
-        // Refined luminous depth orbs so frosted compose-glass surfaces visibly refract color & light
+        // Luminous depth orbs so frosted compose-glass surfaces visibly refract color & light
         drawCircle(
             Brush.radialGradient(
-                listOf(coolBlue.copy(alpha = if (dark) 0.36f else 0.24f), Color.Transparent),
-                center = Offset(size.width * 0.18f, size.height * 0.10f),
-                radius = size.width * 0.85f
+                listOf(coolBlue.copy(alpha = if (dark) 0.44f else 0.28f), Color.Transparent),
+                center = Offset(size.width * 0.16f, size.height * 0.08f),
+                radius = size.width * 0.88f
             ),
-            radius = size.width * 0.85f,
-            center = Offset(size.width * 0.18f, size.height * 0.10f)
+            radius = size.width * 0.88f,
+            center = Offset(size.width * 0.16f, size.height * 0.08f)
         )
         drawCircle(
             Brush.radialGradient(
-                listOf(cyan.copy(alpha = if (dark) 0.26f else 0.20f), Color.Transparent),
-                center = Offset(size.width * 0.90f, size.height * 0.36f),
-                radius = size.width * 0.72f
+                listOf(cyan.copy(alpha = if (dark) 0.34f else 0.24f), Color.Transparent),
+                center = Offset(size.width * 0.90f, size.height * 0.34f),
+                radius = size.width * 0.78f
             ),
-            radius = size.width * 0.72f,
-            center = Offset(size.width * 0.90f, size.height * 0.36f)
+            radius = size.width * 0.78f,
+            center = Offset(size.width * 0.90f, size.height * 0.34f)
         )
         drawCircle(
             Brush.radialGradient(
-                listOf(indigo.copy(alpha = if (dark) 0.28f else 0.18f), Color.Transparent),
-                center = Offset(size.width * 0.76f, size.height * 0.80f),
-                radius = size.width * 0.92f
+                listOf(indigo.copy(alpha = if (dark) 0.36f else 0.22f), Color.Transparent),
+                center = Offset(size.width * 0.74f, size.height * 0.78f),
+                radius = size.width * 0.94f
             ),
-            radius = size.width * 0.92f,
-            center = Offset(size.width * 0.76f, size.height * 0.80f)
+            radius = size.width * 0.94f,
+            center = Offset(size.width * 0.74f, size.height * 0.78f)
         )
     }
 }

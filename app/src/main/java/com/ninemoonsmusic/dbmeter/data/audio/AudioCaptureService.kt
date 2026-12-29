@@ -242,7 +242,7 @@ class AudioCaptureService {
                         val filteredCount = weightingFilter.process(buffer, readSize, activeMode, weightedBuffer)
                         val rms = dspEngine.calculateRms(weightedBuffer, filteredCount)
                         val instantaneousDb = dspEngine.rmsToInstantaneousDb(rms, activeOffset)
-                        val smoothedDb = dspEngine.applyTimeWeighting(instantaneousDb, activeSpeed)
+                        val smoothedDb = dspEngine.applyTimeWeighting(instantaneousDb, activeSpeed, nowElapsed)
 
                         pcmListener?.invoke(buffer, readSize, selectedSampleRate)
 

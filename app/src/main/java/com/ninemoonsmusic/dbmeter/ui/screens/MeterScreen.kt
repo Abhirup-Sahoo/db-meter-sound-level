@@ -273,32 +273,49 @@ private fun MeterDialAndCategorySection(viewModel: MeterViewModel) {
     )
 
     val (rawDb, category, isIdlePlaceholder) = rawDialState
+    val latestRawDb by rememberUpdatedState(rawDb)
+    val latestIsIdle by rememberUpdatedState(isIdlePlaceholder)
     val smoother = remember { com.ninemoonsmusic.dbmeter.domain.model.DbDisplaySmoother() }
     var smoothedDb by remember { mutableStateOf(0f) }
 
-    // Presentation-only EMA interpolation (raw AudioCaptureManager / History / Analytics untouched)
-    LaunchedEffect(rawDb, isIdlePlaceholder, reducedMotion, lifecycleOwner) {
-        val target = if (isIdlePlaceholder || rawDb <= 0f || !rawDb.isFinite()) null else rawDb
-        if (target == null) {
+    // Single frame-synced EMA display interpolation loop (zero coroutine churn on ~10 Hz updates;
+    // raw AudioCaptureManager / History / Analytics / Export data remain completely untouched).
+    LaunchedEffect(isIdlePlaceholder, reducedMotion, lifecycleOwner) {
+        if (isIdlePlaceholder) {
             smoother.reset()
             smoothedDb = 0f
             return@LaunchedEffect
         }
-        val startMs = android.os.SystemClock.elapsedRealtime()
-        val first = smoother.update(target, startMs, reducedMotion = reducedMotion) ?: target
-        smoothedDb = first
-        if (reducedMotion || kotlin.math.abs(target - first) < 0.05f) {
+        if (reducedMotion) {
+            snapshotFlow { latestRawDb }
+                .collect { nextRaw ->
+                    if (nextRaw.isFinite() && nextRaw > 0f && !latestIsIdle) {
+                        smoothedDb = smoother.update(
+                            nextRaw,
+                            android.os.SystemClock.elapsedRealtime(),
+                            reducedMotion = true
+                        ) ?: nextRaw
+                    } else {
+                        smoother.reset()
+                        smoothedDb = 0f
+                    }
+                }
             return@LaunchedEffect
         }
-        while (kotlin.math.abs(target - smoothedDb) >= 0.05f &&
-            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-        ) {
-            kotlinx.coroutines.delay(16L)
-            val nowMs = android.os.SystemClock.elapsedRealtime()
-            val next = smoother.update(target, nowMs, reducedMotion = false) ?: break
-            smoothedDb = next
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { frameNanos ->
+                val target = if (latestIsIdle || !latestRawDb.isFinite() || latestRawDb <= 0f) {
+                    null
+                } else {
+                    latestRawDb
+                }
+                val frameMs = frameNanos / 1_000_000L
+                val updated = smoother.update(target, frameMs, reducedMotion = false) ?: 0f
+                if (kotlin.math.abs(updated - smoothedDb) >= 0.01f || (updated == 0f && smoothedDb != 0f)) {
+                    smoothedDb = updated
+                }
+            }
         }
-        smoothedDb = smoother.update(target, android.os.SystemClock.elapsedRealtime(), reducedMotion = true) ?: target
     }
 
     CircularDbGauge(
@@ -312,6 +329,7 @@ private fun MeterDialAndCategorySection(viewModel: MeterViewModel) {
 
     NoiseLevelCard(
         category = category,
+        isStandby = isIdlePlaceholder,
         modifier = Modifier.fillMaxWidth()
     )
 }
