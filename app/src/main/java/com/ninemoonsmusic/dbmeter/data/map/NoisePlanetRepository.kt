@@ -3,6 +3,7 @@ package com.ninemoonsmusic.dbmeter.data.map
 import android.content.Context
 import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.domain.map.GeoBounds
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog
 import com.ninemoonsmusic.dbmeter.domain.map.NoiseDatasetKind
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetCountryIndex
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetFeature
@@ -493,14 +494,7 @@ class NoisePlanetRepository(
         const val INDEX_TTL_MS = 24L * 60L * 60L * 1000L
         const val TAIL_READ_BYTES = 65_536L
 
-        val SUPPORTED_COUNTRIES = listOf(
-            "India",
-            "France",
-            "Germany",
-            "United Kingdom",
-            "United States",
-            "Japan"
-        )
+        val SUPPORTED_COUNTRIES: List<String> = NoiseCountryCatalog.ALL.map { it.name }
 
         val INDIA_CITY_ALIASES = mapOf(
             "bengaluru" to "bangalore",

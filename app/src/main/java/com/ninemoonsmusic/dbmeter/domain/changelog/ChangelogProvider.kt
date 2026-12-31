@@ -22,28 +22,28 @@ object ChangelogProvider {
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE,
             releaseChannel = UpdateChannel.fromApiName(BuildConfig.RELEASE_CHANNEL).apiName,
-            releaseDate = "December 30, 2026",
+            releaseDate = "December 31, 2026",
             categories = listOf(
                 ChangelogCategory(
                     title = "NEW",
                     items = listOf(
-                        "World Noise Map powered by MapLibre Native, OpenFreeMap Liberty vector tiles, and free read-only Noise-Planet / NoiseCapture open data (ODbL 1.0 / DbCL 1.0)",
-                        "Incremental HTTP Range downloads for regional datasets (including 313 districts in India), hexagonal measured areas, tracks, LAeq/LA50 report panels, and historical year filters",
-                        "Explicit Location ON/OFF toggle (defaults OFF, coarse location only, zero user noise or coordinate uploads)"
+                        "Data-driven World Noise Map HeatmapLayer weighted strictly by measured Noise-Planet LAeq dB(A) values (Blue → Cyan/Green → Yellow → Orange → Red → Purple), keeping unmeasured areas clear",
+                        "Global Continent & Country Picker covering 38 live-verified Noise-Planet archives (ODbL 1.0 / DbCL 1.0) across Asia, Europe, North America, South America, Africa, and Oceania",
+                        "Heatmap / Hexagons / Points view mode switcher, dynamic 6-band dB(A) legend, Recenter button when Location is ON, and Refresh action inside the Noise Report panel"
                     )
                 ),
                 ChangelogCategory(
                     title = "SECURITY",
                     items = listOf(
                         "ZIP Range path-traversal & zip-bomb guards, CSV formula-injection neutralization, XML secure processing, and SSRF guards for news images",
-                        "Merged location permission restricted strictly to ACCESS_COARSE_LOCATION (no fine or background location)"
+                        "Location remains OFF by default and strictly limited to ACCESS_COARSE_LOCATION (no fine or background location, zero user uploads)"
                     )
                 ),
                 ChangelogCategory(
                     title = "IMPROVED",
                     items = listOf(
-                        "Live compose-glass 2.4.0 optical rendering across all screens with refined edge depth, softer dock selection, and visible MapLibre/ODbL attribution",
-                        "Frame-synced Live Meter display interpolation, monotonic DSP timing, honest Standby readout, and Global Sound News category & thumbnail stability"
+                        "Removed anti-bot-blocked Nature Acoustics HTML feed from active RSS polling so all 9 active Global Sound News HTTPS sources refresh cleanly",
+                        "Added honest relative cache-age labels (e.g., cached 2h ago) to Global Sound News offline/cached banners"
                     )
                 )
             )

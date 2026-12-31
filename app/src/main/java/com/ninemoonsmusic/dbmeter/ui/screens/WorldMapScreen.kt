@@ -81,10 +81,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ninemoonsmusic.dbmeter.domain.map.GeoBounds
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseContinent
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog
 import com.ninemoonsmusic.dbmeter.domain.map.NoiseDatasetKind
 import com.ninemoonsmusic.dbmeter.domain.map.NoiseHistoryFilter
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetFeature
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetReport
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseScalePalette
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseVisualizationMode
 import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
 import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassIconButton
 import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
@@ -109,7 +113,9 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.HeatmapLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -123,6 +129,7 @@ import kotlin.math.roundToInt
 private const val OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
 private const val SOURCE_NOISE_POLYGONS = "noiseplanet-polygons-source"
 private const val SOURCE_NOISE_POINTS = "noiseplanet-points-source"
+private const val LAYER_NOISE_HEATMAP = "noiseplanet-heatmap-layer"
 private const val LAYER_NOISE_FILL = "noiseplanet-fill-layer"
 private const val LAYER_NOISE_OUTLINE = "noiseplanet-outline-layer"
 private const val LAYER_NOISE_CIRCLES = "noiseplanet-circles-layer"
@@ -245,6 +252,15 @@ fun WorldMapScreen(
         }
     }
 
+    // Apply selected visualization mode (Heatmap / Hexagons / Points) cleanly without recreating style
+    LaunchedEffect(uiState.visualizationMode, styleReady, mapLibreRef) {
+        val map = mapLibreRef ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        map.getStyle { style ->
+            applyVisualizationMode(style, uiState.visualizationMode)
+        }
+    }
+
     // Smooth camera fly-to respecting reduced-motion preference
     LaunchedEffect(uiState.cameraCommand?.nonce, mapLibreRef) {
         val cmd = uiState.cameraCommand ?: return@LaunchedEffect
@@ -277,6 +293,7 @@ fun WorldMapScreen(
 
                     map.setStyle(Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)) { style ->
                         installNoisePlanetLayers(style)
+                        applyVisualizationMode(style, viewModel.uiState.value.visualizationMode)
                         styleReady = true
                         viewModel.onTileLoadSucceeded()
                     }
@@ -414,6 +431,13 @@ fun WorldMapScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    AppGlassIconButton(onClick = { viewModel.toggleCountryPicker() }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Public,
+                            contentDescription = "Choose continent or country",
+                            tint = if (uiState.showCountryPicker) ElectricCyan else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     AppGlassIconButton(onClick = { viewModel.toggleSearchExpanded(!uiState.isSearchExpanded) }) {
                         Icon(
                             imageVector = if (uiState.isSearchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
@@ -428,6 +452,7 @@ fun WorldMapScreen(
                                 styleReady = false
                                 mapLibreRef?.setStyle(Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)) { style ->
                                     installNoisePlanetLayers(style)
+                                    applyVisualizationMode(style, viewModel.uiState.value.visualizationMode)
                                     styleReady = true
                                     viewModel.onTileLoadSucceeded()
                                 }
@@ -472,6 +497,72 @@ fun WorldMapScreen(
                                 tint = if (uiState.locationEnabled) ElectricCyan else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
+            }
+
+            // Compact Global Continent & Country Picker (38 live-verified Noise-Planet archives)
+            AnimatedVisibility(visible = uiState.showCountryPicker) {
+                AppGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 20.dp,
+                    preset = AppGlassPreset.REGULAR
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "GLOBAL NOISE-PLANET ARCHIVES (38 COUNTRIES)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = ElectricCyan
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close country picker",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp).clickable { viewModel.toggleCountryPicker(false) }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            NoiseContinent.entries.forEach { continent ->
+                                FilterChipPill(
+                                    label = continent.label,
+                                    active = uiState.selectedContinent == continent,
+                                    activeColor = ElectricCyan,
+                                    onClick = { viewModel.selectContinent(continent) }
+                                )
+                            }
+                        }
+                        val countries = remember(uiState.selectedContinent) {
+                            NoiseCountryCatalog.countriesIn(uiState.selectedContinent)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            countries.forEach { info ->
+                                FilterChipPill(
+                                    label = info.name,
+                                    active = uiState.selectedCountry.equals(info.name, ignoreCase = true),
+                                    activeColor = SonicTeal,
+                                    onClick = { viewModel.selectCountry(info.name) }
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Source covers 227 country archives (ODbL 1.0). Historical uncertified data — zero user uploads.",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -603,6 +694,14 @@ fun WorldMapScreen(
                         }
                     }
                 )
+                NoiseVisualizationMode.entries.forEach { mode ->
+                    FilterChipPill(
+                        label = mode.label,
+                        active = uiState.visualizationMode == mode,
+                        activeColor = ElectricCyan,
+                        onClick = { viewModel.selectVisualizationMode(mode) }
+                    )
+                }
                 FilterChipPill(
                     label = "Areas",
                     active = uiState.datasetKind == NoiseDatasetKind.AREA_HEXAGON,
@@ -653,6 +752,18 @@ fun WorldMapScreen(
                 .padding(end = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (uiState.locationEnabled) {
+                AppGlassIconButton(
+                    onClick = { viewModel.recenterOnLocation() },
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MyLocation,
+                        contentDescription = "Recenter on approximate location",
+                        tint = ElectricCyan
+                    )
+                }
+            }
             AppGlassIconButton(
                 onClick = { viewModel.toggleReportPanel() },
                 modifier = Modifier.size(46.dp)
@@ -710,20 +821,23 @@ fun WorldMapScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Measured LAeq Legend — dB(A) (Historical)",
+                            text = "Noise Scale — LAeq dB(A) • ${uiState.visualizationMode.label} (Historical)",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            LegendChip(color = SonicTeal, label = "<45")
-                            LegendChip(color = LevelGreen, label = "45–60")
-                            LegendChip(color = LevelYellow, label = "60–75")
-                            LegendChip(color = LevelOrange, label = "75–90")
-                            LegendChip(color = LevelRed, label = "90+")
+                            NoiseScalePalette.BANDS.forEach { band ->
+                                LegendChip(color = Color(band.argb), label = band.label)
+                            }
                         }
+                        Text(
+                            text = "Measured data only (uncertified smartphone). Empty areas are left unshaded; Lden/Lnight not supplied by source.",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -739,6 +853,7 @@ fun WorldMapScreen(
                         viewModel.refresh()
                         mapLibreRef?.setStyle(Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)) { style ->
                             installNoisePlanetLayers(style)
+                            applyVisualizationMode(style, viewModel.uiState.value.visualizationMode)
                             styleReady = true
                             viewModel.onTileLoadSucceeded()
                         }
@@ -772,6 +887,8 @@ fun WorldMapScreen(
                 uiState.activeReport?.let { report ->
                     NoiseReportPanel(
                         report = report,
+                        isRefreshing = uiState.isLoading,
+                        onRefresh = { viewModel.refresh() },
                         onDismiss = { viewModel.dismissFeatureSelection() }
                     )
                 }
@@ -854,6 +971,8 @@ fun WorldMapScreen(
 @Composable
 private fun NoiseReportPanel(
     report: NoisePlanetReport,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val accent = colorForDb(report.avgLaeqDb ?: 50.0)
@@ -904,13 +1023,27 @@ private fun NoiseReportPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                AppGlassIconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close report",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(16.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AppGlassIconButton(onClick = onRefresh, modifier = Modifier.size(36.dp)) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, color = ElectricCyan, modifier = Modifier.size(15.dp))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "Refresh report",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    AppGlassIconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close report",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
@@ -954,6 +1087,22 @@ private fun NoiseReportPanel(
                 !report.latestIso.isNullOrBlank() -> report.latestIso.take(10)
                 else -> "Date unavailable"
             }
+            val ldenLine = buildString {
+                if (report.ldenDb != null) append("Lden: ${String.format(Locale.US, "%.1f dB(A)", report.ldenDb)}")
+                if (report.lnightDb != null) {
+                    if (isNotEmpty()) append(" • ")
+                    append("Lnight: ${String.format(Locale.US, "%.1f dB(A)", report.lnightDb)}")
+                }
+            }
+            Text(
+                text = if (ldenLine.isNotEmpty()) {
+                    "$ldenLine • Coverage: ${report.coverageLabel}"
+                } else {
+                    "Coverage: ${report.coverageLabel} • Lden / Lnight not provided by source"
+                },
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 text = "Measured: $dateRange • Dataset updated: ${report.datasetUpdateDate}",
                 style = MaterialTheme.typography.labelSmall,
@@ -1068,21 +1217,9 @@ private fun LegendChip(color: Color, label: String) {
     }
 }
 
-private fun colorForDb(db: Double): Color = when {
-    db < 45.0 -> SonicTeal
-    db < 60.0 -> LevelGreen
-    db < 75.0 -> LevelYellow
-    db < 90.0 -> LevelOrange
-    else -> LevelRed
-}
+private fun colorForDb(db: Double): Color = Color(NoiseScalePalette.argbForDb(db))
 
-private fun hexColorForDb(db: Double): String = when {
-    db < 45.0 -> "#00B8C9"
-    db < 60.0 -> "#22C55E"
-    db < 75.0 -> "#EAB308"
-    db < 90.0 -> "#F97316"
-    else -> "#EF4444"
-}
+private fun hexColorForDb(db: Double): String = NoiseScalePalette.hexForDb(db)
 
 private fun buildPolygonFeatureCollection(features: List<NoisePlanetFeature>): FeatureCollection {
     val geoFeatures = features.mapNotNull { f ->
@@ -1091,6 +1228,7 @@ private fun buildPolygonFeatureCollection(features: List<NoisePlanetFeature>): F
         Feature.fromGeometry(Polygon.fromLngLats(listOf(ring))).apply {
             addStringProperty("id", f.id)
             addStringProperty("color", hexColorForDb(f.laeqDb))
+            addNumberProperty("laeq", f.laeqDb)
         }
     }
     return FeatureCollection.fromFeatures(geoFeatures)
@@ -1101,6 +1239,7 @@ private fun buildPointFeatureCollection(features: List<NoisePlanetFeature>): Fea
         Feature.fromGeometry(Point.fromLngLat(f.centerLon, f.centerLat)).apply {
             addStringProperty("id", f.id)
             addStringProperty("color", hexColorForDb(f.laeqDb))
+            addNumberProperty("laeq", f.laeqDb)
             addStringProperty("label", "${f.laeqDb.roundToInt()}")
         }
     }
@@ -1114,10 +1253,68 @@ private fun installNoisePlanetLayers(style: Style) {
     if (style.getSource(SOURCE_NOISE_POINTS) == null) {
         style.addSource(GeoJsonSource(SOURCE_NOISE_POINTS, FeatureCollection.fromFeatures(emptyList())))
     }
+    // Data-driven HeatmapLayer strictly weighted by measured GeoJSON `laeq` values.
+    // Empty areas with zero source features stay completely transparent.
+    if (style.getLayer(LAYER_NOISE_HEATMAP) == null) {
+        val heatmap = HeatmapLayer(LAYER_NOISE_HEATMAP, SOURCE_NOISE_POINTS).withProperties(
+            PropertyFactory.heatmapWeight(
+                Expression.interpolate(
+                    Expression.linear(), Expression.get("laeq"),
+                    Expression.stop(35, 0.08),
+                    Expression.stop(50, 0.25),
+                    Expression.stop(65, 0.50),
+                    Expression.stop(75, 0.72),
+                    Expression.stop(85, 0.90),
+                    Expression.stop(98, 1.0)
+                )
+            ),
+            PropertyFactory.heatmapIntensity(
+                Expression.interpolate(
+                    Expression.linear(), Expression.zoom(),
+                    Expression.stop(3, 0.55),
+                    Expression.stop(9, 0.85),
+                    Expression.stop(13, 1.15),
+                    Expression.stop(16, 1.0)
+                )
+            ),
+            PropertyFactory.heatmapRadius(
+                Expression.interpolate(
+                    Expression.linear(), Expression.zoom(),
+                    Expression.stop(3, 10),
+                    Expression.stop(8, 22),
+                    Expression.stop(11, 32),
+                    Expression.stop(14, 42),
+                    Expression.stop(17, 26)
+                )
+            ),
+            PropertyFactory.heatmapColor(
+                Expression.interpolate(
+                    Expression.linear(), Expression.heatmapDensity(),
+                    Expression.stop(0.0,  AndroidColor.TRANSPARENT),
+                    Expression.stop(0.16, AndroidColor.parseColor("#2563EB")), // Blue
+                    Expression.stop(0.32, AndroidColor.parseColor("#14B8A6")), // Cyan/Green
+                    Expression.stop(0.48, AndroidColor.parseColor("#22C55E")), // Green
+                    Expression.stop(0.65, AndroidColor.parseColor("#EAB308")), // Yellow
+                    Expression.stop(0.82, AndroidColor.parseColor("#F97316")), // Orange
+                    Expression.stop(0.93, AndroidColor.parseColor("#DC2626")), // Red
+                    Expression.stop(1.0,  AndroidColor.parseColor("#9333EA"))  // Purple
+                )
+            ),
+            PropertyFactory.heatmapOpacity(
+                Expression.interpolate(
+                    Expression.linear(), Expression.zoom(),
+                    Expression.stop(4, 0.72),
+                    Expression.stop(12.5, 0.68),
+                    Expression.stop(14.5, 0.20)
+                )
+            )
+        )
+        style.addLayer(heatmap)
+    }
     if (style.getLayer(LAYER_NOISE_FILL) == null) {
         val fills = FillLayer(LAYER_NOISE_FILL, SOURCE_NOISE_POLYGONS).withProperties(
             PropertyFactory.fillColor(Expression.get("color")),
-            PropertyFactory.fillOpacity(0.55f)
+            PropertyFactory.fillOpacity(0.62f)
         )
         fills.minZoom = 11f
         style.addLayer(fills)
@@ -1125,8 +1322,8 @@ private fun installNoisePlanetLayers(style: Style) {
     if (style.getLayer(LAYER_NOISE_OUTLINE) == null) {
         val outline = LineLayer(LAYER_NOISE_OUTLINE, SOURCE_NOISE_POLYGONS).withProperties(
             PropertyFactory.lineColor(AndroidColor.WHITE),
-            PropertyFactory.lineWidth(0.8f),
-            PropertyFactory.lineOpacity(0.55f)
+            PropertyFactory.lineWidth(0.9f),
+            PropertyFactory.lineOpacity(0.6f)
         )
         outline.minZoom = 13f
         style.addLayer(outline)
@@ -1135,11 +1332,11 @@ private fun installNoisePlanetLayers(style: Style) {
         val circles = CircleLayer(LAYER_NOISE_CIRCLES, SOURCE_NOISE_POINTS).withProperties(
             PropertyFactory.circleColor(Expression.get("color")),
             PropertyFactory.circleRadius(8f),
-            PropertyFactory.circleOpacity(0.82f),
+            PropertyFactory.circleOpacity(0.88f),
             PropertyFactory.circleStrokeWidth(1.5f),
             PropertyFactory.circleStrokeColor(AndroidColor.WHITE)
         )
-        circles.maxZoom = 14f
+        circles.maxZoom = 15f
         style.addLayer(circles)
     }
     if (style.getLayer(LAYER_NOISE_LABELS) == null) {
@@ -1150,7 +1347,16 @@ private fun installNoisePlanetLayers(style: Style) {
             PropertyFactory.textAllowOverlap(false)
         )
         labels.minZoom = 10f
-        labels.maxZoom = 14f
+        labels.maxZoom = 15f
         style.addLayer(labels)
     }
+}
+
+private fun applyVisualizationMode(style: Style, mode: NoiseVisualizationMode) {
+    val vis = { show: Boolean -> if (show) Property.VISIBLE else Property.NONE }
+    style.getLayer(LAYER_NOISE_HEATMAP)?.setProperties(PropertyFactory.visibility(vis(mode == NoiseVisualizationMode.HEATMAP)))
+    style.getLayer(LAYER_NOISE_FILL)?.setProperties(PropertyFactory.visibility(vis(mode != NoiseVisualizationMode.POINTS)))
+    style.getLayer(LAYER_NOISE_OUTLINE)?.setProperties(PropertyFactory.visibility(vis(mode != NoiseVisualizationMode.POINTS)))
+    style.getLayer(LAYER_NOISE_CIRCLES)?.setProperties(PropertyFactory.visibility(vis(mode == NoiseVisualizationMode.POINTS)))
+    style.getLayer(LAYER_NOISE_LABELS)?.setProperties(PropertyFactory.visibility(vis(mode == NoiseVisualizationMode.POINTS)))
 }

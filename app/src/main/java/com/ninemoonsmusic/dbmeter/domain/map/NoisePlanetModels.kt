@@ -34,6 +34,120 @@ enum class NoiseDataOrigin(val badgeLabel: String, val detailLabel: String) {
 }
 
 /**
+ * Rendering mode for genuine third-party noise geometries.
+ * Never invents values over empty regions.
+ */
+enum class NoiseVisualizationMode(val label: String) {
+    HEATMAP("Heatmap"),
+    POLYGONS("Hexagons"),
+    POINTS("Points")
+}
+
+/**
+ * Continent-level navigation presets for global browsing.
+ */
+enum class NoiseContinent(
+    val label: String,
+    val centerLat: Double,
+    val centerLon: Double,
+    val defaultZoom: Double
+) {
+    WORLD("World", 18.0, 12.0, 1.45),
+    ASIA("Asia", 24.0, 88.0, 3.1),
+    EUROPE("Europe", 50.0, 10.0, 3.6),
+    NORTH_AMERICA("N. America", 40.0, -98.0, 2.7),
+    SOUTH_AMERICA("S. America", -18.0, -60.0, 2.7),
+    AFRICA("Africa", 4.0, 20.0, 2.7),
+    OCEANIA("Oceania", -28.0, 140.0, 3.1)
+}
+
+/**
+ * Verified live country archives available on `https://data.noise-planet.org/dump/`.
+ */
+data class NoiseCountryInfo(
+    val name: String,
+    val continent: NoiseContinent,
+    val centerLat: Double,
+    val centerLon: Double,
+    val defaultZoom: Double
+)
+
+object NoiseCountryCatalog {
+    val ALL: List<NoiseCountryInfo> = listOf(
+        // Asia (verified HTTP 200 on 2026-12-31)
+        NoiseCountryInfo("India", NoiseContinent.ASIA, 22.5, 79.0, 4.4),
+        NoiseCountryInfo("Japan", NoiseContinent.ASIA, 36.2, 138.2, 5.2),
+        NoiseCountryInfo("South Korea", NoiseContinent.ASIA, 36.2, 127.9, 6.2),
+        NoiseCountryInfo("Singapore", NoiseContinent.ASIA, 1.35, 103.82, 10.5),
+        NoiseCountryInfo("United Arab Emirates", NoiseContinent.ASIA, 24.4, 54.6, 6.5),
+        NoiseCountryInfo("Indonesia", NoiseContinent.ASIA, -2.5, 118.0, 4.2),
+        NoiseCountryInfo("Thailand", NoiseContinent.ASIA, 15.8, 100.9, 5.2),
+        NoiseCountryInfo("Vietnam", NoiseContinent.ASIA, 16.0, 106.0, 5.2),
+        NoiseCountryInfo("Malaysia", NoiseContinent.ASIA, 4.2, 102.0, 5.4),
+        NoiseCountryInfo("Taiwan", NoiseContinent.ASIA, 23.7, 121.0, 6.8),
+        NoiseCountryInfo("Philippines", NoiseContinent.ASIA, 12.8, 121.8, 5.2),
+        NoiseCountryInfo("China", NoiseContinent.ASIA, 35.8, 104.2, 3.6),
+        NoiseCountryInfo("Bangladesh", NoiseContinent.ASIA, 23.7, 90.4, 6.3),
+        // Europe (verified HTTP 200 on 2026-12-31)
+        NoiseCountryInfo("France", NoiseContinent.EUROPE, 46.6, 2.2, 5.2),
+        NoiseCountryInfo("Germany", NoiseContinent.EUROPE, 51.1, 10.4, 5.4),
+        NoiseCountryInfo("United Kingdom", NoiseContinent.EUROPE, 54.0, -2.5, 5.3),
+        NoiseCountryInfo("Spain", NoiseContinent.EUROPE, 40.4, -3.7, 5.3),
+        NoiseCountryInfo("Italy", NoiseContinent.EUROPE, 42.5, 12.5, 5.3),
+        NoiseCountryInfo("Netherlands", NoiseContinent.EUROPE, 52.2, 5.3, 6.6),
+        NoiseCountryInfo("Belgium", NoiseContinent.EUROPE, 50.6, 4.5, 7.0),
+        NoiseCountryInfo("Switzerland", NoiseContinent.EUROPE, 46.8, 8.2, 6.8),
+        NoiseCountryInfo("Austria", NoiseContinent.EUROPE, 47.5, 14.5, 6.2),
+        NoiseCountryInfo("Sweden", NoiseContinent.EUROPE, 62.0, 15.0, 4.5),
+        NoiseCountryInfo("Poland", NoiseContinent.EUROPE, 52.0, 19.1, 5.6),
+        NoiseCountryInfo("Portugal", NoiseContinent.EUROPE, 39.6, -8.0, 6.0),
+        // North America (verified HTTP 200 on 2026-12-31)
+        NoiseCountryInfo("United States", NoiseContinent.NORTH_AMERICA, 39.5, -98.3, 3.6),
+        NoiseCountryInfo("Canada", NoiseContinent.NORTH_AMERICA, 56.1, -106.3, 3.1),
+        NoiseCountryInfo("Mexico", NoiseContinent.NORTH_AMERICA, 23.6, -102.5, 4.4),
+        // South America (verified HTTP 200 on 2026-12-31)
+        NoiseCountryInfo("Brazil", NoiseContinent.SOUTH_AMERICA, -14.2, -51.9, 3.6),
+        NoiseCountryInfo("Argentina", NoiseContinent.SOUTH_AMERICA, -38.4, -63.6, 3.8),
+        NoiseCountryInfo("Colombia", NoiseContinent.SOUTH_AMERICA, 4.6, -74.1, 5.0),
+        NoiseCountryInfo("Chile", NoiseContinent.SOUTH_AMERICA, -35.6, -71.5, 4.0),
+        // Africa (verified HTTP 200 on 2026-12-31)
+        NoiseCountryInfo("South Africa", NoiseContinent.AFRICA, -30.5, 22.9, 4.8),
+        NoiseCountryInfo("Egypt", NoiseContinent.AFRICA, 26.8, 30.8, 5.0),
+        NoiseCountryInfo("Nigeria", NoiseContinent.AFRICA, 9.1, 8.7, 5.2),
+        NoiseCountryInfo("Kenya", NoiseContinent.AFRICA, -0.2, 37.9, 5.4),
+        // Oceania (verified HTTP 200 on 2026-12-31)
+        NoiseCountryInfo("Australia", NoiseContinent.OCEANIA, -25.3, 133.8, 3.7),
+        NoiseCountryInfo("New Zealand", NoiseContinent.OCEANIA, -41.3, 172.8, 5.0)
+    )
+
+    fun findByName(name: String): NoiseCountryInfo? =
+        ALL.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+
+    fun countriesIn(continent: NoiseContinent): List<NoiseCountryInfo> =
+        if (continent == NoiseContinent.WORLD) ALL else ALL.filter { it.continent == continent }
+}
+
+/**
+ * Environmental noise color scale used consistently across Heatmap, Hexagons, Points, Legend,
+ * and Report accents: Blue -> Cyan/Green -> Yellow -> Orange -> Red -> Purple.
+ */
+object NoiseScalePalette {
+    data class Band(val label: String, val hex: String, val argb: Long, val minDb: Double, val maxDb: Double)
+
+    val BANDS: List<Band> = listOf(
+        Band("<45",   "#2563EB", 0xFF2563EBL, 0.0, 45.0),    // Blue (lower noise)
+        Band("45–55", "#14B8A6", 0xFF14B8A6L, 45.0, 55.0),   // Cyan/Green (moderate)
+        Band("55–65", "#22C55E", 0xFF22C55EL, 55.0, 65.0),   // Green (moderate-high)
+        Band("65–75", "#EAB308", 0xFFEAB308L, 65.0, 75.0),   // Yellow (elevated)
+        Band("75–85", "#F97316", 0xFFF97316L, 75.0, 85.0),   // Orange (high)
+        Band("85+",   "#9333EA", 0xFF9333EAL, 85.0, 140.0)   // Purple/Red-violet (very high)
+    )
+
+    fun hexForDb(db: Double): String = BANDS.firstOrNull { db < it.maxDb }?.hex ?: BANDS.last().hex
+    fun argbForDb(db: Double): Long = BANDS.firstOrNull { db < it.maxDb }?.argb ?: BANDS.last().argb
+}
+
+/**
  * Historical filter for third-party Noise-Planet archives (never labelled "Live").
  */
 enum class NoiseHistoryFilter(val label: String, val minYearInclusive: Int?) {
@@ -141,6 +255,9 @@ data class NoisePlanetReport(
     val avgLaeqDb: Double?,
     val la50Db: Double?,
     val la50IsExact: Boolean,
+    val ldenDb: Double? = null,
+    val lnightDb: Double? = null,
+    val coverageLabel: String = "Third-party GeoJSON archive",
     val featureCount: Int,
     val totalMeasureSeconds: Int,
     val earliestIso: String?,
@@ -212,6 +329,7 @@ object NoisePlanetAggregator {
             else -> "Low sample" to "Only $totalSeconds s of uncertified community measurements; interpret cautiously."
         }
 
+        val coverage = features.firstOrNull()?.kind?.label ?: "No coverage in area"
         return NoisePlanetReport(
             title = title,
             country = country,
@@ -219,6 +337,9 @@ object NoisePlanetAggregator {
             avgLaeqDb = avgLaeq,
             la50Db = la50,
             la50IsExact = exactLa50,
+            ldenDb = null,
+            lnightDb = null,
+            coverageLabel = coverage,
             featureCount = features.size,
             totalMeasureSeconds = totalSeconds,
             earliestIso = earliestIso,

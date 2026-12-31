@@ -17,6 +17,8 @@ import com.ninemoonsmusic.dbmeter.data.map.worldMapDataStore
 import com.ninemoonsmusic.dbmeter.domain.map.CityEntry
 import com.ninemoonsmusic.dbmeter.domain.map.CoarseCell
 import com.ninemoonsmusic.dbmeter.domain.map.GeoBounds
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseContinent
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog
 import com.ninemoonsmusic.dbmeter.domain.map.NoiseDatasetKind
 import com.ninemoonsmusic.dbmeter.domain.map.NoiseHistoryFilter
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetAggregator
@@ -25,6 +27,7 @@ import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetFeature
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetLoadResult
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetReport
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetZipEntry
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseVisualizationMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,10 +74,12 @@ private class DataStoreMapLocationPreferenceStore(
 
 data class WorldMapUiState(
     val selectedCountry: String = ThirdPartyNoiseRepository.DEFAULT_COUNTRY,
+    val selectedContinent: NoiseContinent = NoiseContinent.ASIA,
     val availableCountries: List<String> = NoisePlanetRepository.SUPPORTED_COUNTRIES,
     val countryIndex: NoisePlanetCountryIndex? = null,
     val selectedRegionEntry: NoisePlanetZipEntry? = null,
     val datasetKind: NoiseDatasetKind = NoiseDatasetKind.AREA_HEXAGON,
+    val visualizationMode: NoiseVisualizationMode = NoiseVisualizationMode.HEATMAP,
     val historyFilter: NoiseHistoryFilter = NoiseHistoryFilter.ALL,
     val allRegionFeatures: List<NoisePlanetFeature> = emptyList(),
     val visibleFeatures: List<NoisePlanetFeature> = emptyList(),
@@ -94,9 +99,10 @@ data class WorldMapUiState(
     val searchResults: List<CityEntry> = emptyList(),
     val matchedRegionEntries: List<NoisePlanetZipEntry> = emptyList(),
     val isSearchExpanded: Boolean = false,
-    val showLegend: Boolean = false,
+    val showLegend: Boolean = true,
     val showReportPanel: Boolean = false,
     val showRegionPicker: Boolean = false,
+    val showCountryPicker: Boolean = false,
     val locationEnabled: Boolean = false,
     val hasLocationPermission: Boolean = false,
     val isLocating: Boolean = false,
@@ -193,11 +199,17 @@ class WorldMapViewModel internal constructor(
     }
 
     fun selectCountry(country: String) {
-        if (country == _uiState.value.selectedCountry && _uiState.value.countryIndex != null) return
+        val info = NoiseCountryCatalog.findByName(country)
+        if (country == _uiState.value.selectedCountry && _uiState.value.countryIndex != null) {
+            _uiState.update { it.copy(showCountryPicker = false) }
+            if (info != null) emitCameraCommand(info.centerLat, info.centerLon, info.defaultZoom)
+            return
+        }
         regionJob?.cancel()
         _uiState.update {
             it.copy(
                 selectedCountry = country,
+                selectedContinent = info?.continent ?: it.selectedContinent,
                 countryIndex = null,
                 selectedRegionEntry = null,
                 allRegionFeatures = emptyList(),
@@ -205,11 +217,42 @@ class WorldMapViewModel internal constructor(
                 selectedFeature = null,
                 activeReport = null,
                 matchedRegionEntries = emptyList(),
+                showCountryPicker = false,
                 errorMessage = null,
                 statusMessage = null
             )
         }
+        if (info != null) {
+            emitCameraCommand(info.centerLat, info.centerLon, info.defaultZoom)
+        }
         loadCountryIndex(forceRefresh = false)
+    }
+
+    fun selectContinent(continent: NoiseContinent) {
+        _uiState.update { it.copy(selectedContinent = continent) }
+        emitCameraCommand(continent.centerLat, continent.centerLon, continent.defaultZoom)
+    }
+
+    fun selectVisualizationMode(mode: NoiseVisualizationMode) {
+        _uiState.update { it.copy(visualizationMode = mode) }
+    }
+
+    fun toggleCountryPicker(show: Boolean = !_uiState.value.showCountryPicker) {
+        _uiState.update {
+            it.copy(
+                showCountryPicker = show,
+                isSearchExpanded = if (show) false else it.isSearchExpanded
+            )
+        }
+    }
+
+    fun recenterOnLocation() {
+        val cached = _uiState.value.lastCoarseCell
+        if (cached != null && _uiState.value.locationEnabled) {
+            emitCameraCommand(cached.cellLat, cached.cellLon, 11.5)
+        } else {
+            locateUserCoarsely()
+        }
     }
 
     fun selectDatasetKind(kind: NoiseDatasetKind) {
@@ -428,16 +471,12 @@ class WorldMapViewModel internal constructor(
     }
 
     fun resetCameraToCountry() {
-        val coords = when (_uiState.value.selectedCountry) {
-            "India" -> Triple(22.5, 79.0, 4.4)
-            "France" -> Triple(46.6, 2.2, 5.2)
-            "Germany" -> Triple(51.1, 10.4, 5.4)
-            "United Kingdom" -> Triple(54.0, -2.5, 5.3)
-            "United States" -> Triple(39.5, -98.3, 3.6)
-            "Japan" -> Triple(36.2, 138.2, 5.2)
-            else -> Triple(20.0, 0.0, 1.8)
+        val info = NoiseCountryCatalog.findByName(_uiState.value.selectedCountry)
+        if (info != null) {
+            emitCameraCommand(info.centerLat, info.centerLon, info.defaultZoom)
+        } else {
+            emitCameraCommand(20.0, 0.0, 1.8)
         }
-        emitCameraCommand(coords.first, coords.second, coords.third)
     }
 
     fun toggleLegend() {
@@ -554,16 +593,22 @@ class WorldMapViewModel internal constructor(
                             errorMessage = null
                         )
                     }
-                    // Auto-select a lightweight starter region for India if none selected yet
-                    if (_uiState.value.selectedRegionEntry == null && country == ThirdPartyNoiseRepository.DEFAULT_COUNTRY) {
-                        val starter = NoisePlanetRepository.matchEntries(
-                            idx.entries,
-                            "Kolkata",
-                            NoiseDatasetKind.AREA_HEXAGON,
-                            maxResults = 1
-                        ).firstOrNull() ?: idx.areaEntries.minByOrNull { it.compressedSize }
+                    // Auto-select a lightweight starter region so the map displays real data immediately
+                    if (_uiState.value.selectedRegionEntry == null) {
+                        val starter = if (country == ThirdPartyNoiseRepository.DEFAULT_COUNTRY) {
+                            NoisePlanetRepository.matchEntries(
+                                idx.entries,
+                                "Kolkata",
+                                NoiseDatasetKind.AREA_HEXAGON,
+                                maxResults = 1
+                            ).firstOrNull()
+                        } else {
+                            null
+                        } ?: idx.areaEntries.filter { it.compressedSize in 2_000..150_000 }
+                            .minByOrNull { it.compressedSize }
+                            ?: idx.areaEntries.minByOrNull { it.compressedSize }
                         if (starter != null) {
-                            loadRegion(idx, starter, forceRefresh = false, flyToBounds = false)
+                            loadRegion(idx, starter, forceRefresh = false, flyToBounds = country != ThirdPartyNoiseRepository.DEFAULT_COUNTRY)
                         }
                     }
                 }

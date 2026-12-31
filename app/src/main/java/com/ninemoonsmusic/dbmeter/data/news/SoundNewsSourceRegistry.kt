@@ -63,16 +63,9 @@ object SoundNewsSourceRegistry {
             defaultCategory = NewsCategory.SOUND_TECHNOLOGY,
             requiresTopicFilter = false
         ),
-        NewsSource(
-            id = "nature_acoustics",
-            name = "Nature Acoustics",
-            organization = "Nature Portfolio",
-            feedUrl = "https://www.nature.com/subjects/acoustics.rss",
-            siteUrl = "https://www.nature.com/subjects/acoustics",
-            region = "Global",
-            defaultCategory = NewsCategory.ACOUSTIC_RESEARCH,
-            requiresTopicFilter = false
-        ),
+        // NOTE: nature_acoustics (nature.com/subjects/acoustics.rss) was removed from active
+        // polling after live verification on 2026-12-31 confirmed it returns an anti-bot HTML
+        // Client Challenge page instead of RSS XML.
         NewsSource(
             id = "mix_online",
             name = "Mix Audio Technology",

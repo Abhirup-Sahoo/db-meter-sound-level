@@ -209,11 +209,15 @@ fun NewsScreen(
                             tint = LevelOrange,
                             modifier = Modifier.size(16.dp)
                         )
+                        val ageLabel = remember(uiState.lastUpdatedMs) {
+                            formatNewsCacheAge(uiState.lastUpdatedMs)
+                        }
                         Text(
-                            text = if (uiState.isOffline) {
-                                "Offline • Showing saved sound research"
-                            } else {
-                                "Saved copy • Cached sound research"
+                            text = when {
+                                uiState.isOffline && ageLabel != null -> "Offline • cached $ageLabel"
+                                uiState.isOffline -> "Offline • showing saved sound research"
+                                ageLabel != null -> "Cached copy • updated $ageLabel"
+                                else -> "Saved copy • cached sound research"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -845,4 +849,15 @@ private fun NewsArticleListCard(
 private fun buildAttributionLine(article: NewsArticle): String {
     val regionPart = article.region?.let { " • $it" }.orEmpty()
     return "${article.sourceName}$regionPart • ${article.publishedDateLabel}"
+}
+
+private fun formatNewsCacheAge(lastUpdatedMs: Long, nowMs: Long = System.currentTimeMillis()): String? {
+    if (lastUpdatedMs <= 0L) return null
+    val ageMinutes = ((nowMs - lastUpdatedMs).coerceAtLeast(0L)) / 60_000L
+    return when {
+        ageMinutes < 1L -> "just now"
+        ageMinutes < 60L -> "${ageMinutes}m ago"
+        ageMinutes < 24L * 60L -> "${ageMinutes / 60L}h ago"
+        else -> "${ageMinutes / (24L * 60L)}d ago"
+    }
 }

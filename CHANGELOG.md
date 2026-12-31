@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.1] - 2026-12-31 - GLOBAL NOISE HEATMAP, NEWS REFRESH AUDIT & MATERIAL 3 EXPRESSIVE WEB (Build 53)
+
+### Added
+- **Data-Driven Global Noise Heatmap:** Added a MapLibre `HeatmapLayer` strictly weighted by measured GeoJSON `LAeq` values (`Blue → Cyan/Green → Yellow → Orange → Red → Purple`), leaving unmeasured regions completely clear with zero synthetic interpolation.
+- **Global Continent & Country Picker:** Expanded World Noise Map navigation from 6 hardcoded countries to **38 live-verified Noise-Planet archives** across Asia, Europe, North America, South America, Africa, and Oceania (227 archives confirmed on server), with continent overview jumps and automatic starter-region loading.
+- **Visualization Mode Switcher & Controls:** Added `Heatmap` / `Hexagons` / `Points` toggles, a dynamic 6-band `dB(A)` legend (with honest `Lden`/`Lnight` omission notice), a **Recenter** button when Location is ON, and a **Refresh** action inside the noise report panel.
+- **Material 3 Expressive Web Edition:** Published the interactive web companion at `https://abhirup-sahoo.github.io/db-meter-sound-level/` featuring real Android phone mockups, a 6-screen rotating-blob carousel, scroll-linked harmonic shapes, live Web Audio SPL & FFT tools, and open Noise-Planet mapping.
+
+### Fixed
+- **Global Sound News Live Refresh:** Removed `nature_acoustics` after live testing confirmed it returns an anti-bot HTML challenge page instead of RSS XML, leaving 9 verified active HTTPS RSS sources.
+- **Honest Cache Age Indicators:** Updated the News cached/offline status banner to display relative cache age (e.g., `Offline • cached 2h ago`) so older cached articles are never mistaken for freshly published news.
+
 ## [1.5.0] - 2026-12-30 - WORLD NOISE MAP (NOISE-PLANET ODbL), LIVE GLASS UI & STABLE RELEASE (Build 52)
 
 ### Added

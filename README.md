@@ -4,7 +4,9 @@
 
 **A native Android sound pressure level (SPL) meter, frequency spectrum analyzer, and acoustic research companion crafted with Jetpack Compose and Liquid Glass UI.**
 
-`Android 7.0+ (API 24)` · `Kotlin & Jetpack Compose` · `Material 3` · `Version 1.5.0`
+`Android 7.0+ (API 24)` · `Kotlin & Jetpack Compose` · `Material 3 Expressive` · `Version 1.5.1`
+
+**[Live Web Edition (Material 3 Expressive)](https://abhirup-sahoo.github.io/db-meter-sound-level/)**
 
 </div>
 
@@ -18,9 +20,19 @@ No audio recordings are ever saved to disk or transmitted over the network.
 
 ---
 
+## Web Edition — Material 3 Expressive
+
+Try **dB Meter – Sound Level** directly in your browser with zero installation:
+
+- **Website:** https://abhirup-sahoo.github.io/db-meter-sound-level/
+- Built with **Google Material 3 Expressive** — airy tonal surfaces, real Android phone mockups, an interactive 6-screen rotating-blob carousel, scroll-linked harmonic shapes, stadium-to-squircle morphing buttons, and Light/Dark theme switching.
+- Includes a live RAM-only Web Audio SPL Meter, Live FFT Spectrum Analyzer, interactive Noise-Planet (ODbL) World Noise Map, and live GitHub Releases download card with SHA-256 checksum copy.
+
+---
+
 ## Key Features
 
-- **World Noise Map (Noise-Planet ODbL):** Interactive MapLibre Native Android map using OpenFreeMap Liberty vector tiles and free read-only Noise-Planet / NoiseCapture open GeoJSON datasets (zero API keys, zero user noise uploads) with incremental HTTP Range loading, `LAeq`/`LA50` historical report panels, offline regional caching, and an explicit Location ON/OFF toggle (`ACCESS_COARSE_LOCATION` only, default OFF).
+- **Global World Noise Map (Noise-Planet ODbL):** Interactive MapLibre Native Android map using OpenFreeMap Liberty vector tiles and free read-only Noise-Planet / NoiseCapture open GeoJSON datasets (zero API keys, zero user noise uploads). Supports **38 live-verified country archives** across all 6 inhabited continents (227 archives on the server), a data-driven **`HeatmapLayer`** (`Blue → Cyan/Green → Yellow → Orange → Red → Purple`), `Heatmap` / `Hexagons` / `Points` mode switching, incremental HTTP Range loading, dynamic `LAeq`/`LA50` report panel with Refresh, offline regional caching, and an explicit Location ON/OFF toggle (`ACCESS_COARSE_LOCATION` only, default OFF) with Recenter.
 - **Global Sound News & System Notifications:** Dedicated Global Sound News reader and compact Home card with RSS/Atom category filtering, debounced live search, offline JSON caching, original publisher attribution, and opt-in Android system notifications (`POST_NOTIFICATIONS` on Android 13+) with grouped digests and duplicate suppression.
 - **Liquid Glass Startup Intro:** Smooth, uninterrupted cold-start acoustic gauge launch animation with automatic native Compose fallback when hardware decoding is unavailable.
 - **Real-Time Acoustic Engine:** Captures 16-bit PCM mono audio entirely in RAM with selectable IEC 61672-1 exponential time-weighting (**Fast 125 ms** / **Slow 1000 ms**) and frequency weighting (**Z-Weighted Flat** / **A-Weighted dBA**).
@@ -50,7 +62,8 @@ No audio recordings are ever saved to disk or transmitted over the network.
 ## Version & Platform Compatibility
 
 - **Package Name:** `com.ninemoonsmusic.dbmeter`
-- **Current Version:** `1.5.0`
+- **Current Version:** `1.5.1` (Build `53`)
+- **Web Edition:** https://abhirup-sahoo.github.io/db-meter-sound-level/
 - **Minimum Supported Android:** Android `7.0` Nougat (`API 24`)
 - **Target Android:** Android `17` (`API 37`)
 - **Project Status:** Active Development (Maintained)

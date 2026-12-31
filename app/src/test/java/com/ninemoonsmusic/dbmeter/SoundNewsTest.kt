@@ -245,4 +245,12 @@ class SoundNewsTest {
         assertNull(manager.readCache(nowMs = 7500L))
         tempDir.deleteRecursively()
     }
+
+    @Test
+    fun sourceRegistry_usesHttpsOnlyAndExcludesAntiBotNatureEndpoint() {
+        val sources = com.ninemoonsmusic.dbmeter.data.news.SoundNewsSourceRegistry.verifiedSources
+        assertTrue("Expected at least 8 verified RSS sources", sources.size >= 8)
+        assertTrue(sources.all { it.feedUrl.startsWith("https://") })
+        assertTrue(sources.none { it.id == "nature_acoustics" })
+    }
 }

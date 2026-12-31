@@ -291,6 +291,27 @@ class NoisePlanetIntegrationTest {
         assertTrue(text.contains("OpenStreetMap"))
     }
 
+    @Test
+    fun globalCountryCatalog_coversAllContinentsAndPaletteMapsBlueToPurple() {
+        val catalog = com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.ALL
+        assertTrue("Expected 30+ verified global archives", catalog.size >= 30)
+        assertNotNull(com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.findByName("India"))
+        assertNotNull(com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.findByName("Brazil"))
+        assertNotNull(com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.findByName("Australia"))
+        assertNotNull(com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.findByName("South Africa"))
+        assertEquals(
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseScalePalette.BANDS.first().hex,
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseScalePalette.hexForDb(35.0)
+        )
+        assertEquals(
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseScalePalette.BANDS.last().hex,
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseScalePalette.hexForDb(92.0)
+        )
+        val report = NoisePlanetAggregator.buildReport("Test", "India", "Test", emptyList(), "2025-07-14", false)
+        assertNull(report.ldenDb)
+        assertNull(report.lnightDb)
+    }
+
     private fun buildInMemoryZip(files: Map<String, String>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zos ->
