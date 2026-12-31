@@ -16,15 +16,15 @@ import {
   NoisePlanetClient,
   buildReport
 } from './noise-planet.js';
-import {
-  LiquidGlassLens,
-  attachLiquidGlass,
-  supportsSvgBackdropFilter
-} from './liquid-glass.js';
+import { initM3ExpressiveShapes } from './m3-shapes.js?v=m3e2';
 
 const STORAGE_THEME = 'dbmeter-color-scheme';
 const STORAGE_PREFS = 'dbmeter-web-prefs-v1';
 const STORAGE_SESSIONS = 'dbmeter-web-sessions-v1';
+const STORAGE_GH_CACHE = 'dbmeter-gh-stats-v1';
+const GH_CACHE_TTL_MS = 10 * 60 * 1000;
+const GH_REPO_API = 'https://api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level';
+const GH_RELEASES_API = 'https://api.github.com/repos/Abhirup-Sahoo/db-meter-sound-level/releases?per_page=10';
 
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const engine = new AudioEngine();
@@ -51,9 +51,7 @@ const state = {
   locationOn: false,
   locationMarker: null,
   geoWatchId: null,
-  activeAbort: null,
-  lgHandles: [],
-  lgLens: null
+  activeAbort: null
 };
 
 // DOM References
@@ -135,9 +133,31 @@ const els = {
   calValue: $('cal-value'),
   alertSlider: $('alert-slider'),
   alertValue: $('alert-value'),
-  btnLgToggle: $('btn-lg-toggle'),
-  btnLgLens: $('btn-lg-lens'),
-  lgStatus: $('lg-status')
+
+  // Landing chrome & live GitHub stats
+  themeToggleBtn: $('theme-toggle-btn'),
+  metaTheme: $('meta-theme'),
+  mobileMenuBtn: $('mobile-menu-btn'),
+  siteNav: $('site-nav'),
+  mobileDock: $('mobile-dock'),
+  btnCopySha: $('btn-copy-sha'),
+  apkSha256: $('apk-sha256'),
+  ghStarsPill: $('gh-stars-pill'),
+  ghStarsVal: $('gh-stars-val'),
+  statDownloads: $('stat-downloads'),
+  dlDownloads: $('dl-downloads'),
+  dlVersion: $('dl-version'),
+  dlSize: $('dl-size'),
+  dlMainBtn: $('dl-main-btn'),
+  dlMainLabel: $('dl-main-label'),
+  dlNotesBtn: $('dl-notes-btn'),
+  dlBadge: $('dl-badge'),
+  heroCtaDl: $('hero-cta-dl'),
+  heroDlLabel: $('hero-dl-label'),
+  heroEyebrow: $('hero-eyebrow'),
+  showcaseVerMeta: $('showcase-ver-meta'),
+  topbarVersion: $('topbar-version'),
+  statsUpdated: $('stats-updated')
 };
 
 // ---------------- Persistence ----------------
@@ -148,8 +168,7 @@ function loadPrefs() {
     weight: 'Z',
     calOffset: 0,
     alertThreshold: 85,
-    fftSize: 2048,
-    liquidGlass: true
+    fftSize: 2048
   };
   try {
     const raw = localStorage.getItem(STORAGE_PREFS);
@@ -160,8 +179,7 @@ function loadPrefs() {
       weight: parsed.weight === 'A' ? 'A' : 'Z',
       calOffset: Number.isFinite(Number(parsed.calOffset)) ? Math.max(-30, Math.min(30, Number(parsed.calOffset))) : 0,
       alertThreshold: Number.isFinite(Number(parsed.alertThreshold)) ? Math.max(40, Math.min(120, Number(parsed.alertThreshold))) : 85,
-      fftSize: [1024, 2048, 4096].includes(Number(parsed.fftSize)) ? Number(parsed.fftSize) : 2048,
-      liquidGlass: parsed.liquidGlass !== false
+      fftSize: [1024, 2048, 4096].includes(Number(parsed.fftSize)) ? Number(parsed.fftSize) : 2048
     };
   } catch (_) {
     return defaults;
@@ -197,14 +215,26 @@ function getStoredTheme() {
     const val = localStorage.getItem(STORAGE_THEME);
     if (val === 'light' || val === 'dark') return val;
   } catch (_) {}
-  return 'system';
+  return 'light';
+}
+
+function resolveTheme(mode) {
+  if (mode === 'light' || mode === 'dark') return mode;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 function applyTheme(mode, persist = true) {
-  const safeMode = (mode === 'light' || mode === 'dark') ? mode : 'system';
+  const safeMode = (mode === 'light' || mode === 'dark' || mode === 'system') ? mode : 'light';
+  const resolved = resolveTheme(safeMode);
+  document.documentElement.classList.add('theming');
+  document.documentElement.dataset.theme = resolved;
   if (els.metaScheme) {
-    els.metaScheme.content = safeMode === 'system' ? 'light dark' : safeMode;
+    els.metaScheme.content = resolved;
   }
+  if (els.metaTheme) {
+    els.metaTheme.content = resolved === 'dark' ? '#0c1419' : '#f2f9fc';
+  }
+  setTimeout(() => document.documentElement.classList.remove('theming'), 320);
   if (persist) {
     try {
       if (safeMode === 'system') localStorage.removeItem(STORAGE_THEME);
@@ -215,6 +245,9 @@ function applyTheme(mode, persist = true) {
     const active = btn.dataset.theme === safeMode;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', String(active));
+  }
+  if (els.themeToggleBtn) {
+    els.themeToggleBtn.setAttribute('aria-label', resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
   }
   // Redraw canvases immediately for updated light/dark contrast tokens.
   drawGauge(state.smoothGaugeDb);
@@ -287,9 +320,6 @@ function activateTab(tab, moveFocus = false) {
     drawGauge(state.smoothGaugeDb);
     drawTrace();
   }
-
-  // Re-scope lightweight SVG Liquid Glass strictly to the newly visible tab + persistent chrome.
-  requestAnimationFrame(() => applyLiquidGlassSurfaces());
 }
 
 for (const tab of els.tabs) {
@@ -345,10 +375,10 @@ function cssVar(name, fallback) {
 }
 
 function isDarkMode() {
-  const content = els.metaScheme?.content || 'light dark';
-  if (content === 'dark') return true;
-  if (content === 'light') return false;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const attr = document.documentElement.dataset.theme;
+  if (attr === 'dark') return true;
+  if (attr === 'light') return false;
+  return true;
 }
 
 function showBanner(text, isAlert = false) {
@@ -365,6 +395,15 @@ function showBanner(text, isAlert = false) {
 
 // ---------------- Settings Synchronization ----------------
 
+function updateSliderFill(slider) {
+  if (!slider) return;
+  const min = Number(slider.min) || 0;
+  const max = Number(slider.max) || 100;
+  const val = Number(slider.value) || 0;
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  slider.style.setProperty('--fill', `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+}
+
 function syncPrefsUi() {
   engine.setTimeWeighting(state.prefs.speed);
   engine.setFrequencyWeighting(state.prefs.weight);
@@ -377,8 +416,10 @@ function syncPrefsUi() {
 
   els.calSlider.value = String(state.prefs.calOffset);
   els.calValue.textContent = `${formatSigned(state.prefs.calOffset)} dB`;
+  updateSliderFill(els.calSlider);
   els.alertSlider.value = String(state.prefs.alertThreshold);
   els.alertValue.textContent = `${state.prefs.alertThreshold} dB`;
+  updateSliderFill(els.alertSlider);
 
   for (const btn of els.speedButtons) {
     const active = btn.dataset.speed === state.prefs.speed;
@@ -1253,126 +1294,7 @@ els.btnMapLocation.addEventListener('click', () => {
 window.addEventListener('pagehide', () => {
   stopMic();
   stopGeolocation();
-  destroyLiquidGlassSurfaces();
-  if (state.lgLens) {
-    state.lgLens.destroy();
-    state.lgLens = null;
-  }
 });
-
-// ---------------- shuding/liquid-glass Optical Surfaces ----------------
-
-function destroyLiquidGlassSurfaces() {
-  for (const h of state.lgHandles) {
-    h.destroy();
-  }
-  state.lgHandles = [];
-}
-
-function applyLiquidGlassSurfaces() {
-  destroyLiquidGlassSurfaces();
-  const enabled = state.prefs.liquidGlass && !reducedMotionQuery.matches;
-  const supported = supportsSvgBackdropFilter();
-
-  if (els.btnLgToggle) {
-    els.btnLgToggle.classList.toggle('active', enabled);
-    els.btnLgToggle.setAttribute('aria-pressed', String(enabled));
-    els.btnLgToggle.textContent = enabled ? 'Refraction: ON' : 'Refraction: OFF';
-  }
-
-  if (!enabled) {
-    if (els.lgStatus) {
-      els.lgStatus.textContent = reducedMotionQuery.matches
-        ? 'Refraction paused (prefers-reduced-motion enabled); standard CSS frosted blur active.'
-        : 'Standard CSS frosted glass active.';
-    }
-    return;
-  }
-
-  if (!supported) {
-    if (els.lgStatus) {
-      els.lgStatus.textContent = 'Browser uses CSS frosted blur fallback (SVG backdrop-filter runs in Chromium).';
-    }
-    return;
-  }
-
-  // Site-wide Apple Liquid Glass:
-  // Hero chrome uses subtle RGB chromatic prism dispersion; content cards share a
-  // lightweight cached single-pass displacement map — active tab only for 60–120 fps.
-  const topbar = document.querySelector('.glass-topbar');
-  const tabbar = document.querySelector('.glass-tabbar');
-  if (topbar) {
-    state.lgHandles.push(attachLiquidGlass(topbar, {
-      strength: 0.15,
-      blurPx: 22,
-      saturate: 1.85,
-      contrast: 1.03,
-      brightness: 1.07,
-      radius: 0.36,
-      scaleFactor: 1.15,
-      chromatic: true,
-      rimStart: -0.22,
-      maxDim: 240
-    }));
-  }
-  if (tabbar) {
-    state.lgHandles.push(attachLiquidGlass(tabbar, {
-      strength: 0.17,
-      blurPx: 22,
-      saturate: 1.9,
-      contrast: 1.04,
-      brightness: 1.08,
-      radius: 0.48,
-      scaleFactor: 1.25,
-      chromatic: true,
-      rimStart: -0.24,
-      maxDim: 240
-    }));
-  }
-
-  const activePanelId = state.activeTab.replace(/^tab-/, 'panel-');
-  const activePanel = $(activePanelId);
-  if (activePanel) {
-    const cards = activePanel.querySelectorAll('.glass-card');
-    for (const card of cards) {
-      // Keep MapLibre WebGL canvas container crisp with CSS glass chrome only on outer card edges.
-      if (card.classList.contains('map-card')) continue;
-      const isHero = card.classList.contains('gauge-card');
-      state.lgHandles.push(attachLiquidGlass(card, {
-        strength: isHero ? 0.14 : 0.10,
-        blurPx: isHero ? 24 : 20,
-        saturate: 1.8,
-        contrast: 1.02,
-        brightness: 1.06,
-        radius: card.classList.contains('status-strip-card') ? 0.46 : 0.34,
-        scaleFactor: isHero ? 1.05 : 0.85,
-        chromatic: isHero,
-        rimStart: isHero ? -0.20 : -0.18,
-        maxDim: isHero ? 200 : 140
-      }));
-    }
-  }
-
-  if (els.lgStatus) {
-    els.lgStatus.textContent = `Apple Liquid Glass active on ${state.lgHandles.length} visible surfaces (cached lightweight GPU shader).`;
-  }
-}
-
-function setupSpecularGlint() {
-  if (reducedMotionQuery.matches || !window.matchMedia('(pointer: fine)').matches) return;
-  const cards = document.querySelectorAll('.glass-card');
-  for (const card of cards) {
-    card.addEventListener('pointermove', (e) => {
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-      card.style.setProperty('--my', `${e.clientY - rect.top}px`);
-      card.style.setProperty('--glint-opacity', '1');
-    });
-    card.addEventListener('pointerleave', () => {
-      card.style.setProperty('--glint-opacity', '0');
-    });
-  }
-}
 
 if (typeof ResizeObserver === 'function' && els.tablist) {
   const tabRo = new ResizeObserver(() => {
@@ -1387,36 +1309,355 @@ window.addEventListener('resize', () => {
   if (active) positionTabIndicator(active, true);
 });
 
-function setLiquidGlassLens(visible) {
-  if (visible) {
-    if (!state.lgLens) {
-      state.lgLens = new LiquidGlassLens({ width: 240, height: 140 }).appendTo(document.body);
-      window.liquidGlass = state.lgLens;
+// ---------------- Landing Interactions & Live GitHub Release Stats ----------------
+
+function initHeaderAndCopy() {
+  if (els.themeToggleBtn) {
+    els.themeToggleBtn.addEventListener('click', () => {
+      const next = isDarkMode() ? 'light' : 'dark';
+      applyTheme(next, true);
+    });
+  }
+
+  if (els.mobileMenuBtn && els.siteNav) {
+    const closeMenu = () => {
+      els.siteNav.classList.remove('open');
+      els.mobileMenuBtn.setAttribute('aria-expanded', 'false');
+    };
+    els.mobileMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = els.siteNav.classList.toggle('open');
+      els.mobileMenuBtn.setAttribute('aria-expanded', String(open));
+    });
+    for (const link of els.siteNav.querySelectorAll('a')) {
+      link.addEventListener('click', closeMenu);
     }
-  } else if (state.lgLens) {
-    state.lgLens.destroy();
-    state.lgLens = null;
-    if (window.liquidGlass) delete window.liquidGlass;
+    document.addEventListener('click', (e) => {
+      if (!els.siteNav.contains(e.target) && !els.mobileMenuBtn.contains(e.target)) {
+        closeMenu();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMenu();
+    });
   }
-  if (els.btnLgLens) {
-    els.btnLgLens.classList.toggle('active', Boolean(state.lgLens));
-    els.btnLgLens.setAttribute('aria-pressed', String(Boolean(state.lgLens)));
-    els.btnLgLens.textContent = state.lgLens ? 'Hide Glass Lens' : 'Show Glass Lens';
+
+  if (els.btnCopySha && els.apkSha256) {
+    const labelSpan = els.btnCopySha.querySelector('span');
+    els.btnCopySha.addEventListener('click', async () => {
+      const text = els.apkSha256.textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+        if (labelSpan) labelSpan.textContent = 'Copied!';
+        setTimeout(() => {
+          if (labelSpan) labelSpan.textContent = 'Copy';
+        }, 1800);
+      } catch (_) {
+        if (labelSpan) labelSpan.textContent = 'Select manually';
+        setTimeout(() => {
+          if (labelSpan) labelSpan.textContent = 'Copy';
+        }, 1800);
+      }
+    });
   }
 }
 
-if (els.btnLgToggle) {
-  els.btnLgToggle.addEventListener('click', () => {
-    state.prefs.liquidGlass = !state.prefs.liquidGlass;
-    savePrefs();
-    applyLiquidGlassSurfaces();
+function initScrollReveal() {
+  const nodes = document.querySelectorAll('.rv');
+  if (!nodes.length) return;
+  if (reducedMotionQuery.matches || typeof IntersectionObserver !== 'function') {
+    for (const el of nodes) el.classList.add('in');
+    return;
+  }
+  document.documentElement.classList.add('js-reveal');
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in');
+        io.unobserve(entry.target);
+      }
+    }
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.04 });
+  for (const el of nodes) io.observe(el);
+  requestAnimationFrame(() => {
+    for (const el of nodes) {
+      const r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight * 1.1) {
+        el.classList.add('in');
+        io.unobserve(el);
+      }
+    }
   });
 }
 
-if (els.btnLgLens) {
-  els.btnLgLens.addEventListener('click', () => {
-    setLiquidGlassLens(!state.lgLens);
+function initPhoneCarousel(shapeCtrl) {
+  const root = $('phone-carousel');
+  const stage = $('car-stage');
+  const dotsWrap = $('car-dots');
+  const countEl = $('car-count');
+  const prevBtn = $('car-prev');
+  const nextBtn = $('car-next');
+  const ppBtn = $('car-pp');
+  const bgA = $('car-bg-a');
+  const bgB = $('car-bg-b');
+  const bgC = $('car-bg-c');
+  const rotA = $('car-rot-a');
+  const rotB = $('car-rot-b');
+  const rotC = $('car-rot-c');
+  if (!root || !stage) return;
+
+  const slides = Array.from(stage.querySelectorAll('.car-slide'));
+  if (!slides.length) return;
+
+  const n = slides.length;
+  const tones = ['tone-cyan', 'tone-teal', 'tone-amber', 'tone-coral', 'tone-indigo', 'tone-violet'];
+  const shapesA = ['scallop8', 'blossom6', 'clover4', 'pebble5', 'gem7', 'burst10'];
+  const shapesB = ['burst10', 'squircle', 'softTri3', 'scallop8', 'clover4', 'blossom6'];
+  const DUR = 5000;
+  let active = 0;
+  let paused = reducedMotionQuery.matches;
+  let timer = null;
+
+  root.style.setProperty('--dur', `${DUR}ms`);
+
+  // Build progress pill dots
+  const dots = slides.map((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dot';
+    b.setAttribute('aria-label', `Show screenshot ${i + 1}`);
+    const inner = document.createElement('i');
+    b.appendChild(inner);
+    b.addEventListener('click', () => go(i, true));
+    dotsWrap.appendChild(b);
+    return b;
   });
+
+  function applyPositions() {
+    const compact = window.innerWidth < 680;
+    slides.forEach((sl, i) => {
+      let off = i - active;
+      if (off > n / 2) off -= n;
+      if (off < -n / 2) off += n;
+      const abs = Math.abs(off);
+      sl.classList.toggle('on', off === 0);
+      sl.setAttribute('aria-hidden', String(off !== 0));
+
+      const xPct = compact ? off * 78 : off * 92;
+      const scale = off === 0 ? 1 : (abs === 1 ? 0.78 : (abs === 2 ? 0.58 : 0.45));
+      const rot = off * (compact ? 4 : 6);
+      const yPx = abs * (compact ? 18 : 26);
+      const op = off === 0 ? 1 : (abs === 1 ? 0.86 : (abs === 2 ? (compact ? 0 : 0.42) : 0));
+      sl.style.zIndex = String(20 - abs * 3);
+      sl.style.opacity = String(op);
+      sl.style.transform = `translate3d(${xPct}%, ${yPx}px, 0) scale(${scale}) rotate(${rot}deg)`;
+    });
+
+    const tone = tones[active % tones.length];
+    [bgA, bgB, bgC].forEach((el) => {
+      if (!el) return;
+      tones.forEach((t) => el.classList.remove(t));
+      el.classList.add(tone);
+    });
+    if (rotA) rotA.style.transform = `rotate(${active * 22}deg)`;
+    if (rotB) rotB.style.transform = `rotate(${-active * 34}deg)`;
+    if (rotC) rotC.style.transform = `rotate(${active * 40}deg)`;
+    if (shapeCtrl) {
+      if (rotA) shapeCtrl.morphDeco(rotA, shapesA[active % shapesA.length], 760);
+      if (rotB) shapeCtrl.morphDeco(rotB, shapesB[active % shapesB.length], 760);
+    }
+
+    dots.forEach((d, i) => {
+      if (i === active) {
+        d.setAttribute('aria-current', 'true');
+        const dotBar = d.querySelector('i');
+        if (dotBar) {
+          dotBar.style.animation = 'none';
+          void dotBar.offsetWidth;
+          dotBar.style.animation = '';
+        }
+      } else {
+        d.removeAttribute('aria-current');
+      }
+    });
+    if (countEl) countEl.textContent = `${active + 1} / ${n}`;
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (paused) return;
+    timer = setTimeout(() => go(active + 1, false), DUR);
+  }
+
+  function go(idx, restart) {
+    active = ((idx % n) + n) % n;
+    applyPositions();
+    if (restart || !paused) schedule();
+  }
+
+  slides.forEach((sl, i) => {
+    sl.addEventListener('click', () => {
+      if (i !== active) go(i, true);
+    });
+  });
+
+  if (prevBtn) prevBtn.addEventListener('click', () => go(active - 1, true));
+  if (nextBtn) nextBtn.addEventListener('click', () => go(active + 1, true));
+  if (ppBtn) {
+    const syncPp = () => {
+      root.classList.toggle('paused', paused);
+      ppBtn.classList.toggle('off', paused);
+      ppBtn.setAttribute('aria-label', paused ? 'Play auto-advance' : 'Pause auto-advance');
+    };
+    syncPp();
+    ppBtn.addEventListener('click', () => {
+      paused = !paused;
+      syncPp();
+      if (paused) clearTimeout(timer);
+      else schedule();
+    });
+  }
+
+  // Keyboard & swipe support
+  stage.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(active + 1, true); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(active - 1, true); }
+  });
+  let startX = null;
+  stage.addEventListener('pointerdown', (e) => { startX = e.clientX; });
+  stage.addEventListener('pointerup', (e) => {
+    if (startX === null) return;
+    const dx = e.clientX - startX;
+    startX = null;
+    if (Math.abs(dx) > 42) go(dx < 0 ? active + 1 : active - 1, true);
+  });
+
+  window.addEventListener('resize', applyPositions);
+  applyPositions();
+  schedule();
+}
+
+function initMobileDock() {
+  const dock = els.mobileDock;
+  const hero = $('top');
+  if (!dock || !hero || typeof IntersectionObserver !== 'function') return;
+  const io = new IntersectionObserver((entries) => {
+    const show = !entries[0].isIntersecting;
+    dock.classList.toggle('show', show);
+    dock.setAttribute('aria-hidden', String(!show));
+  }, { threshold: 0.12 });
+  io.observe(hero);
+}
+
+function formatCompactCount(n) {
+  if (!Number.isFinite(n) || n < 0) return '—';
+  if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
+  return String(n);
+}
+
+function applyGitHubStats(data) {
+  if (!data) return;
+  const stars = Number(data.stars);
+  if (els.ghStarsPill && els.ghStarsVal) {
+    if (Number.isFinite(stars) && stars > 0) {
+      els.ghStarsVal.textContent = formatCompactCount(stars);
+      els.ghStarsPill.hidden = false;
+    } else {
+      els.ghStarsPill.hidden = true;
+    }
+  }
+  if (Number.isFinite(data.totalDownloads) && data.totalDownloads > 0) {
+    const label = formatCompactCount(data.totalDownloads);
+    if (els.statDownloads) els.statDownloads.textContent = label;
+    if (els.dlDownloads) els.dlDownloads.textContent = data.totalDownloads.toLocaleString();
+  }
+  if (data.tag) {
+    if (els.topbarVersion) els.topbarVersion.textContent = `${data.tag} · Web & Android`;
+    if (els.heroEyebrow) els.heroEyebrow.textContent = `${data.tag} Live · Try Right in Browser`;
+    if (els.heroDlLabel) els.heroDlLabel.textContent = `Download ${data.tag} APK`;
+    if (els.dlMainLabel) els.dlMainLabel.textContent = `Download ${data.tag}`;
+    if (els.dlVersion) els.dlVersion.textContent = data.tag;
+    if (els.showcaseVerMeta) els.showcaseVerMeta.textContent = `Version ${data.tag.replace(/^v/i, '')} · Stable`;
+    if (els.dlBadge) els.dlBadge.textContent = data.prerelease ? 'Beta Release' : 'Latest Stable';
+  }
+  if (data.apkUrl && /^https:\/\/github\.com\//i.test(data.apkUrl)) {
+    if (els.heroCtaDl) els.heroCtaDl.href = data.apkUrl;
+    if (els.dlMainBtn) els.dlMainBtn.href = data.apkUrl;
+  }
+  if (data.releaseUrl && /^https:\/\/github\.com\//i.test(data.releaseUrl)) {
+    if (els.dlNotesBtn) els.dlNotesBtn.href = data.releaseUrl;
+  }
+  if (data.apkSizeBytes > 0 && els.dlSize) {
+    els.dlSize.textContent = `${(data.apkSizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  if (data.sha256 && els.apkSha256) {
+    els.apkSha256.textContent = data.sha256;
+  }
+  if (els.statsUpdated && data.updatedAt) {
+    const mins = Math.max(0, Math.round((Date.now() - data.updatedAt) / 60000));
+    els.statsUpdated.textContent = mins === 0
+      ? 'Live metadata synced from GitHub Releases.'
+      : `Synced from GitHub Releases ${mins} min ago.`;
+  }
+}
+
+async function loadGitHubReleaseStats() {
+  try {
+    const raw = localStorage.getItem(STORAGE_GH_CACHE);
+    if (raw) {
+      const cached = JSON.parse(raw);
+      if (cached && Date.now() - cached.updatedAt < GH_CACHE_TTL_MS) {
+        applyGitHubStats(cached);
+        return;
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const [repoRes, relRes] = await Promise.all([
+      fetch(GH_REPO_API, { headers: { Accept: 'application/vnd.github+json' } }),
+      fetch(GH_RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
+    ]);
+    if (!repoRes.ok && !relRes.ok) {
+      if (els.statsUpdated) els.statsUpdated.textContent = 'Showing verified v1.5.0 release details.';
+      return;
+    }
+    const repo = repoRes.ok ? await repoRes.json() : {};
+    const releases = relRes.ok ? await relRes.json() : [];
+    const list = Array.isArray(releases) ? releases : [];
+    let totalDownloads = 0;
+    for (const r of list) {
+      for (const a of (r.assets || [])) {
+        if (/\.apk$/i.test(a.name || '')) {
+          totalDownloads += Number(a.download_count || 0);
+        }
+      }
+    }
+    const latest = list.find((r) => !r.draft && !r.prerelease) || list.find((r) => !r.draft);
+    const apk = latest?.assets?.find((a) => /release.*\.apk$/i.test(a.name || ''))
+      || latest?.assets?.find((a) => /\.apk$/i.test(a.name || ''));
+    const digestMatch = typeof apk?.digest === 'string' && apk.digest.startsWith('sha256:')
+      ? apk.digest.slice(7)
+      : null;
+
+    const payload = {
+      stars: Number(repo.stargazers_count || 0),
+      totalDownloads,
+      tag: latest?.tag_name || null,
+      prerelease: Boolean(latest?.prerelease),
+      releaseUrl: latest?.html_url || null,
+      apkUrl: apk?.browser_download_url || null,
+      apkSizeBytes: Number(apk?.size || 0),
+      sha256: digestMatch,
+      updatedAt: Date.now()
+    };
+    try {
+      localStorage.setItem(STORAGE_GH_CACHE, JSON.stringify(payload));
+    } catch (_) {}
+    applyGitHubStats(payload);
+  } catch (_) {
+    if (els.statsUpdated) els.statsUpdated.textContent = 'Showing verified v1.5.0 release details.';
+  }
 }
 
 // ---------------- Boot ----------------
@@ -1426,6 +1667,10 @@ applyTheme(getStoredTheme(), false);
 renderSessions();
 setIdleUi();
 highlightActiveCityChip();
-applyLiquidGlassSurfaces();
-setupSpecularGlint();
+initHeaderAndCopy();
+const shapeCtrl = initM3ExpressiveShapes(reducedMotionQuery.matches);
+initPhoneCarousel(shapeCtrl);
+initScrollReveal();
+initMobileDock();
+loadGitHubReleaseStats();
 requestAnimationFrame(() => positionTabIndicator($(state.activeTab), true));

@@ -4,380 +4,837 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f9fc" id="meta-theme">
   <script>
     try {
       const saved = localStorage.getItem('dbmeter-color-scheme');
-      if (saved === 'light' || saved === 'dark') {
-        document.querySelector('meta[name="color-scheme"]').content = saved;
-      }
-    } catch (_) {}
+      const mode = (saved === 'dark' || saved === 'light') ? saved : 'light';
+      document.documentElement.dataset.theme = mode;
+      document.querySelector('meta[name="color-scheme"]').content = mode;
+      document.getElementById('meta-theme').content = mode === 'dark' ? '#0c1419' : '#f2f9fc';
+    } catch (_) {
+      document.documentElement.dataset.theme = 'light';
+    }
   </script>
-  <meta name="description" content="dB Meter – Sound Level web edition: real-time browser SPL meter, Live FFT spectrum analyzer, and read-only Noise-Planet (ODbL) World Noise Map. Zero audio uploads.">
+  <title>dB Meter – Sound Level: Free Ad-Free SPL Meter, Live FFT &amp; Noise Map</title>
+  <meta name="description" content="dB Meter – Sound Level: free Android &amp; web sound pressure meter with IEC 61672-1 A/Z weighting, Live FFT spectrum analyzer, calibration, Global Sound News, and read-only Noise-Planet (ODbL) World Noise Map. Zero audio uploads.">
+  <link rel="canonical" href="https://abhirup-sahoo.github.io/db-meter-sound-level/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="dB Meter – Sound Level">
+  <meta property="og:title" content="dB Meter – Sound Level: Free SPL Meter, Live FFT &amp; Noise Map">
+  <meta property="og:description" content="Real-time decibel meter, Live FFT analyzer, calibration, Global Sound News, and Noise-Planet (ODbL) World Noise Map. Local RAM processing only.">
+  <meta property="og:url" content="https://abhirup-sahoo.github.io/db-meter-sound-level/">
+  <meta property="og:image" content="https://abhirup-sahoo.github.io/db-meter-sound-level/assets/logo.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="dB Meter – Sound Level">
+  <meta name="twitter:description" content="Free Android &amp; browser sound pressure meter with Live FFT and Noise-Planet open noise map.">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://tiles.openfreemap.org https://*.openfreemap.org; font-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org https://data.noise-planet.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self';">
-  <title>dB Meter – Sound Level | Web Edition</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://tiles.openfreemap.org https://*.openfreemap.org; font-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org; connect-src 'self' https://api.github.com https://tiles.openfreemap.org https://*.openfreemap.org https://data.noise-planet.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self';">
   <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/logo.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=m3e2">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "dB Meter – Sound Level",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Android 7.0 or newer, Web",
+    "description": "Free sound pressure level (SPL) meter with IEC 61672-1 A/Z weighting, Live FFT spectrum analyzer, microphone calibration, CSV/PDF export, Global Sound News, and read-only Noise-Planet (ODbL) World Noise Map.",
+    "url": "https://abhirup-sahoo.github.io/db-meter-sound-level/",
+    "downloadUrl": "https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/latest",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "isAccessibleForFree": true
+  }
+  </script>
 </head>
 <body>
-  <div class="ambient-bg" aria-hidden="true">
-    <span class="orb orb-blue"></span>
-    <span class="orb orb-cyan"></span>
-    <span class="orb orb-indigo"></span>
-    <span class="orb orb-mint"></span>
+  <svg width="0" height="0" class="sprite-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="ic-mic" viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></symbol>
+      <symbol id="ic-dl" viewBox="0 0 24 24"><path d="M11 3h2v9.59l3.3-3.3 1.4 1.42L12 16.41l-5.7-5.7 1.4-1.42 3.3 3.3V3ZM5 18h14v2H5v-2Z"/></symbol>
+      <symbol id="ic-wave" viewBox="0 0 24 24"><path d="M3 12h2v-2h2v6h2V6h2v12h2V8h2v8h2v-4h2v2h2v-2h-2v-2h-2V6h-2v2h-2v-4h-2v12H9V4H7v10H5v-4H3v2Z"/></symbol>
+      <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V5l-8-3Zm0 2.18L18 6.4v4.6c0 4.08-2.5 7.64-6 8.85-3.5-1.21-6-4.77-6-8.85V6.4l6-2.22Z"/></symbol>
+      <symbol id="ic-tune" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3ZM3 5v2h10V5H3Zm10 16v-2h8v-2h-8v-2h-2v6h2ZM7 9v2H3v2h4v2h2V9H7Zm14 4v-2H11v2h10Zm-6-4h2V7h4V5h-4V3h-2v6Z"/></symbol>
+      <symbol id="ic-globe" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm7.93 9h-3.09a15.3 15.3 0 0 0-1.17-5A8 8 0 0 1 19.93 11ZM12 4.07A13.2 13.2 0 0 1 14.78 11H9.22A13.2 13.2 0 0 1 12 4.07ZM4.07 13h3.09a15.3 15.3 0 0 0 1.17 5A8 8 0 0 1 4.07 13Zm3.09-2H4.07A8 8 0 0 1 8.33 6a15.3 15.3 0 0 0-1.17 5ZM12 19.93A13.2 13.2 0 0 1 9.22 13h5.56A13.2 13.2 0 0 1 12 19.93ZM15.67 18a15.3 15.3 0 0 0 1.17-5h3.09a8 8 0 0 1-4.26 5Z"/></symbol>
+      <symbol id="ic-news" viewBox="0 0 24 24"><path d="M4 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4Zm2 2v12h12V6H6Zm2 2h8v2H8V8Zm0 4h5v2H8v-2Zm0 4h8v1H8v-1Z"/></symbol>
+      <symbol id="ic-doc" viewBox="0 0 24 24"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm8 1.5V8h4.5L14 3.5ZM8 12h8v2H8v-2Zm0 4h8v2H8v-2Z"/></symbol>
+      <symbol id="ic-grid" viewBox="0 0 24 24"><path d="M3 3h8v8H3V3Zm10 0h8v8h-8V3ZM3 13h8v8H3v-8Zm10 0h8v8h-8v-8Z"/></symbol>
+      <symbol id="ic-spark" viewBox="0 0 24 24"><path d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2Z"/></symbol>
+      <symbol id="ic-star" viewBox="0 0 24 24"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5-4.8-4.6 6.6-.9L12 2.5Z"/></symbol>
+      <symbol id="ic-gh" viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.4-5.25 5.69.41.35.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></symbol>
+      <symbol id="ic-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm-1-5h2v3h-2V2Zm0 17h2v3h-2v-3ZM2 11h3v2H2v-2Zm17 0h3v2h-3v-2ZM4.93 3.51l2.12 2.12-1.41 1.42-2.12-2.13 1.41-1.41Zm13.43 13.44 2.12 2.12-1.41 1.41-2.12-2.12 1.41-1.41Zm0-13.44 1.41 1.41-2.12 2.13-1.41-1.42 2.12-2.12ZM5.64 16.95l1.41 1.41-2.12 2.12-1.41-1.41 2.12-2.12Z"/></symbol>
+      <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M12.5 3a9 9 0 1 0 8.5 12.1A7 7 0 0 1 12.5 3Z"/></symbol>
+      <symbol id="ic-copy" viewBox="0 0 24 24"><path d="M8 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v10h10V9H8ZM4 3h10v2H6v10H4V5a2 2 0 0 1 2-2H4Z"/></symbol>
+      <symbol id="ic-menu" viewBox="0 0 24 24"><path d="M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h16v2H4v-2Z"/></symbol>
+      <symbol id="ic-close" viewBox="0 0 24 24"><path d="m12 10.59 4.95-4.95 1.41 1.41L13.41 12l4.95 4.95-1.41 1.41L12 13.41l-4.95 4.95-1.41-1.41L10.59 12 5.64 7.05l1.41-1.41L12 10.59Z"/></symbol>
+      <symbol id="ic-prev" viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12l4.6-4.6Z"/></symbol>
+      <symbol id="ic-next" viewBox="0 0 24 24"><path d="M10 6 8.6 7.4 13.2 12l-4.6 4.6L10 18l6-6-6-6Z"/></symbol>
+      <symbol id="ic-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7L8 5Z"/></symbol>
+      <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6V5Zm8 0h4v14h-4V5Z"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Subtle scroll-linked rotating M3 Expressive background shapes -->
+  <div class="amb-shapes" aria-hidden="true">
+    <div class="amb-a" data-m3-deco="scallop8" data-scroll-rot="0.032" data-scroll-shift="-0.08"></div>
+    <div class="amb-b" data-m3-deco="clover4" data-scroll-rot="-0.045" data-scroll-shift="0.06"></div>
+    <div class="amb-c" data-m3-deco="blossom6" data-scroll-rot="0.075" data-scroll-shift="-0.05"></div>
   </div>
 
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 
-  <div class="app-shell">
-    <header class="glass-topbar">
-      <div class="brand">
-        <img src="assets/logo.png" alt="dB Meter logo" width="40" height="40" class="brand-logo">
-        <div class="brand-text">
-          <h1 class="brand-title">dB Meter – Sound Level</h1>
-          <p class="brand-sub">Web Edition · Local RAM Processing · v1.5.0</p>
+  <header class="m3-top">
+    <div class="wrap">
+      <div class="m3-bar">
+        <a href="#top" class="brand">
+          <img src="assets/logo.png" alt="dB Meter logo" width="40" height="40" class="brand-logo">
+          <span class="brand-text">
+            <span class="brand-title">dB Meter</span>
+            <span class="brand-sub" id="topbar-version">v1.5.0</span>
+          </span>
+        </a>
+
+        <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
+          <a href="#screenshots">Inside App</a>
+          <a href="#try">Live Meter</a>
+          <a href="#download">Download</a>
+          <a href="#features">Features</a>
+          <a href="#specs">Specs</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+
+        <div class="topbar-actions">
+          <span class="status-chip" id="global-status-chip" aria-live="polite">STANDBY</span>
+          <button type="button" class="icon-btn" id="theme-toggle-btn" aria-label="Toggle theme" title="Toggle theme">
+            <svg class="ui-ic ic-sun" aria-hidden="true"><use href="#ic-sun"/></svg>
+            <svg class="ui-ic ic-moon" aria-hidden="true"><use href="#ic-moon"/></svg>
+          </button>
+          <a class="btn btn-primary btn-sm topbar-dl" href="#download">
+            <svg class="ui-ic" aria-hidden="true"><use href="#ic-dl"/></svg>
+            <span>Get APK</span>
+          </a>
+          <button type="button" class="menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+            <svg class="ui-ic ic-open" aria-hidden="true"><use href="#ic-menu"/></svg>
+            <svg class="ui-ic ic-x" aria-hidden="true"><use href="#ic-close"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="wrap" tabindex="-1">
+    <!-- ==================== HERO WITH 3 REAL FANNED PHONES ==================== -->
+    <section id="top" class="hero" aria-labelledby="hero-heading">
+      <div class="hero-copy">
+        <a href="#try" class="eyebrow">
+          <svg class="ui-ic" aria-hidden="true"><use href="#ic-spark"/></svg>
+          <span id="hero-eyebrow">v1.5.0 Live · Android &amp; Web</span>
+        </a>
+        <h1 id="hero-heading">
+          Precision <span class="hl">sound meter</span> for Android
+        </h1>
+        <p class="hero-lead">
+          Measure environmental noise in real time with IEC 61672-1 A/Z weighting, Live FFT spectrum analysis, microphone calibration, Global Sound News, and read-only Noise-Planet (ODbL) world maps. Zero audio uploads.
+        </p>
+
+        <div class="cta-group">
+          <a class="btn btn-primary btn-lg" id="hero-cta-dl" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/download/v1.5.0/dB-Meter-Sound-Level-v1.5.0-Build52-Release.apk" target="_blank" rel="noopener noreferrer">
+            <svg class="ui-ic" aria-hidden="true"><use href="#ic-dl"/></svg>
+            <span id="hero-dl-label">Download v1.5.0 APK</span>
+          </a>
+          <a class="btn btn-tonal btn-lg" href="#try">
+            <svg class="ui-ic" aria-hidden="true"><use href="#ic-mic"/></svg>
+            <span>Try Live in Browser</span>
+          </a>
+          <a class="btn btn-ter btn-lg" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level" target="_blank" rel="noopener noreferrer">
+            <svg class="ui-ic" aria-hidden="true"><use href="#ic-gh"/></svg>
+            <span>Star on GitHub</span>
+            <span class="star-pill" id="gh-stars-pill" hidden>
+              <svg class="ui-ic star-ic" aria-hidden="true"><use href="#ic-star"/></svg>
+              <span id="gh-stars-val">--</span>
+            </span>
+          </a>
+        </div>
+
+        <div class="stats-row" aria-label="Release highlights">
+          <div class="stat-pill tone-cyan">
+            <span class="m3-badge s" data-shape="scallop8"><svg class="ui-ic" aria-hidden="true"><use href="#ic-dl"/></svg></span>
+            <span><strong id="stat-downloads">39</strong> APK downloads</span>
+          </div>
+          <div class="stat-pill tone-mint">
+            <span class="m3-badge s" data-shape="clover4"><svg class="ui-ic" aria-hidden="true"><use href="#ic-shield"/></svg></span>
+            <span><strong>Zero</strong> audio uploads</span>
+          </div>
+          <div class="stat-pill tone-indigo">
+            <span class="m3-badge s" data-shape="blossom6"><svg class="ui-ic" aria-hidden="true"><use href="#ic-globe"/></svg></span>
+            <span><strong>ODbL</strong> noise map</span>
+          </div>
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <span class="status-chip" id="global-status-chip" aria-live="polite">STANDBY</span>
-        <a class="btn btn-primary btn-sm" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/tag/v1.5.0" target="_blank" rel="noopener noreferrer">
-          Get Android APK
-        </a>
-      </div>
-    </header>
+      <div class="hero-art" aria-label="dB Meter Android app preview">
+        <div class="art-bg" data-m3-deco="blossom6" data-scroll-rot="0.025" data-scroll-shift="0.04"></div>
+        <div class="art-bg2" data-m3-deco="burst10" data-scroll-rot="-0.08" data-scroll-shift="-0.06"></div>
+        <div class="art-bg3" data-m3-deco="clover4" data-scroll-rot="0.06" data-scroll-shift="0.05"></div>
 
-    <nav aria-label="Workspace views" class="glass-tabbar-wrap">
-      <div class="glass-tabbar" id="main-tablist" focusgroup="tablist nomemory" role="tablist" aria-label="dB Meter sections">
-        <span class="tab-pill-indicator" id="tab-pill-indicator" aria-hidden="true"></span>
-        <button type="button" role="tab" id="tab-meter" class="tab-btn" aria-selected="true" focusgroupstart>Meter</button>
-        <button type="button" role="tab" id="tab-fft" class="tab-btn" aria-selected="false">Live FFT</button>
-        <button type="button" role="tab" id="tab-map" class="tab-btn" aria-selected="false">World Map</button>
-        <button type="button" role="tab" id="tab-settings" class="tab-btn" aria-selected="false">Settings &amp; APK</button>
+        <div class="phone p-left">
+          <img src="assets/screens/s-map-kolkata.webp" alt="dB Meter World Noise Map showing Kolkata noise readings" width="540" height="1212">
+        </div>
+        <div class="phone p-center">
+          <img src="assets/screens/s-meter.webp" alt="dB Meter live sound pressure level gauge reading 16.8 dB SPL" width="540" height="1212">
+        </div>
+        <div class="phone p-right">
+          <img src="assets/screens/s-news.webp" alt="dB Meter Global Sound News feed with featured acoustics article" width="540" height="1212">
+        </div>
       </div>
-    </nav>
 
-    <main id="main-content" tabindex="-1" class="panels-container">
-      <!-- PANEL 1: LIVE dB METER -->
-      <section role="tabpanel" id="panel-meter" aria-labelledby="tab-meter" tabindex="0">
-        <div class="panel-inner meter-grid">
-          <div class="glass-card status-strip-card">
-            <div class="strip-cell">
-              <span class="strip-label">Response</span>
-              <strong id="strip-speed">Fast (125 ms)</strong>
-            </div>
-            <span class="strip-divider" aria-hidden="true"></span>
-            <div class="strip-cell">
-              <span class="strip-label">Filter</span>
-              <strong id="strip-weight" class="accent-text">Z-Weighting</strong>
-            </div>
-            <span class="strip-divider" aria-hidden="true"></span>
-            <div class="strip-cell">
-              <span class="strip-label">Calibration</span>
-              <strong id="strip-cal">Cal +0.0 dB</strong>
-            </div>
+      <ul class="hero-chips" aria-label="Key highlights">
+        <li class="tone-mint"><span class="m3-badge xs" data-shape="squircle"><svg class="ui-ic" aria-hidden="true"><use href="#ic-shield"/></svg></span>Local RAM Only</li>
+        <li class="tone-cyan"><span class="m3-badge xs" data-shape="scallop8"><svg class="ui-ic" aria-hidden="true"><use href="#ic-wave"/></svg></span>IEC A / Z Weighting</li>
+        <li class="tone-amber"><span class="m3-badge xs" data-shape="pebble5"><svg class="ui-ic" aria-hidden="true"><use href="#ic-tune"/></svg></span>±30 dB Calibration</li>
+        <li class="tone-indigo"><span class="m3-badge xs" data-shape="blossom6"><svg class="ui-ic" aria-hidden="true"><use href="#ic-globe"/></svg></span>Noise-Planet Map</li>
+        <li class="tone-coral"><span class="m3-badge xs" data-shape="clover4"><svg class="ui-ic" aria-hidden="true"><use href="#ic-news"/></svg></span>Global Sound News</li>
+        <li class="tone-teal"><span class="m3-badge xs" data-shape="gem7"><svg class="ui-ic" aria-hidden="true"><use href="#ic-doc"/></svg></span>CSV &amp; PDF Export</li>
+      </ul>
+    </section>
+
+    <!-- ==================== INTERACTIVE PHONE CAROUSEL ==================== -->
+    <section id="screenshots" class="page-section" aria-labelledby="shots-heading">
+      <div class="section-head rv">
+        <h2 id="shots-heading">Take a look inside the app</h2>
+        <p>Real screenshots captured from dB Meter on Android. Swipe, tap a side phone, or press the arrows to explore every screen.</p>
+      </div>
+
+      <div class="car rv" id="phone-carousel" aria-roledescription="carousel" aria-label="App screenshots">
+        <div class="car-bgs" aria-hidden="true">
+          <div class="car-bg-a" id="car-bg-a"><div class="rot" id="car-rot-a" data-m3-deco="scallop8"></div></div>
+          <div class="car-bg-b" id="car-bg-b"><div class="rot" id="car-rot-b" data-m3-deco="burst10"></div></div>
+          <div class="car-bg-c" id="car-bg-c"><div class="rot" id="car-rot-c" data-m3-deco="clover4"></div></div>
+        </div>
+
+        <button type="button" class="nbtn prev" id="car-prev" aria-label="Previous screenshot">
+          <svg class="ui-ic" aria-hidden="true"><use href="#ic-prev"/></svg>
+        </button>
+        <button type="button" class="nbtn next" id="car-next" aria-label="Next screenshot">
+          <svg class="ui-ic" aria-hidden="true"><use href="#ic-next"/></svg>
+        </button>
+
+        <div class="stage" id="car-stage" tabindex="0">
+          <figure class="car-slide tone-cyan" data-shape="scallop8" data-idx="0">
+            <div class="phone"><img src="assets/screens/s-meter.webp" alt="Live SPL Meter screen reading 16.8 dB SPL" width="540" height="1212" loading="lazy"></div>
+            <figcaption><strong>Live SPL Meter</strong><span>Honest real-time gauge, A/Z filter &amp; response modes</span></figcaption>
+          </figure>
+          <figure class="car-slide tone-teal" data-shape="blossom6" data-idx="1">
+            <div class="phone"><img src="assets/screens/s-telemetry.webp" alt="Telemetry dashboard with MIN AVG MAX and real-time trace" width="540" height="1212" loading="lazy"></div>
+            <figcaption><strong>Telemetry &amp; Trace</strong><span>MIN / AVG / MAX stats with live decibel waveform graph</span></figcaption>
+          </figure>
+          <figure class="car-slide tone-amber" data-shape="clover4" data-idx="2">
+            <div class="phone"><img src="assets/screens/s-map-kolkata.webp" alt="World Noise Map Kolkata report showing LAeq 84.5 dB(A)" width="540" height="1212" loading="lazy"></div>
+            <figcaption><strong>Kolkata Noise Map</strong><span>Historical Noise-Planet ODbL hexagons &amp; LAeq report</span></figcaption>
+          </figure>
+          <figure class="car-slide tone-coral" data-shape="pebble5" data-idx="3">
+            <div class="phone"><img src="assets/screens/s-map-mumbai.webp" alt="World Noise Map Mumbai City tracks and legend" width="540" height="1212" loading="lazy"></div>
+            <figcaption><strong>Mumbai Tracks &amp; Legend</strong><span>dB(A) intensity scale with zero synthetic markers</span></figcaption>
+          </figure>
+          <figure class="car-slide tone-indigo" data-shape="gem7" data-idx="4">
+            <div class="phone"><img src="assets/screens/s-news.webp" alt="Global Sound News feed showing featured environmental acoustics story" width="540" height="1212" loading="lazy"></div>
+            <figcaption><strong>Global Sound News</strong><span>Verified acoustics &amp; noise research with offline cache</span></figcaption>
+          </figure>
+          <figure class="car-slide tone-violet" data-shape="burst10" data-idx="5">
+            <div class="phone"><img src="assets/screens/s-settings.webp" alt="Settings screen with time weighting, alerts and notification controls" width="540" height="1212" loading="lazy"></div>
+            <figcaption><strong>Calibration &amp; Settings</strong><span>Fast/Slow curves, noise alerts &amp; WorkManager news toggle</span></figcaption>
+          </figure>
+        </div>
+
+        <div class="car-ctl">
+          <div class="ctl-in">
+            <button type="button" class="pp" id="car-pp" aria-label="Pause auto-advance">
+              <svg class="ui-ic i-pause" aria-hidden="true"><use href="#ic-pause"/></svg>
+              <svg class="ui-ic i-play" aria-hidden="true"><use href="#ic-play"/></svg>
+            </button>
+            <div class="dots" id="car-dots" role="group" aria-label="Choose screenshot"></div>
+            <span class="car-count" id="car-count">1 / 6</span>
           </div>
+        </div>
+      </div>
+    </section>
 
-          <div class="hero-column">
-            <div class="glass-card gauge-card">
-              <div class="gauge-wrap">
-                <canvas id="gauge-canvas" width="420" height="420" role="img" aria-label="Decibel SPL circular gauge"></canvas>
-                <div class="gauge-overlay" aria-live="off">
-                  <div id="db-readout" class="db-readout">--</div>
-                  <div id="db-unit" class="db-unit">-- dB • READY</div>
-                  <div id="db-category-pill" class="category-pill">
-                    <span class="category-dot" id="db-category-dot"></span>
-                    <span id="db-category-text">STANDBY</span>
+    <!-- ==================== LIVE IN-BROWSER WORKSPACE ==================== -->
+    <section id="try" class="page-section" aria-labelledby="try-heading">
+      <div class="section-head rv">
+        <h2 id="try-heading">Try dB Meter in your browser</h2>
+        <p>Use your microphone directly in RAM, inspect frequencies with Live FFT, or load open Noise-Planet measurements right here.</p>
+      </div>
+
+      <nav aria-label="Workspace views" class="tabbar-wrap">
+        <div class="tabbar" id="main-tablist" focusgroup="tablist nomemory" role="tablist" aria-label="dB Meter sections">
+          <span class="tab-pill-indicator" id="tab-pill-indicator" aria-hidden="true"></span>
+          <button type="button" role="tab" id="tab-meter" class="tab-btn" aria-selected="true" focusgroupstart>Meter</button>
+          <button type="button" role="tab" id="tab-fft" class="tab-btn" aria-selected="false">Live FFT</button>
+          <button type="button" role="tab" id="tab-map" class="tab-btn" aria-selected="false">World Map</button>
+          <button type="button" role="tab" id="tab-settings" class="tab-btn" aria-selected="false">Settings &amp; APK</button>
+        </div>
+      </nav>
+
+      <div class="panels-container">
+        <section role="tabpanel" id="panel-meter" aria-labelledby="tab-meter" tabindex="0">
+          <div class="panel-inner meter-grid">
+            <div class="m3-card status-strip-card">
+              <div class="strip-cell">
+                <span class="strip-label">Response</span>
+                <strong id="strip-speed">Fast (125 ms)</strong>
+              </div>
+              <span class="strip-divider" aria-hidden="true"></span>
+              <div class="strip-cell">
+                <span class="strip-label">Filter</span>
+                <strong id="strip-weight" class="accent-text">Z-Weighting</strong>
+              </div>
+              <span class="strip-divider" aria-hidden="true"></span>
+              <div class="strip-cell">
+                <span class="strip-label">Calibration</span>
+                <strong id="strip-cal">Cal +0.0 dB</strong>
+              </div>
+            </div>
+
+            <div class="hero-column">
+              <div class="m3-card gauge-card">
+                <div class="gauge-wrap">
+                  <canvas id="gauge-canvas" width="420" height="420" role="img" aria-label="Decibel SPL circular gauge"></canvas>
+                  <div class="gauge-overlay" aria-live="off">
+                    <div id="db-readout" class="db-readout">--</div>
+                    <div id="db-unit" class="db-unit">-- dB • READY</div>
+                    <div id="db-category-pill" class="category-pill">
+                      <span class="category-dot" id="db-category-dot"></span>
+                      <span id="db-category-text">STANDBY</span>
+                    </div>
                   </div>
                 </div>
+                <p class="privacy-note">Audio stays strictly in browser memory. Nothing is recorded or uploaded.</p>
               </div>
-              <p class="privacy-note">Audio stays strictly in browser memory. Nothing is recorded or uploaded.</p>
+
+              <div class="m3-card band-card" id="band-card">
+                <div class="band-head">
+                  <div class="band-title-row">
+                    <span class="band-dot" id="band-dot"></span>
+                    <h3 id="band-title">Ready to Measure</h3>
+                  </div>
+                  <span id="band-range" class="band-range">STANDBY</span>
+                </div>
+                <p id="band-desc" class="band-desc">Click Start to begin live acoustic sampling from your microphone.</p>
+                <p id="band-advice" class="band-advice">No artificial initial reading is shown while idle or initializing.</p>
+              </div>
+
+              <div class="controls-row">
+                <button type="button" id="btn-start" class="btn btn-primary btn-lg">Start</button>
+                <button type="button" id="btn-stop" class="btn btn-tonal btn-lg" disabled>Stop</button>
+                <button type="button" id="btn-reset" class="btn btn-tonal btn-icon" aria-label="Reset session statistics">Reset</button>
+                <button type="button" id="btn-save" class="btn btn-tonal btn-icon" aria-label="Save current session" disabled>Save</button>
+              </div>
+
+              <div id="meter-banner" class="m3-banner" hidden role="status" aria-live="polite"></div>
             </div>
 
-            <div class="glass-card band-card" id="band-card">
-              <div class="band-head">
-                <div class="band-title-row">
-                  <span class="band-dot" id="band-dot"></span>
-                  <h2 id="band-title">Ready to Measure</h2>
-                </div>
-                <span id="band-range" class="band-range">STANDBY</span>
+            <div class="telemetry-column">
+              <div class="section-heading">
+                <span>LIVE TELEMETRY</span>
+                <span id="elapsed-label">00:00</span>
               </div>
-              <p id="band-desc" class="band-desc">Click Start to begin live acoustic sampling from your microphone.</p>
-              <p id="band-advice" class="band-advice">No artificial initial reading is shown while idle or initializing.</p>
+              <div class="m3-card stats-card">
+                <div class="stat-cell">
+                  <span class="stat-label stat-min">MIN</span>
+                  <strong id="stat-min" class="stat-val">--</strong>
+                  <span class="stat-unit">dB</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label stat-avg">AVG</span>
+                  <strong id="stat-avg" class="stat-val">--</strong>
+                  <span class="stat-unit">dB</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label stat-max">MAX</span>
+                  <strong id="stat-max" class="stat-val">--</strong>
+                  <span class="stat-unit">dB</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label stat-leq">LAeq</span>
+                  <strong id="stat-leq" class="stat-val">--</strong>
+                  <span class="stat-unit">dB</span>
+                </div>
+              </div>
+
+              <div class="section-heading">
+                <span>REAL-TIME TRACE</span>
+                <span>30–110 dB</span>
+              </div>
+              <div class="m3-card chart-card">
+                <canvas id="trace-canvas" width="640" height="220" role="img" aria-label="Real-time decibel level trace"></canvas>
+              </div>
+
+              <div class="m3-card sessions-card">
+                <div class="sessions-head">
+                  <h3>Saved Sessions</h3>
+                  <div class="sessions-actions">
+                    <button type="button" id="btn-export-csv" class="btn btn-tonal btn-sm" disabled>Export CSV</button>
+                    <button type="button" id="btn-clear-sessions" class="btn btn-tonal btn-sm">Clear</button>
+                  </div>
+                </div>
+                <ul id="sessions-list" class="sessions-list">
+                  <li class="empty-row">No saved sessions yet. Measure sound and click Save.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section role="tabpanel" id="panel-fft" aria-labelledby="tab-fft" hidden="until-found">
+          <div class="panel-inner stack-layout">
+            <div class="m3-card fft-header-card">
+              <div class="fft-metric">
+                <span class="strip-label">Peak Frequency</span>
+                <strong id="fft-peak-hz" class="fft-val">-- Hz</strong>
+              </div>
+              <div class="fft-metric">
+                <span class="strip-label">Peak Magnitude (relative)</span>
+                <strong id="fft-peak-db" class="fft-val">-- dBFS</strong>
+              </div>
+              <div class="fft-meta" id="fft-meta">Sample rate: -- · Log scale 20 Hz – 20 kHz</div>
+            </div>
+
+            <div class="m3-card fft-canvas-card">
+              <canvas id="fft-canvas" width="900" height="320" role="img" aria-label="Live FFT frequency spectrum"></canvas>
+            </div>
+
+            <div class="bands-grid">
+              <div class="m3-card mini-band-card">
+                <span class="stat-label stat-min">Bass (20–250 Hz)</span>
+                <strong id="band-bass" class="mini-val">-- dBFS</strong>
+              </div>
+              <div class="m3-card mini-band-card">
+                <span class="stat-label stat-avg">Mid (250–4 kHz)</span>
+                <strong id="band-mid" class="mini-val">-- dBFS</strong>
+              </div>
+              <div class="m3-card mini-band-card">
+                <span class="stat-label stat-leq">Treble (&gt;4 kHz)</span>
+                <strong id="band-treble" class="mini-val">-- dBFS</strong>
+              </div>
             </div>
 
             <div class="controls-row">
-              <button type="button" id="btn-start" class="btn btn-primary btn-lg">Start</button>
-              <button type="button" id="btn-stop" class="btn btn-glass btn-lg" disabled>Stop</button>
-              <button type="button" id="btn-reset" class="btn btn-glass btn-icon" aria-label="Reset session statistics">Reset</button>
-              <button type="button" id="btn-save" class="btn btn-glass btn-icon" aria-label="Save current session" disabled>Save</button>
+              <button type="button" id="btn-fft-toggle" class="btn btn-primary btn-lg">Start Mic</button>
+              <button type="button" id="btn-fft-freeze" class="btn btn-tonal btn-lg" disabled>Freeze</button>
+              <div class="fft-size-group" role="group" aria-label="FFT window size">
+                <button type="button" class="pill-btn" data-fft="1024">1024</button>
+                <button type="button" class="pill-btn active" data-fft="2048">2048</button>
+                <button type="button" class="pill-btn" data-fft="4096">4096</button>
+              </div>
             </div>
-
-            <div id="meter-banner" class="glass-banner" hidden role="status" aria-live="polite"></div>
+            <p class="hint-text">FFT magnitudes are uncalibrated relative dBFS (0 dBFS = full scale) up to Nyquist (Fs/2), not calibrated acoustic dB SPL.</p>
           </div>
+        </section>
 
-          <div class="telemetry-column">
-            <div class="section-heading">
-              <span>LIVE TELEMETRY</span>
-              <span id="elapsed-label">00:00</span>
-            </div>
-            <div class="glass-card stats-card">
-              <div class="stat-cell">
-                <span class="stat-label stat-min">MIN</span>
-                <strong id="stat-min" class="stat-val">--</strong>
-                <span class="stat-unit">dB</span>
-              </div>
-              <span class="strip-divider" aria-hidden="true"></span>
-              <div class="stat-cell">
-                <span class="stat-label stat-avg">AVG</span>
-                <strong id="stat-avg" class="stat-val">--</strong>
-                <span class="stat-unit">dB</span>
-              </div>
-              <span class="strip-divider" aria-hidden="true"></span>
-              <div class="stat-cell">
-                <span class="stat-label stat-max">MAX</span>
-                <strong id="stat-max" class="stat-val">--</strong>
-                <span class="stat-unit">dB</span>
-              </div>
-              <span class="strip-divider" aria-hidden="true"></span>
-              <div class="stat-cell">
-                <span class="stat-label stat-leq">LAeq</span>
-                <strong id="stat-leq" class="stat-val">--</strong>
-                <span class="stat-unit">dB</span>
-              </div>
-            </div>
-
-            <div class="section-heading">
-              <span>REAL-TIME TRACE</span>
-              <span>30–110 dB</span>
-            </div>
-            <div class="glass-card chart-card">
-              <canvas id="trace-canvas" width="640" height="220" role="img" aria-label="Real-time decibel level trace"></canvas>
-            </div>
-
-            <div class="glass-card sessions-card">
-              <div class="sessions-head">
-                <h2>Saved Sessions</h2>
-                <div class="sessions-actions">
-                  <button type="button" id="btn-export-csv" class="btn btn-glass btn-sm" disabled>Export CSV</button>
-                  <button type="button" id="btn-clear-sessions" class="btn btn-glass btn-sm">Clear</button>
+        <section role="tabpanel" id="panel-map" aria-labelledby="tab-map" hidden="until-found">
+          <div class="panel-inner stack-layout">
+            <div class="m3-card map-toolbar">
+              <div class="map-toolbar-top">
+                <div>
+                  <h3>World Noise Map <span class="badge-odbl">ODbL</span></h3>
+                  <p id="map-status" class="map-sub">OpenFreeMap · Noise-Planet / NoiseCapture historical open data</p>
+                </div>
+                <div class="map-actions">
+                  <button type="button" id="btn-map-location" class="pill-btn" aria-pressed="false">Location: OFF</button>
+                  <button type="button" id="btn-map-areas" class="pill-btn active">Areas</button>
+                  <button type="button" id="btn-map-tracks" class="pill-btn">Tracks</button>
+                  <button type="button" id="btn-map-refresh" class="btn btn-tonal btn-sm">Refresh</button>
                 </div>
               </div>
-              <ul id="sessions-list" class="sessions-list">
-                <li class="empty-row">No saved sessions yet. Measure sound and click Save.</li>
+              <div class="city-chips" role="group" aria-label="Quick Indian cities">
+                <button type="button" class="pill-btn city-chip" data-city="Kolkata">Kolkata</button>
+                <button type="button" class="pill-btn city-chip" data-city="Mumbai City">Mumbai</button>
+                <button type="button" class="pill-btn city-chip" data-city="Bangalore">Bengaluru</button>
+                <button type="button" class="pill-btn city-chip" data-city="Delhi">Delhi</button>
+                <button type="button" class="pill-btn city-chip" data-city="Chennai">Chennai</button>
+                <button type="button" class="pill-btn city-chip" data-city="Hyderabad">Hyderabad</button>
+                <button type="button" class="pill-btn city-chip" data-city="Pune">Pune</button>
+              </div>
+            </div>
+
+            <div class="map-stage-grid">
+              <div class="m3-card map-card">
+                <div id="world-map" class="world-map-canvas" role="application" aria-label="Interactive World Noise Map"></div>
+                <div class="map-legend">
+                  <span class="legend-title">Measured LAeq dB(A):</span>
+                  <span class="legend-item"><i style="background:#00b8c9"></i>&lt;45</span>
+                  <span class="legend-item"><i style="background:#22c55e"></i>45–60</span>
+                  <span class="legend-item"><i style="background:#eab308"></i>60–75</span>
+                  <span class="legend-item"><i style="background:#f97316"></i>75–90</span>
+                  <span class="legend-item"><i style="background:#ef4444"></i>90+</span>
+                </div>
+              </div>
+
+              <aside class="m3-card map-report-card" aria-label="Selected area noise report">
+                <div class="report-head">
+                  <h3 id="report-title">No area selected</h3>
+                  <span id="report-badge" class="badge-measured">Historical</span>
+                </div>
+                <div class="report-metrics">
+                  <div>
+                    <span class="strip-label">LAeq (energy avg)</span>
+                    <strong id="report-laeq" class="report-big">--</strong>
+                  </div>
+                  <div>
+                    <span class="strip-label" id="report-la50-label">LA50 (median)</span>
+                    <strong id="report-la50" class="report-mid">--</strong>
+                  </div>
+                </div>
+                <dl class="report-meta">
+                  <div><dt>Measurements</dt><dd id="report-count">--</dd></div>
+                  <div><dt>Date range</dt><dd id="report-dates">--</dd></div>
+                  <div><dt>Dataset updated</dt><dd id="report-dataset-date">--</dd></div>
+                  <div><dt>Confidence</dt><dd id="report-confidence">Select a city chip to load measured NoiseCapture data.</dd></div>
+                </dl>
+                <p class="report-attrib">
+                  Read-only third-party data: © <a href="https://noise-planet.org/noisecapture_data.html" target="_blank" rel="noopener noreferrer">Noise-Planet / NoiseCapture</a> contributors (<a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a> / DbCL 1.0). Historical uncertified smartphone readings — never labelled live. Map: <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> © OpenMapTiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.
+                </p>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden="until-found">
+          <div class="panel-inner settings-grid">
+            <div class="m3-card settings-card">
+              <h3>Appearance &amp; Theme</h3>
+              <p class="settings-desc">Material 3 Expressive tonal surfaces with high-contrast Light &amp; Dark modes, morphing pills, and scroll-linked harmonic shapes.</p>
+              <div class="segmented" role="group" aria-label="Color theme">
+                <button type="button" class="pill-btn" data-theme="system">System</button>
+                <button type="button" class="pill-btn" data-theme="light">Light</button>
+                <button type="button" class="pill-btn" data-theme="dark">Dark</button>
+              </div>
+            </div>
+
+            <div class="m3-card settings-card">
+              <h3>Acoustic Weighting &amp; Calibration</h3>
+              <div class="setting-row">
+                <span class="setting-label">Time Weighting (IEC 61672-1)</span>
+                <div class="segmented" role="group" aria-label="Time weighting">
+                  <button type="button" class="pill-btn active" data-speed="fast">Fast (125 ms)</button>
+                  <button type="button" class="pill-btn" data-speed="slow">Slow (1000 ms)</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <span class="setting-label">Frequency Weighting</span>
+                <div class="segmented" role="group" aria-label="Frequency weighting">
+                  <button type="button" class="pill-btn active" data-weight="Z">Z-Weighted (Flat)</button>
+                  <button type="button" class="pill-btn" data-weight="A">A-Weighted (dBA)</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label for="cal-slider" class="setting-label">Calibration Offset: <strong id="cal-value">+0.0 dB</strong></label>
+                <input id="cal-slider" type="range" min="-30" max="30" step="0.5" value="0">
+              </div>
+              <div class="setting-row">
+                <label for="alert-slider" class="setting-label">Visual Alert Threshold: <strong id="alert-value">85 dB</strong></label>
+                <input id="alert-slider" type="range" min="40" max="120" step="1" value="85">
+              </div>
+            </div>
+
+            <div class="m3-card settings-card apk-card">
+              <div class="apk-header">
+                <img src="assets/logo.png" alt="" width="52" height="52" class="apk-logo">
+                <div>
+                  <h3>Android App — v1.5.0 (Build 52)</h3>
+                  <p class="settings-desc">Jetpack Compose + compose-glass 2.4.0, Glance widgets, PDF/CSV export, Global Sound News notifications, and offline Noise-Planet caching.</p>
+                </div>
+              </div>
+              <div class="controls-row">
+                <a class="btn btn-primary" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/download/v1.5.0/dB-Meter-Sound-Level-v1.5.0-Build52-Release.apk" target="_blank" rel="noopener noreferrer">Download APK (62.2 MiB)</a>
+                <a class="btn btn-tonal" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/tag/v1.5.0" target="_blank" rel="noopener noreferrer">Release Notes</a>
+              </div>
+            </div>
+
+            <div class="m3-card settings-card">
+              <h3>Privacy &amp; Open Licenses</h3>
+              <ul class="info-list">
+                <li>Microphone audio is analyzed locally inside volatile RAM and never uploaded or stored.</li>
+                <li>Browser geolocation is OFF by default and only used locally when enabled on the World Map tab.</li>
+                <li>World Noise Map loads read-only historical GeoJSON from Noise-Planet (ODbL 1.0 / DbCL 1.0).</li>
+                <li>Source: <a href="https://github.com/Abhirup-Sahoo/db-meter-sound-level" target="_blank" rel="noopener noreferrer">Abhirup-Sahoo/db-meter-sound-level</a>.</li>
               </ul>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
+    </section>
 
-      <!-- PANEL 2: LIVE FFT SPECTRUM ANALYZER -->
-      <section role="tabpanel" id="panel-fft" aria-labelledby="tab-fft" hidden="until-found">
-        <div class="panel-inner stack-layout">
-          <div class="glass-card fft-header-card">
-            <div class="fft-metric">
-              <span class="strip-label">Peak Frequency</span>
-              <strong id="fft-peak-hz" class="fft-val">-- Hz</strong>
-            </div>
-            <div class="fft-metric">
-              <span class="strip-label">Peak Magnitude (relative)</span>
-              <strong id="fft-peak-db" class="fft-val">-- dBFS</strong>
-            </div>
-            <div class="fft-meta" id="fft-meta">Sample rate: -- · Log scale 20 Hz – 20 kHz</div>
-          </div>
+    <!-- ==================== DOWNLOAD ==================== -->
+    <section id="download" class="page-section" aria-labelledby="dl-heading">
+      <div class="section-head rv">
+        <h2 id="dl-heading">Download for Android</h2>
+        <p>Synced live with GitHub Releases so you always get the latest signed APK with SHA-256 verification.</p>
+      </div>
 
-          <div class="glass-card fft-canvas-card">
-            <canvas id="fft-canvas" width="900" height="320" role="img" aria-label="Live FFT frequency spectrum"></canvas>
-          </div>
-
-          <div class="bands-grid">
-            <div class="glass-card mini-band-card">
-              <span class="stat-label stat-min">Bass (20–250 Hz)</span>
-              <strong id="band-bass" class="mini-val">-- dBFS</strong>
-            </div>
-            <div class="glass-card mini-band-card">
-              <span class="stat-label stat-avg">Mid (250–4 kHz)</span>
-              <strong id="band-mid" class="mini-val">-- dBFS</strong>
-            </div>
-            <div class="glass-card mini-band-card">
-              <span class="stat-label stat-leq">Treble (&gt;4 kHz)</span>
-              <strong id="band-treble" class="mini-val">-- dBFS</strong>
+      <div class="dl-grid rv pop">
+        <article class="dl-card tone-cyan">
+          <div class="dl-top">
+            <span class="feature-icon" data-shape="scallop8"><svg class="ui-ic" aria-hidden="true"><use href="#ic-dl"/></svg></span>
+            <div>
+              <h3>dB Meter – Sound Level APK</h3>
+              <span class="badge-odbl" id="dl-badge">Latest Stable</span>
             </div>
           </div>
-
+          <p class="settings-desc">Signed universal release APK for Android 7.0 (API 24) and newer. Includes Glance widgets, Global Sound News alerts, offline Noise-Planet cache, and PDF/CSV export.</p>
+          <dl class="dl-meta">
+            <div><dt>Version</dt><dd id="dl-version">v1.5.0 (Build 52)</dd></div>
+            <div><dt>Size</dt><dd id="dl-size">62.2 MB</dd></div>
+            <div><dt>Package</dt><dd><code>com.ninemoonsmusic.dbmeter</code></dd></div>
+            <div><dt>Downloads</dt><dd id="dl-downloads">—</dd></div>
+          </dl>
+          <div class="hash-box">
+            <small>SHA-256 Checksum</small>
+            <div class="hash-row">
+              <code id="apk-sha256" class="hash-code">5b0441a7076df57e3eed70b32cfd6b3e48ea290ae7c53aa6212671194ee3fbb4</code>
+              <button type="button" class="btn btn-tonal btn-sm" id="btn-copy-sha">
+                <svg class="ui-ic" aria-hidden="true"><use href="#ic-copy"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+          </div>
           <div class="controls-row">
-            <button type="button" id="btn-fft-toggle" class="btn btn-primary btn-lg">Start Mic</button>
-            <button type="button" id="btn-fft-freeze" class="btn btn-glass btn-lg" disabled>Freeze</button>
-            <div class="fft-size-group" role="group" aria-label="FFT window size">
-              <button type="button" class="pill-btn" data-fft="1024">1024</button>
-              <button type="button" class="pill-btn active" data-fft="2048">2048</button>
-              <button type="button" class="pill-btn" data-fft="4096">4096</button>
-            </div>
+            <a class="btn btn-primary btn-lg" id="dl-main-btn" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/download/v1.5.0/dB-Meter-Sound-Level-v1.5.0-Build52-Release.apk" target="_blank" rel="noopener noreferrer">
+              <svg class="ui-ic" aria-hidden="true"><use href="#ic-dl"/></svg>
+              <span id="dl-main-label">Download v1.5.0</span>
+            </a>
+            <a class="btn btn-tonal btn-lg" id="dl-notes-btn" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/tag/v1.5.0" target="_blank" rel="noopener noreferrer">All Releases</a>
           </div>
-          <p class="hint-text">FFT magnitudes are uncalibrated relative dBFS (0 dBFS = full scale) up to Nyquist (Fs/2), not calibrated acoustic dB SPL.</p>
+        </article>
+
+        <article class="dl-card steps-card tone-indigo">
+          <h3>Get started in three steps</h3>
+          <ol class="steps-list">
+            <li>
+              <strong>1. Download the APK</strong>
+              <span>Grab the signed release directly from GitHub Releases and verify the SHA-256 checksum if desired.</span>
+            </li>
+            <li>
+              <strong>2. Install on Android</strong>
+              <span>Open the downloaded APK and allow installs from your browser or file manager when prompted.</span>
+            </li>
+            <li>
+              <strong>3. Measure &amp; Calibrate</strong>
+              <span>Grant microphone access and optionally dial a ±30 dB offset against a reference sound meter.</span>
+            </li>
+          </ol>
+          <p class="hint-text" id="stats-updated">Checking live release metadata from GitHub…</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== FEATURES 3x3 ==================== -->
+    <section id="features" class="page-section" aria-labelledby="feat-heading">
+      <div class="section-head rv">
+        <h2 id="feat-heading">Everything for clean acoustics</h2>
+        <p>Built honestly for everyday noise checks, frequency exploration, and open environmental sound data.</p>
+      </div>
+      <div class="features-grid">
+        <article class="feature-card tone-mint rv pop">
+          <span class="feature-icon" data-shape="squircle"><svg class="ui-ic" aria-hidden="true"><use href="#ic-shield"/></svg></span>
+          <h3>Local RAM Privacy</h3>
+          <p>Audio frames stay strictly inside volatile memory. Nothing is recorded, stored, or sent to any server.</p>
+        </article>
+        <article class="feature-card tone-cyan rv pop">
+          <span class="feature-icon" data-shape="scallop8"><svg class="ui-ic" aria-hidden="true"><use href="#ic-wave"/></svg></span>
+          <h3>IEC 61672-1 Weighting</h3>
+          <p>Switch effortlessly between Fast (125 ms) / Slow (1000 ms) response and A-Weighted / flat Z-Weighted curves.</p>
+        </article>
+        <article class="feature-card tone-violet rv pop">
+          <span class="feature-icon" data-shape="burst10"><svg class="ui-ic" aria-hidden="true"><use href="#ic-spark"/></svg></span>
+          <h3>Live FFT Spectrum</h3>
+          <p>Logarithmic 20 Hz–20 kHz analyzer with 1024, 2048, and 4096 windows, peak tracking, and Bass/Mid/Treble readouts.</p>
+        </article>
+        <article class="feature-card tone-indigo rv pop">
+          <span class="feature-icon" data-shape="blossom6"><svg class="ui-ic" aria-hidden="true"><use href="#ic-globe"/></svg></span>
+          <h3>Noise-Planet World Map</h3>
+          <p>Read-only ODbL environmental noise hexagons and tracks via HTTPS Range requests with honest LAeq &amp; LA50 stats.</p>
+        </article>
+        <article class="feature-card tone-amber rv pop">
+          <span class="feature-icon" data-shape="pebble5"><svg class="ui-ic" aria-hidden="true"><use href="#ic-tune"/></svg></span>
+          <h3>±30 dB Calibration</h3>
+          <p>Fine-tune microphone sensitivity against a reference SPL meter and persist your offset locally.</p>
+        </article>
+        <article class="feature-card tone-teal rv pop">
+          <span class="feature-icon" data-shape="gem7"><svg class="ui-ic" aria-hidden="true"><use href="#ic-doc"/></svg></span>
+          <h3>History &amp; Export</h3>
+          <p>Save measurement sessions with min, avg, max, and LAeq. Export clean CSV and PDF reports on Android.</p>
+        </article>
+        <article class="feature-card tone-coral rv pop">
+          <span class="feature-icon" data-shape="clover4"><svg class="ui-ic" aria-hidden="true"><use href="#ic-news"/></svg></span>
+          <h3>Global Sound News</h3>
+          <p>Android app delivers curated acoustics and noise-pollution updates with duplicate suppression and notification controls.</p>
+        </article>
+        <article class="feature-card tone-sky rv pop">
+          <span class="feature-icon" data-shape="softTri3"><svg class="ui-ic" aria-hidden="true"><use href="#ic-grid"/></svg></span>
+          <h3>Home Screen Widgets</h3>
+          <p>Android Glance widgets provide quick acoustic status access right from your launcher.</p>
+        </article>
+        <article class="feature-card tone-mint rv pop">
+          <span class="feature-icon" data-shape="scallop8"><svg class="ui-ic" aria-hidden="true"><use href="#ic-mic"/></svg></span>
+          <h3>Honest Idle States</h3>
+          <p>Never shows a fabricated 0.0 dB reading while idle, initializing, or offline — only real measured data.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== TECHNICAL CAPABILITIES 3x2 BENTO ==================== -->
+    <section id="specs" class="page-section" aria-labelledby="specs-heading">
+      <div class="section-head rv">
+        <h2 id="specs-heading">Technical capabilities</h2>
+        <p>Zero-build Web Edition running straight from GitHub Pages, paired with a native Android app adding offline caching, PDF reports, and system notifications.</p>
+      </div>
+      <div class="specs-bento rv pop">
+        <article class="spec-card tone-cyan">
+          <div class="spec-top">
+            <span class="m3-badge s" data-shape="scallop8"><svg class="ui-ic" aria-hidden="true"><use href="#ic-wave"/></svg></span>
+            <span class="spec-plat">Web + Android</span>
+          </div>
+          <strong class="spec-metric">125 / 1000 ms</strong>
+          <h3>Time Weighting</h3>
+          <p>IEC 61672-1 Fast and Slow exponential response curves for responsive or stabilized readings.</p>
+        </article>
+        <article class="spec-card tone-teal">
+          <div class="spec-top">
+            <span class="m3-badge s" data-shape="squircle"><svg class="ui-ic" aria-hidden="true"><use href="#ic-tune"/></svg></span>
+            <span class="spec-plat">Web + Android</span>
+          </div>
+          <strong class="spec-metric">A / Z</strong>
+          <h3>Frequency Weighting</h3>
+          <p>A-Weighted (dBA) modeled on human hearing sensitivity and flat Z-Weighted broadband capture.</p>
+        </article>
+        <article class="spec-card tone-violet">
+          <div class="spec-top">
+            <span class="m3-badge s" data-shape="burst10"><svg class="ui-ic" aria-hidden="true"><use href="#ic-spark"/></svg></span>
+            <span class="spec-plat">Web + Android</span>
+          </div>
+          <strong class="spec-metric">1024–4096</strong>
+          <h3>Live FFT Analyzer</h3>
+          <p>Logarithmic 20 Hz–20 kHz spectrum, peak frequency tracking, freeze/hold, and Bass/Mid/Treble bands.</p>
+        </article>
+        <article class="spec-card tone-indigo">
+          <div class="spec-top">
+            <span class="m3-badge s" data-shape="blossom6"><svg class="ui-ic" aria-hidden="true"><use href="#ic-globe"/></svg></span>
+            <span class="spec-plat">Web + Android</span>
+          </div>
+          <strong class="spec-metric">ODbL 1.0</strong>
+          <h3>Noise-Planet Map</h3>
+          <p>Read-only HTTPS Range ZIP reader for historical open noise hexagons and tracks over OpenFreeMap.</p>
+        </article>
+        <article class="spec-card tone-amber">
+          <div class="spec-top">
+            <span class="m3-badge s" data-shape="gem7"><svg class="ui-ic" aria-hidden="true"><use href="#ic-doc"/></svg></span>
+            <span class="spec-plat">Web + Android</span>
+          </div>
+          <strong class="spec-metric">CSV / PDF</strong>
+          <h3>Session Export</h3>
+          <p>Formula-injection-safe CSV export on web and Android, plus formatted PDF reports inside the Android app.</p>
+        </article>
+        <article class="spec-card tone-coral">
+          <div class="spec-top">
+            <span class="m3-badge s" data-shape="clover4"><svg class="ui-ic" aria-hidden="true"><use href="#ic-grid"/></svg></span>
+            <span class="spec-plat">Android</span>
+          </div>
+          <strong class="spec-metric">API 24+</strong>
+          <h3>Widgets &amp; News</h3>
+          <p>Glance home screen widgets, WorkManager RSS news alerts, and Release/Beta in-app update channels.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== 2-COLUMN SPLIT FAQ ==================== -->
+    <section id="faq" class="page-section" aria-labelledby="faq-heading">
+      <div class="faq-layout rv">
+        <aside class="faq-aside">
+          <span class="faq-kicker">Quick Answers</span>
+          <h2 id="faq-heading">Frequently asked questions</h2>
+          <p class="faq-lead">Everything about microphone privacy, calibration accuracy, open map data, and browser compatibility.</p>
+          <div class="faq-help-card tone-indigo">
+            <span class="feature-icon" data-shape="blossom6"><svg class="ui-ic" aria-hidden="true"><use href="#ic-gh"/></svg></span>
+            <div>
+              <h3>Still have a question?</h3>
+              <p>Report bugs, suggest features, or inspect the source directly on GitHub.</p>
+            </div>
+            <a class="btn btn-primary btn-sm" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/issues" target="_blank" rel="noopener noreferrer">Open GitHub Issues</a>
+          </div>
+        </aside>
+
+        <div class="faq-list">
+          <details class="faq-item tone-mint" open>
+            <summary>
+              <span class="faq-num">01</span>
+              <span class="faq-q">Is microphone audio ever uploaded or recorded?</span>
+            </summary>
+            <p>No. Both the web edition and the Android app analyze microphone samples strictly inside volatile RAM and discard them immediately. Nothing leaves your device.</p>
+          </details>
+          <details class="faq-item tone-cyan">
+            <summary>
+              <span class="faq-num">02</span>
+              <span class="faq-q">Is dB Meter a certified Class 1 or Class 2 sound level meter?</span>
+            </summary>
+            <p>No. Smartphone and laptop microphones vary significantly by hardware and DSP processing. Use the ±30 dB calibration offset against a reference meter for better estimates, and treat readings as informational.</p>
+          </details>
+          <details class="faq-item tone-indigo">
+            <summary>
+              <span class="faq-num">03</span>
+              <span class="faq-q">Where does the World Noise Map data come from?</span>
+            </summary>
+            <p>From the free, open-data Noise-Planet / NoiseCapture archive (ODbL 1.0 / DbCL 1.0), fetched read-only via HTTPS Range requests directly from <code>data.noise-planet.org</code>. Old historical readings are never labelled live, and your location is OFF by default.</p>
+          </details>
+          <details class="faq-item tone-violet">
+            <summary>
+              <span class="faq-num">04</span>
+              <span class="faq-q">Does the website run smoothly on low-end phones and all browsers?</span>
+            </summary>
+            <p>Yes. This edition uses pure Material 3 Expressive solid tonal surfaces and lightweight SVG shape morphing with zero heavy blur shaders, so it stays smooth across Chrome, Firefox, Safari, Edge, and mobile phones.</p>
+          </details>
+          <details class="faq-item tone-amber">
+            <summary>
+              <span class="faq-num">05</span>
+              <span class="faq-q">Which Android versions are supported?</span>
+            </summary>
+            <p>Android 7.0 (API 24) and above, targeting API 37. The signed universal APK works on supported devices.</p>
+          </details>
         </div>
-      </section>
+      </div>
+    </section>
+  </main>
 
-      <!-- PANEL 3: WORLD NOISE MAP (OPENFREEMAP + READ-ONLY NOISE-PLANET ODbL) -->
-      <section role="tabpanel" id="panel-map" aria-labelledby="tab-map" hidden="until-found">
-        <div class="panel-inner stack-layout">
-          <div class="glass-card map-toolbar">
-            <div class="map-toolbar-top">
-              <div>
-                <h2>World Noise Map <span class="badge-odbl">ODbL</span></h2>
-                <p id="map-status" class="map-sub">OpenFreeMap · Noise-Planet / NoiseCapture historical open data</p>
-              </div>
-              <div class="map-actions">
-                <button type="button" id="btn-map-location" class="pill-btn" aria-pressed="false">Location: OFF</button>
-                <button type="button" id="btn-map-areas" class="pill-btn active">Areas</button>
-                <button type="button" id="btn-map-tracks" class="pill-btn">Tracks</button>
-                <button type="button" id="btn-map-refresh" class="btn btn-glass btn-sm">Refresh</button>
-              </div>
-            </div>
-            <div class="city-chips" role="group" aria-label="Quick Indian cities">
-              <button type="button" class="pill-btn city-chip" data-city="Kolkata">Kolkata</button>
-              <button type="button" class="pill-btn city-chip" data-city="Mumbai City">Mumbai</button>
-              <button type="button" class="pill-btn city-chip" data-city="Bangalore">Bengaluru</button>
-              <button type="button" class="pill-btn city-chip" data-city="Delhi">Delhi</button>
-              <button type="button" class="pill-btn city-chip" data-city="Chennai">Chennai</button>
-              <button type="button" class="pill-btn city-chip" data-city="Hyderabad">Hyderabad</button>
-              <button type="button" class="pill-btn city-chip" data-city="Pune">Pune</button>
-            </div>
-          </div>
+  <footer class="app-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <strong>dB Meter – Sound Level</strong>
+        <p>Informational acoustic estimate only, not a certified Class 1/2 instrument. Zero audio uploads.</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases" target="_blank" rel="noopener noreferrer">Releases</a></li>
+        <li><a href="https://github.com/Abhirup-Sahoo/db-meter-sound-level" target="_blank" rel="noopener noreferrer">Source Code</a></li>
+        <li><a href="https://noise-planet.org/noisecapture_data.html" target="_blank" rel="noopener noreferrer">Noise-Planet (ODbL)</a></li>
+        <li><a href="https://m3.material.io/" target="_blank" rel="noopener noreferrer">Material 3 Expressive</a></li>
+      </ul>
+    </div>
+  </footer>
 
-          <div class="map-stage-grid">
-            <div class="glass-card map-card">
-              <div id="world-map" class="world-map-canvas" role="application" aria-label="Interactive World Noise Map"></div>
-              <div class="map-legend">
-                <span class="legend-title">Measured LAeq dB(A):</span>
-                <span class="legend-item"><i style="background:#00b8c9"></i>&lt;45</span>
-                <span class="legend-item"><i style="background:#22c55e"></i>45–60</span>
-                <span class="legend-item"><i style="background:#eab308"></i>60–75</span>
-                <span class="legend-item"><i style="background:#f97316"></i>75–90</span>
-                <span class="legend-item"><i style="background:#ef4444"></i>90+</span>
-              </div>
-            </div>
-
-            <aside class="glass-card map-report-card" aria-label="Selected area noise report">
-              <div class="report-head">
-                <h3 id="report-title">No area selected</h3>
-                <span id="report-badge" class="badge-measured">Historical</span>
-              </div>
-              <div class="report-metrics">
-                <div>
-                  <span class="strip-label">LAeq (energy avg)</span>
-                  <strong id="report-laeq" class="report-big">--</strong>
-                </div>
-                <div>
-                  <span class="strip-label" id="report-la50-label">LA50 (median)</span>
-                  <strong id="report-la50" class="report-mid">--</strong>
-                </div>
-              </div>
-              <dl class="report-meta">
-                <div><dt>Measurements</dt><dd id="report-count">--</dd></div>
-                <div><dt>Date range</dt><dd id="report-dates">--</dd></div>
-                <div><dt>Dataset updated</dt><dd id="report-dataset-date">--</dd></div>
-                <div><dt>Confidence</dt><dd id="report-confidence">Select a city chip to load measured NoiseCapture data.</dd></div>
-              </dl>
-              <p class="report-attrib">
-                Read-only third-party data: © <a href="https://noise-planet.org/noisecapture_data.html" target="_blank" rel="noopener noreferrer">Noise-Planet / NoiseCapture</a> contributors (<a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a> / DbCL 1.0). Historical uncertified smartphone readings — never labelled live. Map: <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> © OpenMapTiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.
-              </p>
-            </aside>
-          </div>
-        </div>
-      </section>
-
-      <!-- PANEL 4: SETTINGS, PRIVACY & ANDROID APK -->
-      <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden="until-found">
-        <div class="panel-inner settings-grid">
-          <div class="glass-card settings-card">
-            <h2>Appearance</h2>
-            <p class="settings-desc">Follows your OS theme by default. Override only if you want to pin Light or Dark mode.</p>
-            <div class="segmented" role="group" aria-label="Color theme">
-              <button type="button" class="pill-btn" data-theme="system">System</button>
-              <button type="button" class="pill-btn" data-theme="dark">Dark</button>
-              <button type="button" class="pill-btn" data-theme="light">Light</button>
-            </div>
-            <div class="setting-row">
-              <span class="setting-label">Optical Refraction (<a href="https://github.com/shuding/liquid-glass" target="_blank" rel="noopener noreferrer">shuding/liquid-glass</a>)</span>
-              <div class="segmented">
-                <button type="button" id="btn-lg-toggle" class="pill-btn active" aria-pressed="true">Refraction: ON</button>
-                <button type="button" id="btn-lg-lens" class="pill-btn" aria-pressed="false">Show Glass Lens</button>
-              </div>
-              <p class="hint-text" id="lg-status">SVG displacement shader enhances Chromium browsers; CSS blur fallback runs elsewhere.</p>
-            </div>
-          </div>
-
-          <div class="glass-card settings-card">
-            <h2>Acoustic Weighting &amp; Calibration</h2>
-            <div class="setting-row">
-              <span class="setting-label">Time Weighting (IEC 61672-1)</span>
-              <div class="segmented" role="group" aria-label="Time weighting">
-                <button type="button" class="pill-btn active" data-speed="fast">Fast (125 ms)</button>
-                <button type="button" class="pill-btn" data-speed="slow">Slow (1000 ms)</button>
-              </div>
-            </div>
-            <div class="setting-row">
-              <span class="setting-label">Frequency Weighting</span>
-              <div class="segmented" role="group" aria-label="Frequency weighting">
-                <button type="button" class="pill-btn active" data-weight="Z">Z-Weighted (Flat)</button>
-                <button type="button" class="pill-btn" data-weight="A">A-Weighted (dBA)</button>
-              </div>
-            </div>
-            <div class="setting-row">
-              <label for="cal-slider" class="setting-label">
-                Calibration Offset: <strong id="cal-value">+0.0 dB</strong>
-              </label>
-              <input id="cal-slider" type="range" min="-30" max="30" step="0.5" value="0">
-            </div>
-            <div class="setting-row">
-              <label for="alert-slider" class="setting-label">
-                Visual Alert Threshold: <strong id="alert-value">85 dB</strong>
-              </label>
-              <input id="alert-slider" type="range" min="40" max="120" step="1" value="85">
-            </div>
-          </div>
-
-          <div class="glass-card settings-card apk-card">
-            <div class="apk-header">
-              <img src="assets/logo.png" alt="" width="56" height="56" class="apk-logo">
-              <div>
-                <h2>Android App — v1.5.0 (Build 52)</h2>
-                <p class="settings-desc">Full native Jetpack Compose edition with compose-glass 2.4.0, Glance widgets, PDF/CSV export, Global Sound News notifications, and offline Noise-Planet caching.</p>
-              </div>
-            </div>
-            <div class="apk-meta">
-              <span><strong>Package:</strong> <code>com.ninemoonsmusic.dbmeter</code></span>
-              <span><strong>Min Android:</strong> 7.0 (API 24) · Target API 37</span>
-              <span><strong>SHA-256:</strong> <code class="hash-code">5b0441a7076df57e3eed70b32cfd6b3e48ea290ae7c53aa6212671194ee3fbb4</code></span>
-            </div>
-            <div class="controls-row">
-              <a class="btn btn-primary" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/download/v1.5.0/dB-Meter-Sound-Level-v1.5.0-Build52-Release.apk" target="_blank" rel="noopener noreferrer">Download APK (62.2 MiB)</a>
-              <a class="btn btn-glass" href="https://github.com/Abhirup-Sahoo/db-meter-sound-level/releases/tag/v1.5.0" target="_blank" rel="noopener noreferrer">Release Notes</a>
-            </div>
-          </div>
-
-          <div class="glass-card settings-card">
-            <h2>Privacy &amp; Licensing</h2>
-            <ul class="info-list">
-              <li>Microphone audio is analyzed locally inside volatile RAM and never uploaded or stored.</li>
-              <li>Browser geolocation is OFF by default and only used locally when enabled on the World Map tab.</li>
-              <li>World Noise Map loads read-only historical GeoJSON from Noise-Planet (ODbL 1.0 / DbCL 1.0) over HTTPS Range requests.</li>
-              <li>Liquid Glass SVG optical refraction adapted from <a href="https://github.com/shuding/liquid-glass" target="_blank" rel="noopener noreferrer">shuding/liquid-glass</a> (MIT License, © 2025 Shu Ding).</li>
-              <li>Source repository: <a href="https://github.com/Abhirup-Sahoo/db-meter-sound-level" target="_blank" rel="noopener noreferrer">Abhirup-Sahoo/db-meter-sound-level</a></li>
-            </ul>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="app-footer">
-      <p>dB Meter – Sound Level · Nine Moons Music · Informational estimate only, not a certified Class 1/2 sound level meter.</p>
-    </footer>
+  <div class="mobile-dock" id="mobile-dock" aria-hidden="true">
+    <a class="btn btn-primary btn-sm" href="#download">
+      <svg class="ui-ic" aria-hidden="true"><use href="#ic-dl"/></svg>
+      <span>Download APK</span>
+    </a>
+    <a class="btn btn-tonal btn-sm" href="#try">
+      <svg class="ui-ic" aria-hidden="true"><use href="#ic-mic"/></svg>
+      <span>Try Live</span>
+    </a>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=m3e2"></script>
 </body>
 </html>
