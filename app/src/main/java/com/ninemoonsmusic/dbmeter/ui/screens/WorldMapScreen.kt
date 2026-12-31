@@ -5,7 +5,6 @@ import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
-import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -38,14 +37,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -80,17 +80,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ninemoonsmusic.dbmeter.data.map.MapNoiseMarker
 import com.ninemoonsmusic.dbmeter.domain.map.GeoBounds
-import com.ninemoonsmusic.dbmeter.domain.map.MapTimeWindow
-import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassButton
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseDatasetKind
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseHistoryFilter
+import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetFeature
+import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetReport
 import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassCard
-import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassDialog
 import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassIconButton
 import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassPreset
-import com.ninemoonsmusic.dbmeter.ui.glass.AppGlassToggle
 import com.ninemoonsmusic.dbmeter.ui.glass.LocalPrefersReducedMotion
-import com.ninemoonsmusic.dbmeter.ui.glass.isAppDarkTheme
 import com.ninemoonsmusic.dbmeter.ui.theme.ElectricCyan
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelGreen
 import com.ninemoonsmusic.dbmeter.ui.theme.LevelOrange
@@ -110,31 +108,39 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 import java.util.Locale
 import kotlin.math.roundToInt
 
 private const val OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
-private const val SOURCE_NOISE_MARKERS = "dbmeter-noise-markers-source"
-private const val LAYER_NOISE_CIRCLES = "dbmeter-noise-circles-layer"
-private const val LAYER_NOISE_LABELS = "dbmeter-noise-labels-layer"
+private const val SOURCE_NOISE_POLYGONS = "noiseplanet-polygons-source"
+private const val SOURCE_NOISE_POINTS = "noiseplanet-points-source"
+private const val LAYER_NOISE_FILL = "noiseplanet-fill-layer"
+private const val LAYER_NOISE_OUTLINE = "noiseplanet-outline-layer"
+private const val LAYER_NOISE_CIRCLES = "noiseplanet-circles-layer"
+private const val LAYER_NOISE_LABELS = "noiseplanet-labels-layer"
 
 /**
- * Full-screen World Noise Map powered by MapLibre Native Android and OpenFreeMap Liberty vector tiles.
- * - Zero API keys, zero Mapbox/Google Maps dependencies.
- * - Preserves OpenFreeMap / OpenStreetMap attribution.
- * - Displays genuine community-contributed coarse cells (>= 3 distinct contributors) or
- *   an honest "No community readings yet." empty state when none exist / backend is unconfigured.
+ * Full-screen read-only World Noise Map powered by:
+ * - MapLibre Native Android + OpenFreeMap Liberty vector tiles (zero API keys)
+ * - Official Noise-Planet / NoiseCapture open GeoJSON datasets (ODbL 1.0 / DbCL 1.0)
+ *
+ * Strictly read-only: never uploads user noise readings or coordinates.
+ * Historical community measurements are never labelled as live data.
  */
 @Composable
 fun WorldMapScreen(
     viewModel: WorldMapViewModel,
-    liveMeterSnapshot: LiveMeterSnapshot,
+    @Suppress("UNUSED_PARAMETER")
+    liveMeterSnapshot: LiveMeterSnapshot = LiveMeterSnapshot(),
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -142,7 +148,6 @@ fun WorldMapScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val reducedMotion = LocalPrefersReducedMotion.current == true
-    val isDark = isAppDarkTheme()
     val density = LocalDensity.current
 
     LaunchedEffect(Unit) {
@@ -154,7 +159,9 @@ fun WorldMapScreen(
     ) { granted ->
         viewModel.refreshPermissionFlag()
         if (granted) {
-            viewModel.locateUserCoarsely()
+            viewModel.setLocationEnabled(true)
+        } else {
+            viewModel.setLocationEnabled(false)
         }
     }
 
@@ -165,7 +172,6 @@ fun WorldMapScreen(
     val attribStartPx = with(density) { 12.dp.roundToPx() }
     val logoGapPx = with(density) { 26.dp.roundToPx() }
 
-    // Initialize MapLibre once with applicationContext
     val mapView = remember(context) {
         MapLibre.getInstance(context.applicationContext)
         val options = MapLibreMapOptions.createFromAttributes(context)
@@ -177,8 +183,8 @@ fun WorldMapScreen(
             .tiltGesturesEnabled(false)
             .camera(
                 CameraPosition.Builder()
-                    .target(LatLng(20.0, 0.0))
-                    .zoom(1.8)
+                    .target(LatLng(22.5, 79.0))
+                    .zoom(4.4)
                     .build()
             )
         MapView(context, options).apply {
@@ -186,7 +192,6 @@ fun WorldMapScreen(
         }
     }
 
-    // Bind MapView lifecycle & low-memory callbacks cleanly
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -212,12 +217,8 @@ fun WorldMapScreen(
             }
         }
         context.applicationContext.registerComponentCallbacks(memoryCallback)
-        val failListener = MapView.OnDidFailLoadingMapListener {
-            viewModel.onTileLoadFailed()
-        }
-        val finishListener = MapView.OnDidFinishLoadingMapListener {
-            viewModel.onTileLoadSucceeded()
-        }
+        val failListener = MapView.OnDidFailLoadingMapListener { viewModel.onTileLoadFailed() }
+        val finishListener = MapView.OnDidFinishLoadingMapListener { viewModel.onTileLoadSucceeded() }
         mapView.addOnDidFailLoadingMapListener(failListener)
         mapView.addOnDidFinishLoadingMapListener(finishListener)
 
@@ -232,17 +233,19 @@ fun WorldMapScreen(
         }
     }
 
-    // Push clustered GeoJSON markers whenever data or style readiness changes
-    LaunchedEffect(uiState.markers, styleReady, mapLibreRef) {
+    // Update polygon + point GeoJSON overlays whenever filtered visible features change
+    LaunchedEffect(uiState.visibleFeatures, styleReady, mapLibreRef) {
         val map = mapLibreRef ?: return@LaunchedEffect
         if (!styleReady) return@LaunchedEffect
         map.getStyle { style ->
-            val source = style.getSourceAs<GeoJsonSource>(SOURCE_NOISE_MARKERS) ?: return@getStyle
-            source.setGeoJson(buildMarkersFeatureCollection(uiState.markers))
+            val polySource = style.getSourceAs<GeoJsonSource>(SOURCE_NOISE_POLYGONS)
+            val pointSource = style.getSourceAs<GeoJsonSource>(SOURCE_NOISE_POINTS)
+            polySource?.setGeoJson(buildPolygonFeatureCollection(uiState.visibleFeatures))
+            pointSource?.setGeoJson(buildPointFeatureCollection(uiState.visibleFeatures))
         }
     }
 
-    // Handle smooth camera fly-to requests (respecting reduced-motion setting)
+    // Smooth camera fly-to respecting reduced-motion preference
     LaunchedEffect(uiState.cameraCommand?.nonce, mapLibreRef) {
         val cmd = uiState.cameraCommand ?: return@LaunchedEffect
         val map = mapLibreRef ?: return@LaunchedEffect
@@ -254,26 +257,26 @@ fun WorldMapScreen(
         }
     }
 
-    // Keep OpenFreeMap / OpenStreetMap attribution & MapLibre logo visibly above the bottom overlay stack
+    // Keep MapLibre logo + (i) attribution visibly clear above the bottom overlay stack
     LaunchedEffect(mapLibreRef, bottomOverlayHeightPx) {
         val map = mapLibreRef ?: return@LaunchedEffect
-        val bottomMargin = (if (bottomOverlayHeightPx > 0) bottomOverlayHeightPx else with(density) { 160.dp.roundToPx() }) + attribPadPx
+        val bottomMargin = (if (bottomOverlayHeightPx > 0) bottomOverlayHeightPx else with(density) { 170.dp.roundToPx() }) + attribPadPx
         map.uiSettings.setAttributionMargins(attribStartPx, 0, 0, bottomMargin)
         map.uiSettings.setLogoMargins(attribStartPx, 0, 0, bottomMargin + logoGapPx)
     }
 
     Box(modifier = modifier.fillMaxSize().background(Color(0xFF0A1220))) {
-        // 1. Native MapLibre MapView
+        // 1. Native MapLibre MapView (independent of noise-data availability)
         AndroidView(
             factory = {
                 mapView.getMapAsync { map ->
                     mapLibreRef = map
-                    val bottomAttribPx = (if (bottomOverlayHeightPx > 0) bottomOverlayHeightPx else with(density) { 160.dp.roundToPx() }) + attribPadPx
+                    val bottomAttribPx = (if (bottomOverlayHeightPx > 0) bottomOverlayHeightPx else with(density) { 170.dp.roundToPx() }) + attribPadPx
                     map.uiSettings.setAttributionMargins(attribStartPx, 0, 0, bottomAttribPx)
                     map.uiSettings.setLogoMargins(attribStartPx, 0, 0, bottomAttribPx + logoGapPx)
 
                     map.setStyle(Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)) { style ->
-                        installNoiseMarkerLayers(style)
+                        installNoisePlanetLayers(style)
                         styleReady = true
                         viewModel.onTileLoadSucceeded()
                     }
@@ -291,14 +294,14 @@ fun WorldMapScreen(
 
                     map.addOnMapClickListener { point ->
                         val screenPt = map.projection.toScreenLocation(point)
-                        val hits = map.queryRenderedFeatures(screenPt, LAYER_NOISE_CIRCLES)
+                        val hits = map.queryRenderedFeatures(screenPt, LAYER_NOISE_FILL, LAYER_NOISE_CIRCLES)
                         val hitId = hits.firstOrNull()?.getStringProperty("id")
                         if (hitId != null) {
-                            val matched = viewModel.uiState.value.markers.firstOrNull { it.id == hitId }
-                            viewModel.onMarkerSelected(matched)
+                            val matched = viewModel.uiState.value.visibleFeatures.firstOrNull { it.id == hitId }
+                            viewModel.onFeatureSelected(matched)
                             true
                         } else {
-                            viewModel.dismissSelectedMarker()
+                            viewModel.dismissFeatureSelection()
                             false
                         }
                     }
@@ -308,31 +311,41 @@ fun WorldMapScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Dark map fallback veil while style initializes so screen feels cohesive before tiles paint
-        if (!styleReady) {
+        if (!styleReady && !uiState.tileLoadFailed) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color(0xFF0A1322)),
                 contentAlignment = Alignment.Center
             ) {
-                if (!uiState.tileLoadFailed) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CircularProgressIndicator(color = ElectricCyan, strokeWidth = 2.5.dp, modifier = Modifier.size(30.dp))
-                        Text(
-                            text = "Loading OpenFreeMap vector tiles…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFCBD8EA)
-                        )
-                    }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(color = ElectricCyan, strokeWidth = 2.5.dp, modifier = Modifier.size(30.dp))
+                    Text(
+                        text = "Loading OpenFreeMap vector tiles…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFCBD8EA)
+                    )
                 }
             }
         }
 
-        // 2. Floating Top Bar, Search & Time Filter Chips
+        // Subtle status-bar scrim so system clock/icons stay legible over bright Liberty vector tiles
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(64.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color(0xAA08101D), Color.Transparent)
+                    )
+                )
+        )
+
+        // 2. Top Floating Header, Search, Dataset & Year Filter Chips
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -344,7 +357,7 @@ fun WorldMapScreen(
             AppGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 22.dp,
-                preset = AppGlassPreset.REGULAR
+                preset = AppGlassPreset.LIQUID
             ) {
                 Row(
                     modifier = Modifier
@@ -353,9 +366,7 @@ fun WorldMapScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    AppGlassIconButton(
-                        onClick = onNavigateBack
-                    ) {
+                    AppGlassIconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
@@ -375,39 +386,38 @@ fun WorldMapScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "BETA",
+                                text = "ODbL",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp
                                 ),
-                                color = WarmAmber,
+                                color = SonicTeal,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(WarmAmber.copy(alpha = 0.2f))
+                                    .background(SonicTeal.copy(alpha = 0.2f))
                                     .padding(horizontal = 6.dp, vertical = 1.dp)
                             )
                         }
-                        val statusSub = when {
-                            uiState.isRefreshing -> "Refreshing…"
-                            uiState.isOffline -> "Offline"
-                            uiState.lastUpdatedMs > 0L -> "Updated ${DateUtils.getRelativeTimeSpanString(uiState.lastUpdatedMs)}"
-                            !uiState.isBackendConfigured -> "Local preview • Backend not configured"
-                            else -> "OpenFreeMap • Community Estimates"
+                        val sub = when {
+                            uiState.isLoadingIndex -> "Loading ${uiState.selectedCountry} index…"
+                            uiState.isLoadingRegion -> "Loading ${uiState.selectedRegionEntry?.regionDisplayName ?: "region"}…"
+                            uiState.isOffline -> "Offline • Cached Noise-Planet data"
+                            uiState.selectedRegionEntry != null -> "${uiState.selectedRegionEntry!!.regionDisplayName} • ${uiState.visibleFeatures.size} measured"
+                            uiState.countryIndex != null -> "${uiState.selectedCountry} • ${uiState.countryIndex!!.areaEntries.size} districts indexed"
+                            else -> "Noise-Planet historical data"
                         }
                         Text(
-                            text = statusSub,
+                            text = sub,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    AppGlassIconButton(
-                        onClick = { viewModel.toggleSearchExpanded(!uiState.isSearchExpanded) }
-                    ) {
+                    AppGlassIconButton(onClick = { viewModel.toggleSearchExpanded(!uiState.isSearchExpanded) }) {
                         Icon(
                             imageVector = if (uiState.isSearchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                            contentDescription = if (uiState.isSearchExpanded) "Close search" else "Search city",
+                            contentDescription = if (uiState.isSearchExpanded) "Close search" else "Search city or region",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -417,47 +427,56 @@ fun WorldMapScreen(
                             if (uiState.tileLoadFailed || !styleReady) {
                                 styleReady = false
                                 mapLibreRef?.setStyle(Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)) { style ->
-                                    installNoiseMarkerLayers(style)
+                                    installNoisePlanetLayers(style)
                                     styleReady = true
                                     viewModel.onTileLoadSucceeded()
                                 }
                             }
                         }
                     ) {
-                        if (uiState.isRefreshing || uiState.isLoading) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                color = ElectricCyan,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        if (uiState.isLoading) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, color = ElectricCyan, modifier = Modifier.size(18.dp))
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Refresh map readings",
+                                contentDescription = "Refresh Noise-Planet data",
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
+                    // Explicit Location ON/OFF toggle button
                     AppGlassIconButton(
-                        onClick = { viewModel.openConsentDialog() },
-                        modifier = Modifier.semantics {
-                                contentDescription = if (uiState.contribution.contributionEnabled) {
-                                    "Anonymous contribution enabled. Tap to manage."
-                                } else {
-                                    "Contribute anonymously"
-                                }
+                        onClick = {
+                            if (uiState.locationEnabled) {
+                                viewModel.setLocationEnabled(false)
+                            } else if (uiState.hasLocationPermission) {
+                                viewModel.setLocationEnabled(true)
+                            } else {
+                                locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                             }
+                        },
+                        modifier = Modifier.semantics {
+                            contentDescription = if (uiState.locationEnabled) {
+                                "Location ON. Tap to turn OFF."
+                            } else {
+                                "Location OFF. Tap to turn ON using approximate location."
+                            }
+                        }
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shield,
-                            contentDescription = null,
-                            tint = if (uiState.contribution.contributionEnabled) LevelGreen else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (uiState.isLocating) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, color = ElectricCyan, modifier = Modifier.size(18.dp))
+                        } else {
+                            Icon(
+                                imageVector = if (uiState.locationEnabled) Icons.Rounded.MyLocation else Icons.Rounded.LocationOff,
+                                contentDescription = null,
+                                tint = if (uiState.locationEnabled) ElectricCyan else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
 
-            // Expandable offline bundled city search
+            // Expandable Search (offline cities + Noise-Planet indexed regions)
             AnimatedVisibility(visible = uiState.isSearchExpanded) {
                 AppGlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -468,7 +487,7 @@ fun WorldMapScreen(
                         OutlinedTextField(
                             value = uiState.searchQuery,
                             onValueChange = { viewModel.updateSearchQuery(it) },
-                            placeholder = { Text("Search city or country (offline index)…") },
+                            placeholder = { Text("Search city or ${uiState.selectedCountry} district…") },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = ElectricCyan,
@@ -478,20 +497,70 @@ fun WorldMapScreen(
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        if (uiState.searchResults.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
+                            if (uiState.matchedRegionEntries.isNotEmpty()) {
+                                item {
+                                    Text(
+                                        text = "NOISE-PLANET DATASETS (${uiState.selectedCountry.uppercase()})",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = ElectricCyan,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                                items(uiState.matchedRegionEntries, key = { "np_${it.fileName}" }) { entry ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { viewModel.selectRegionEntry(entry) }
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Public,
+                                            contentDescription = null,
+                                            tint = SonicTeal,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = entry.regionDisplayName,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${entry.kind.label} • ${entry.compressedSize / 1024 + 1} KB",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (uiState.searchResults.isNotEmpty()) {
+                                item {
+                                    Text(
+                                        text = "OFFLINE CITY INDEX",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
                                 items(uiState.searchResults, key = { "${it.name}_${it.country}_${it.lat}" }) { city ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
                                             .clickable { viewModel.selectCity(city) }
-                                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Public,
+                                            imageVector = Icons.Rounded.Search,
                                             contentDescription = null,
                                             tint = ElectricCyan,
                                             modifier = Modifier.size(16.dp)
@@ -507,47 +576,70 @@ fun WorldMapScreen(
                                     }
                                 }
                             }
-                        } else if (uiState.searchQuery.isNotBlank()) {
-                            Text(
-                                text = "No matching city in offline index.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
-                            )
                         }
                     }
                 }
             }
 
-            // Time-window filter chips
+            // Historical filter + Dataset kind + Location badge row (NO fake "Live" label!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                MapTimeWindow.entries.forEach { window ->
-                    val active = uiState.selectedWindow == window
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                if (active) ElectricCyan.copy(alpha = 0.92f)
-                                else Color(0xD90A1322)
-                            )
-                            .border(
-                                width = 0.85.dp,
-                                color = if (active) Color(0x99FFFFFF) else Color(0x40A7C0E0),
-                                shape = RoundedCornerShape(999.dp)
-                            )
-                            .clickable(role = Role.Tab) { viewModel.selectTimeWindow(window) }
-                            .semantics { contentDescription = window.accessibilityLabel }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = window.label,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (active) Color(0xFF07131D) else Color.White
+                FilterChipPill(
+                    label = if (uiState.locationEnabled) "Location: ON" else "Location: OFF",
+                    active = uiState.locationEnabled,
+                    activeColor = LevelGreen,
+                    onClick = {
+                        if (uiState.locationEnabled) {
+                            viewModel.setLocationEnabled(false)
+                        } else if (uiState.hasLocationPermission) {
+                            viewModel.setLocationEnabled(true)
+                        } else {
+                            locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                    }
+                )
+                FilterChipPill(
+                    label = "Areas",
+                    active = uiState.datasetKind == NoiseDatasetKind.AREA_HEXAGON,
+                    onClick = { viewModel.selectDatasetKind(NoiseDatasetKind.AREA_HEXAGON) }
+                )
+                FilterChipPill(
+                    label = "Tracks",
+                    active = uiState.datasetKind == NoiseDatasetKind.TRACK_SESSION,
+                    onClick = { viewModel.selectDatasetKind(NoiseDatasetKind.TRACK_SESSION) }
+                )
+                NoiseHistoryFilter.entries.forEach { hf ->
+                    FilterChipPill(
+                        label = hf.label,
+                        active = uiState.historyFilter == hf,
+                        onClick = { viewModel.selectHistoryFilter(hf) }
+                    )
+                }
+            }
+
+            // Quick Indian city dataset chips (only shown when India is active)
+            if (uiState.selectedCountry == "India") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WorldMapViewModel.INDIA_QUICK_REGIONS.forEach { cityName ->
+                        val active = uiState.selectedRegionEntry?.let { entry ->
+                            entry.districtName.contains(cityName, ignoreCase = true) ||
+                                (cityName == "Delhi" && entry.stateName.contains("Delhi", ignoreCase = true))
+                        } == true
+                        FilterChipPill(
+                            label = cityName,
+                            active = active,
+                            activeColor = SonicTeal,
+                            onClick = { viewModel.selectRegionByName(cityName) }
                         )
                     }
                 }
@@ -562,32 +654,22 @@ fun WorldMapScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             AppGlassIconButton(
-                onClick = {
-                    if (uiState.hasLocationPermission) {
-                        viewModel.locateUserCoarsely()
-                    } else {
-                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                    }
-                },
+                onClick = { viewModel.toggleReportPanel() },
                 modifier = Modifier.size(46.dp)
             ) {
-                if (uiState.isLocating) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, color = ElectricCyan, modifier = Modifier.size(18.dp))
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.MyLocation,
-                        contentDescription = "Center on approximate location",
-                        tint = if (uiState.hasLocationPermission) ElectricCyan else MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Assessment,
+                    contentDescription = "Toggle noise report panel",
+                    tint = if (uiState.showReportPanel) ElectricCyan else MaterialTheme.colorScheme.onSurface
+                )
             }
             AppGlassIconButton(
-                onClick = { viewModel.resetCameraToWorld() },
+                onClick = { viewModel.resetCameraToCountry() },
                 modifier = Modifier.size(46.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Explore,
-                    contentDescription = "Reset world view",
+                    contentDescription = "Reset country view",
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -597,13 +679,13 @@ fun WorldMapScreen(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Layers,
-                    contentDescription = "Toggle noise intensity legend",
+                    contentDescription = "Toggle dB(A) noise intensity legend",
                     tint = if (uiState.showLegend) ElectricCyan else MaterialTheme.colorScheme.onSurface
                 )
             }
         }
 
-        // 4. Bottom Floating Overlay Stack (Legend + Status/Empty State + Selected Area Sheet + Contribute CTA)
+        // 4. Bottom Floating Overlay Stack (Legend + Report + Notices + Empty State + ODbL Attribution)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -628,7 +710,7 @@ fun WorldMapScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Noise Intensity Legend (Estimated dB)",
+                            text = "Measured LAeq Legend — dB(A) (Historical)",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -646,59 +728,30 @@ fun WorldMapScreen(
                 }
             }
 
-            // Tile load warning with Retry button
             if (uiState.tileLoadFailed) {
-                AppGlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 16.dp,
-                    preset = AppGlassPreset.REGULAR,
-                    useLiveBackdrop = false
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.WifiOff,
-                            contentDescription = null,
-                            tint = WarmAmber,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Map tiles could not be loaded. Check connection and retry.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "Retry",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = ElectricCyan,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(ElectricCyan.copy(alpha = 0.16f))
-                                .clickable {
-                                    styleReady = false
-                                    viewModel.refresh()
-                                    mapLibreRef?.setStyle(Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)) { style ->
-                                        installNoiseMarkerLayers(style)
-                                        styleReady = true
-                                        viewModel.onTileLoadSucceeded()
-                                    }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
+                CompactMapNotice(
+                    icon = Icons.Rounded.WifiOff,
+                    tint = WarmAmber,
+                    text = "Map tiles could not be loaded. Check connection and retry.",
+                    actionLabel = "Retry",
+                    onAction = {
+                        styleReady = false
+                        viewModel.refresh()
+                        mapLibreRef?.setStyle(Style.Builder().fromUri(OPENFREEMAP_LIBERTY_STYLE)) { style ->
+                            installNoisePlanetLayers(style)
+                            styleReady = true
+                            viewModel.onTileLoadSucceeded()
+                        }
                     }
-                }
+                )
             }
 
-            uiState.statusBannerMessage?.let { msg ->
+            uiState.statusMessage?.let { msg ->
                 CompactMapNotice(
-                    icon = Icons.Rounded.Shield,
+                    icon = Icons.Rounded.Public,
                     tint = ElectricCyan,
                     text = msg,
-                    onDismiss = { viewModel.clearStatusBanner() }
+                    onDismiss = { viewModel.clearStatusMessage() }
                 )
             }
 
@@ -710,32 +763,31 @@ fun WorldMapScreen(
                 )
             }
 
-            // Selected area/cluster info panel
+            // Noise Report Panel (shown on tapping a feature OR toggling the report button)
             AnimatedVisibility(
-                visible = uiState.selectedMarker != null,
+                visible = uiState.showReportPanel && uiState.activeReport != null,
                 enter = if (reducedMotion) fadeIn() else slideInVertically { it / 2 } + fadeIn(),
                 exit = if (reducedMotion) fadeOut() else slideOutVertically { it / 2 } + fadeOut()
             ) {
-                uiState.selectedMarker?.let { marker ->
-                    SelectedAreaSheet(
-                        marker = marker,
-                        timeWindow = uiState.selectedWindow,
-                        onDismiss = { viewModel.dismissSelectedMarker() }
+                uiState.activeReport?.let { report ->
+                    NoiseReportPanel(
+                        report = report,
+                        onDismiss = { viewModel.dismissFeatureSelection() }
                     )
                 }
             }
 
-            // Genuine empty state (NEVER fake data) when no community cells exist
-            if (uiState.selectedMarker == null && uiState.cells.isEmpty() && !uiState.isLoading) {
+            // Honest empty state when no measurements exist for the selected area
+            if (!uiState.showReportPanel && uiState.visibleFeatures.isEmpty() && !uiState.isLoading) {
                 AppGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 20.dp,
+                    cornerRadius = 18.dp,
                     preset = AppGlassPreset.REGULAR
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -743,22 +795,17 @@ fun WorldMapScreen(
                             imageVector = Icons.Rounded.Public,
                             contentDescription = null,
                             tint = ElectricCyan,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "No community readings yet.",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                text = "No third-party noise measurements available for this area.",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            val detail = when {
-                                uiState.isOffline -> "Offline — reconnect to check for community data."
-                                !uiState.isBackendConfigured -> "Supabase backend credentials are not configured in this beta build. Cells appear once ≥3 distinct anonymous contributors report."
-                                else -> "Public cells appear only after ≥3 distinct anonymous contributors report in an area (~5.5 km grid)."
-                            }
                             Text(
-                                text = detail,
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "Pan to a measured district or pick a city chip above. No synthetic values are shown.",
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -766,121 +813,37 @@ fun WorldMapScreen(
                 }
             }
 
-            // Compact opt-in contribute row
-            AppGlassButton(
-                onClick = {
-                    if (!uiState.contribution.contributionEnabled) {
-                        viewModel.openConsentDialog()
-                    } else if (!uiState.hasLocationPermission) {
-                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                    } else {
-                        viewModel.submitCurrentReadingAnonymously(liveMeterSnapshot)
-                    }
-                },
-                enabled = !uiState.isSubmitting,
-                isPrimary = uiState.contribution.contributionEnabled,
-                modifier = Modifier.fillMaxWidth().height(46.dp)
+            // Persistent ODbL + OpenFreeMap + OpenStreetMap Attribution Strip
+            AppGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 14.dp,
+                preset = AppGlassPreset.MATTE
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Shield,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = when {
-                        uiState.isSubmitting -> "Submitting…"
-                        uiState.contribution.contributionEnabled -> "Contribute current reading anonymously"
-                        else -> "Contribute anonymously"
-                    },
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // 5. Explicit Opt-In Privacy & Consent Dialog
-        if (uiState.showConsentDialog) {
-            AppGlassDialog(
-                onDismissRequest = { viewModel.dismissConsentDialog() }
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shield,
-                            contentDescription = null,
-                            tint = ElectricCyan
-                        )
-                        Text(
-                            text = "Anonymous Contribution",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
                     Text(
-                        text = "Sharing is strictly opt-in. When enabled, only an estimated dB value, weighting mode (A/Z), app version, and a coarse ~5.5 km grid cell are sent with a weekly rotating SHA-256 hash.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Noise: Noise-Planet (ODbL) • Map: OpenFreeMap © OSM",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        text = "• Never uploads microphone audio, recordings, or conversations.\n" +
-                            "• Never stores exact GPS coordinates or contributor identity.\n" +
-                            "• Cells stay hidden until ≥3 distinct contributors report.\n" +
-                            "• Phone microphones and calibration vary; readings are estimates, not certified Class 1/2 measurements.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    if (uiState.datasetDateLabel.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Contribute anonymously",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = if (uiState.isFromCache) "Cached" else "Archive",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = WarmAmber
                         )
-                        AppGlassToggle(
-                            checked = uiState.contribution.contributionEnabled,
-                            onCheckedChange = { enabled -> viewModel.setContributionEnabled(enabled) }
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AppGlassButton(
-                            onClick = { viewModel.dismissConsentDialog() },
-                            isPrimary = false,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Close", maxLines = 1)
-                        }
-                        if (!uiState.contribution.contributionEnabled) {
-                            AppGlassButton(
-                                onClick = { viewModel.setContributionEnabled(true) },
-                                isPrimary = true,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Enable", maxLines = 1)
-                            }
-                        } else {
-                            AppGlassButton(
-                                onClick = { viewModel.setContributionEnabled(false) },
-                                isPrimary = false,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Disable", maxLines = 1)
-                            }
-                        }
                     }
                 }
             }
@@ -889,17 +852,16 @@ fun WorldMapScreen(
 }
 
 @Composable
-private fun SelectedAreaSheet(
-    marker: MapNoiseMarker,
-    timeWindow: MapTimeWindow,
+private fun NoiseReportPanel(
+    report: NoisePlanetReport,
     onDismiss: () -> Unit
 ) {
-    val color = colorForDb(marker.avgDb)
+    val accent = colorForDb(report.avgLaeqDb ?: 50.0)
     AppGlassCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 22.dp,
         preset = AppGlassPreset.REGULAR,
-        accentColor = color
+        accentColor = accent
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -911,59 +873,127 @@ private fun SelectedAreaSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = report.title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Text(
+                            text = report.origin.badgeLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp
+                            ),
+                            color = accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(accent.copy(alpha = 0.18f))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
                     Text(
-                        text = marker.areaLabel ?: if (marker.isCluster) "Clustered Area (${marker.cellCount} cells)" else "Coarse Cell ${marker.id}",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${timeWindow.accessibilityLabel} • Updated ${DateUtils.getRelativeTimeSpanString(marker.updatedAtMs)}",
+                        text = "${report.confidenceLabel} • ${report.featureCount} feature(s) • ${report.totalMeasureSeconds} s",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                AppGlassIconButton(
-                    onClick = onDismiss
-                ) {
+                AppGlassIconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close area details",
+                        contentDescription = "Close report",
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(16.dp)
                     )
                 }
             }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
-                Text(
-                    text = String.format(Locale.US, "%.1f dB", marker.avgDb),
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = color
-                )
                 Column {
                     Text(
-                        text = "${marker.reportCount} reports • ${marker.contributorCount} contributors",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Energy-averaged estimate",
+                        text = "LAeq (avg)",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text(
+                        text = report.avgLaeqDb?.let { String.format(Locale.US, "%.1f dB(A)", it) } ?: "--",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = accent
+                    )
+                }
+                Column {
+                    Text(
+                        text = if (report.la50IsExact) "LA50 (median)" else "LA50 (weighted)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = report.la50Db?.let { String.format(Locale.US, "%.1f dB(A)", it) } ?: "N/A",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
+
+            val dateRange = when {
+                !report.earliestIso.isNullOrBlank() && !report.latestIso.isNullOrBlank() -> {
+                    val a = report.earliestIso.take(10)
+                    val b = report.latestIso.take(10)
+                    if (a == b) a else "$a → $b"
+                }
+                !report.latestIso.isNullOrBlank() -> report.latestIso.take(10)
+                else -> "Date unavailable"
+            }
             Text(
-                text = "Community-generated estimate. Phone microphones and calibration differ; not certified Class 1/2 or regulatory data.",
+                text = "Measured: $dateRange • Dataset updated: ${report.datasetUpdateDate}",
                 style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            Text(
+                text = "${report.sourceName} (${report.licenseName}) • ${report.origin.detailLabel}",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun FilterChipPill(
+    label: String,
+    active: Boolean,
+    activeColor: Color = ElectricCyan,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (active) activeColor.copy(alpha = 0.92f) else Color(0xD90A1322))
+            .border(
+                width = 0.85.dp,
+                color = if (active) Color(0x99FFFFFF) else Color(0x40A7C0E0),
+                shape = RoundedCornerShape(999.dp)
+            )
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = if (active) Color(0xFF07131D) else Color.White,
+            maxLines = 1
+        )
     }
 }
 
@@ -972,12 +1002,15 @@ private fun CompactMapNotice(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color,
     text: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null
 ) {
     AppGlassCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 16.dp,
-        preset = AppGlassPreset.REGULAR
+        preset = AppGlassPreset.REGULAR,
+        useLiveBackdrop = false
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -991,6 +1024,18 @@ private fun CompactMapNotice(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
+            if (actionLabel != null && onAction != null) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = ElectricCyan,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ElectricCyan.copy(alpha = 0.16f))
+                        .clickable { onAction() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
             if (onDismiss != null) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
@@ -1039,41 +1084,73 @@ private fun hexColorForDb(db: Double): String = when {
     else -> "#EF4444"
 }
 
-private fun buildMarkersFeatureCollection(markers: List<MapNoiseMarker>): FeatureCollection {
-    val features = markers.map { marker ->
-        Feature.fromGeometry(Point.fromLngLat(marker.lon, marker.lat)).apply {
-            addStringProperty("id", marker.id)
-            addStringProperty("color", hexColorForDb(marker.avgDb))
-            addStringProperty("label", "${marker.avgDb.roundToInt()} dB")
-            addNumberProperty("radius", if (marker.isCluster) 22.0 else 16.0)
-            addBooleanProperty("isCluster", marker.isCluster)
+private fun buildPolygonFeatureCollection(features: List<NoisePlanetFeature>): FeatureCollection {
+    val geoFeatures = features.mapNotNull { f ->
+        if (f.polygonRing.size < 3) return@mapNotNull null
+        val ring = f.polygonRing.map { (lon, lat) -> Point.fromLngLat(lon, lat) }
+        Feature.fromGeometry(Polygon.fromLngLats(listOf(ring))).apply {
+            addStringProperty("id", f.id)
+            addStringProperty("color", hexColorForDb(f.laeqDb))
         }
     }
-    return FeatureCollection.fromFeatures(features)
+    return FeatureCollection.fromFeatures(geoFeatures)
 }
 
-private fun installNoiseMarkerLayers(style: Style) {
-    if (style.getSource(SOURCE_NOISE_MARKERS) == null) {
-        style.addSource(GeoJsonSource(SOURCE_NOISE_MARKERS, FeatureCollection.fromFeatures(emptyList())))
+private fun buildPointFeatureCollection(features: List<NoisePlanetFeature>): FeatureCollection {
+    val geoFeatures = features.map { f ->
+        Feature.fromGeometry(Point.fromLngLat(f.centerLon, f.centerLat)).apply {
+            addStringProperty("id", f.id)
+            addStringProperty("color", hexColorForDb(f.laeqDb))
+            addStringProperty("label", "${f.laeqDb.roundToInt()}")
+        }
+    }
+    return FeatureCollection.fromFeatures(geoFeatures)
+}
+
+private fun installNoisePlanetLayers(style: Style) {
+    if (style.getSource(SOURCE_NOISE_POLYGONS) == null) {
+        style.addSource(GeoJsonSource(SOURCE_NOISE_POLYGONS, FeatureCollection.fromFeatures(emptyList())))
+    }
+    if (style.getSource(SOURCE_NOISE_POINTS) == null) {
+        style.addSource(GeoJsonSource(SOURCE_NOISE_POINTS, FeatureCollection.fromFeatures(emptyList())))
+    }
+    if (style.getLayer(LAYER_NOISE_FILL) == null) {
+        val fills = FillLayer(LAYER_NOISE_FILL, SOURCE_NOISE_POLYGONS).withProperties(
+            PropertyFactory.fillColor(Expression.get("color")),
+            PropertyFactory.fillOpacity(0.55f)
+        )
+        fills.minZoom = 11f
+        style.addLayer(fills)
+    }
+    if (style.getLayer(LAYER_NOISE_OUTLINE) == null) {
+        val outline = LineLayer(LAYER_NOISE_OUTLINE, SOURCE_NOISE_POLYGONS).withProperties(
+            PropertyFactory.lineColor(AndroidColor.WHITE),
+            PropertyFactory.lineWidth(0.8f),
+            PropertyFactory.lineOpacity(0.55f)
+        )
+        outline.minZoom = 13f
+        style.addLayer(outline)
     }
     if (style.getLayer(LAYER_NOISE_CIRCLES) == null) {
-        val circles = CircleLayer(LAYER_NOISE_CIRCLES, SOURCE_NOISE_MARKERS).withProperties(
+        val circles = CircleLayer(LAYER_NOISE_CIRCLES, SOURCE_NOISE_POINTS).withProperties(
             PropertyFactory.circleColor(Expression.get("color")),
-            PropertyFactory.circleRadius(Expression.get("radius")),
-            PropertyFactory.circleOpacity(0.86f),
-            PropertyFactory.circleStrokeWidth(2.0f),
+            PropertyFactory.circleRadius(8f),
+            PropertyFactory.circleOpacity(0.82f),
+            PropertyFactory.circleStrokeWidth(1.5f),
             PropertyFactory.circleStrokeColor(AndroidColor.WHITE)
         )
+        circles.maxZoom = 14f
         style.addLayer(circles)
     }
     if (style.getLayer(LAYER_NOISE_LABELS) == null) {
-        val labels = SymbolLayer(LAYER_NOISE_LABELS, SOURCE_NOISE_MARKERS).withProperties(
+        val labels = SymbolLayer(LAYER_NOISE_LABELS, SOURCE_NOISE_POINTS).withProperties(
             PropertyFactory.textField(Expression.get("label")),
-            PropertyFactory.textSize(10f),
+            PropertyFactory.textSize(9f),
             PropertyFactory.textColor(AndroidColor.WHITE),
-            PropertyFactory.textAllowOverlap(true),
-            PropertyFactory.textIgnorePlacement(true)
+            PropertyFactory.textAllowOverlap(false)
         )
+        labels.minZoom = 10f
+        labels.maxZoom = 14f
         style.addLayer(labels)
     }
 }

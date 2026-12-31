@@ -45,11 +45,7 @@ fun HomeWorldMapCard(
 ) {
     val isDark = isAppDarkTheme()
     val accent = if (isDark) AppGlassTokens.DarkTealPrimary else AppGlassTokens.LightTealPrimary
-    val subtitle = if (BuildConfig.IS_SUPABASE_CONFIGURED) {
-        "Explore anonymous community sound estimates"
-    } else {
-        "OpenFreeMap • Opt-in anonymous • No readings yet"
-    }
+    val subtitle = "Noise-Planet (ODbL) • OpenFreeMap • Historical measured data"
 
     AppGlassCard(
         modifier = modifier

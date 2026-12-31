@@ -7,12 +7,12 @@ import org.junit.Test
 class VersionTrackingTest {
 
     @Test
-    fun testCurrentChangelog_matchesTargetVersion1450Beta() {
+    fun testCurrentChangelog_matchesTargetVersion150Release() {
         val changelog = ChangelogProvider.CURRENT_VERSION_CHANGELOG
 
-        assertEquals("1.4.50", changelog.versionName)
-        assertEquals(51, changelog.versionCode)
-        assertEquals("Beta", changelog.releaseChannel)
+        assertEquals("1.5.0", changelog.versionName)
+        assertEquals(52, changelog.versionCode)
+        assertEquals("Release", changelog.releaseChannel)
         assertTrue(changelog.releaseDate.isNotBlank())
 
         val categoryTitles = changelog.categories.map { it.title }
@@ -22,21 +22,21 @@ class VersionTrackingTest {
 
         val newCategory = changelog.categories.first { it.title == "NEW" }
         assertTrue(newCategory.items.any { it.contains("World Noise Map", ignoreCase = true) })
-        assertTrue(newCategory.items.any { it.contains("opt-in anonymous", ignoreCase = true) })
+        assertTrue(newCategory.items.any { it.contains("Noise-Planet", ignoreCase = true) })
     }
 
     @Test
-    fun testVersionUpgradeDetection_v1450Build50ToBuild51Simulation() {
-        val installedVersionBefore = 50
-        val installedVersionAfter = 51
-        var lastAcknowledgedVersionCode = installedVersionBefore
+    fun testVersionUpgradeDetection_betaAndStableToV150Build52Simulation() {
+        val betaBuild51 = 51
+        val stableBuild24 = 24
+        val releaseBuild52 = 52
 
         fun shouldShowWhatsNew(currentCode: Int, lastAckCode: Int): Boolean {
             return lastAckCode < currentCode
         }
 
-        assertTrue(shouldShowWhatsNew(installedVersionAfter, lastAcknowledgedVersionCode))
-        lastAcknowledgedVersionCode = installedVersionAfter
-        assertFalse(shouldShowWhatsNew(installedVersionAfter, lastAcknowledgedVersionCode))
+        assertTrue(shouldShowWhatsNew(releaseBuild52, betaBuild51))
+        assertTrue(shouldShowWhatsNew(releaseBuild52, stableBuild24))
+        assertFalse(shouldShowWhatsNew(releaseBuild52, releaseBuild52))
     }
 }

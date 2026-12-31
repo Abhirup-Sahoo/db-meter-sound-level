@@ -4,7 +4,7 @@
 
 **A native Android sound pressure level (SPL) meter, frequency spectrum analyzer, and acoustic research companion crafted with Jetpack Compose and Liquid Glass UI.**
 
-`Android 7.0+ (API 24)` · `Kotlin & Jetpack Compose` · `Material 3` · `Version 1.4.11`
+`Android 7.0+ (API 24)` · `Kotlin & Jetpack Compose` · `Material 3` · `Version 1.5.0`
 
 </div>
 
@@ -20,6 +20,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 
 ## Key Features
 
+- **World Noise Map (Noise-Planet ODbL):** Interactive MapLibre Native Android map using OpenFreeMap Liberty vector tiles and free read-only Noise-Planet / NoiseCapture open GeoJSON datasets (zero API keys, zero user noise uploads) with incremental HTTP Range loading, `LAeq`/`LA50` historical report panels, offline regional caching, and an explicit Location ON/OFF toggle (`ACCESS_COARSE_LOCATION` only, default OFF).
 - **Global Sound News & System Notifications:** Dedicated Global Sound News reader and compact Home card with RSS/Atom category filtering, debounced live search, offline JSON caching, original publisher attribution, and opt-in Android system notifications (`POST_NOTIFICATIONS` on Android 13+) with grouped digests and duplicate suppression.
 - **Liquid Glass Startup Intro:** Smooth, uninterrupted cold-start acoustic gauge launch animation with automatic native Compose fallback when hardware decoding is unavailable.
 - **Real-Time Acoustic Engine:** Captures 16-bit PCM mono audio entirely in RAM with selectable IEC 61672-1 exponential time-weighting (**Fast 125 ms** / **Slow 1000 ms**) and frequency weighting (**Z-Weighted Flat** / **A-Weighted dBA**).
@@ -49,7 +50,7 @@ No audio recordings are ever saved to disk or transmitted over the network.
 ## Version & Platform Compatibility
 
 - **Package Name:** `com.ninemoonsmusic.dbmeter`
-- **Current Version:** `1.4.11`
+- **Current Version:** `1.5.0`
 - **Minimum Supported Android:** Android `7.0` Nougat (`API 24`)
 - **Target Android:** Android `17` (`API 37`)
 - **Project Status:** Active Development (Maintained)
@@ -74,6 +75,7 @@ The library can choose a lower tier on low-memory devices or while battery saver
 | `VIBRATE` | Triggered only when custom high-noise threshold haptic alerts are enabled |
 | `INTERNET` & `ACCESS_NETWORK_STATE` | Used for fetching public Global Sound News RSS/Atom feeds over HTTPS and checking official software releases |
 | `POST_NOTIFICATIONS` | Optional runtime permission on Android 13+ for Global Sound News alerts when enabled in Settings |
+| `ACCESS_COARSE_LOCATION` | Optional runtime permission requested only when the user enables **Location: ON** on the World Noise Map to center the map locally (never uploaded or collected in the background) |
 | `REQUEST_INSTALL_PACKAGES` | Used only when the user explicitly confirms installing a verified release update package |
 
 ---

@@ -1,7 +1,7 @@
 # Third-Party Licenses and Attributions
 
 **Application:** dB Meter – Sound Level (`com.ninemoonsmusic.dbmeter`)  
-**Version:** `1.4.50` (`versionCode 50`, `Beta`)
+**Version:** `1.5.0` (`versionCode 52`, `Release`)
 
 ## compose-glass 2.4.0
 
@@ -256,3 +256,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - Project: [Natural Earth](https://www.naturalearthdata.com/)
 - License: Public Domain (`Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.`)
 - Usage: Bundled offline city/area lookup dataset (`app/src/main/assets/world_cities.tsv`) for offline search and coarse area labeling.
+
+### Noise-Planet / NoiseCapture Open Dataset (`ODbL 1.0` & `DbCL 1.0`)
+
+- Source: [Noise-Planet – NoiseCapture Data](https://noise-planet.org/noisecapture_data.html)
+- Dump Repository: [https://data.noise-planet.org/dump/](https://data.noise-planet.org/dump/)
+- Database License: Open Data Commons Open Database License (ODbL) v1.0 (`https://opendatacommons.org/licenses/odbl/`)
+- Contents License: Open Data Commons Database Contents License (DbCL) v1.0 (`https://opendatacommons.org/licenses/dbcl/`)
+- Attribution: `Noise data: © Noise-Planet / NoiseCapture contributors (ODbL 1.0 / DbCL 1.0)`
+- Important Notice: NoiseCapture measurements are historical, community-contributed smartphone readings (uncertified). They have no legal force and are served for informational purposes only without accuracy or completeness guarantees.
+- In-app Usage: Read-only on-demand download of individual regional GeoJSON entries via HTTP Range requests, cached locally for offline viewing. This app does not upload user measurements or coordinates to Noise-Planet.

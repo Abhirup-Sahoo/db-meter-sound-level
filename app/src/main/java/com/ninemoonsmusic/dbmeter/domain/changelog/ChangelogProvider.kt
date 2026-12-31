@@ -22,30 +22,28 @@ object ChangelogProvider {
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE,
             releaseChannel = UpdateChannel.fromApiName(BuildConfig.RELEASE_CHANNEL).apiName,
-            releaseDate = "December 29, 2026",
+            releaseDate = "December 30, 2026",
             categories = listOf(
                 ChangelogCategory(
                     title = "NEW",
                     items = listOf(
-                        "World Noise Map (Beta) powered by MapLibre Native and OpenFreeMap Liberty vector tiles with zero API keys",
-                        "Clustered circular noise intensity markers, Live/1h/24h/7d filters, bundled offline city search, legend, and selected-area energy-average summaries",
-                        "Strictly opt-in anonymous contribution using coarse ~5.5 km grid cells, weekly rotating SHA-256 hashes, and Supabase RPC backend schema requiring >= 3 distinct contributors"
+                        "World Noise Map powered by MapLibre Native, OpenFreeMap Liberty vector tiles, and free read-only Noise-Planet / NoiseCapture open data (ODbL 1.0 / DbCL 1.0)",
+                        "Incremental HTTP Range downloads for regional datasets (including 313 districts in India), hexagonal measured areas, tracks, LAeq/LA50 report panels, and historical year filters",
+                        "Explicit Location ON/OFF toggle (defaults OFF, coarse location only, zero user noise or coordinate uploads)"
                     )
                 ),
                 ChangelogCategory(
                     title = "SECURITY",
                     items = listOf(
-                        "CSV export formula-injection neutralization and hardened XML secure-processing configuration",
-                        "Bounded HTTPS-only redirect and private-host SSRF guards for news image loaders",
-                        "Dynamic BuildConfig version headers in PDF exports and news network requests"
+                        "ZIP Range path-traversal & zip-bomb guards, CSV formula-injection neutralization, XML secure processing, and SSRF guards for news images",
+                        "Merged location permission restricted strictly to ACCESS_COARSE_LOCATION (no fine or background location)"
                     )
                 ),
                 ChangelogCategory(
                     title = "IMPROVED",
                     items = listOf(
-                        "Enabled live compose-glass 2.4.0 optical rendering across Settings, About, News, History, Analytics, Calibration, and Export with refined edge depth and softer dock selection",
-                        "Upgraded Live Meter to frame-synced display interpolation, monotonic DSP timing, and an honest Standby card before the first valid reading",
-                        "Fixed covered World Map attribution margins and News category/thumbnail stability"
+                        "Live compose-glass 2.4.0 optical rendering across all screens with refined edge depth, softer dock selection, and visible MapLibre/ODbL attribution",
+                        "Frame-synced Live Meter display interpolation, monotonic DSP timing, honest Standby readout, and Global Sound News category & thumbnail stability"
                     )
                 )
             )

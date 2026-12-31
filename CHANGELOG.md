@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.0] - 2026-12-30 - WORLD NOISE MAP (NOISE-PLANET ODbL), LIVE GLASS UI & STABLE RELEASE (Build 52)
+
+### Added
+- **Read-Only World Noise Map (Noise-Planet / NoiseCapture):** Integrated official ODbL-licensed country datasets (`https://data.noise-planet.org/dump/`) with MapLibre Native Android and OpenFreeMap Liberty vector tiles (zero API keys, zero app-user noise or coordinate uploads).
+- **Incremental HTTP Range Loading & Caching:** Reads only the ZIP Central Directory (`~90 KB` for India's `313` districts) after checking `ETag` / `Last-Modified`, and fetches/caches individual regional GeoJSON files on demand (`*.areas.geojson` & `*.tracks.geojson`) with offline fallback.
+- **Historical Noise Reports & Filters:** Added **Areas / Tracks** toggles, historical year filters (`All dates`, `2024+`, `2023+`, `2021+`), Indian city chips & alias matching (`Bengaluru`, `Calcutta`, `New Delhi`, etc.), energy-averaged `LAeq` / `LA50` report panel with original measurement dates, dataset update date, sample-size confidence status, and ODbL 1.0 / DbCL 1.0 attribution.
+- **Explicit Location ON/OFF Toggle:** Defaults to **OFF**, requests `ACCESS_COARSE_LOCATION` only when toggled ON, cancels immediately when OFF, and never collects location in the background.
+
+### Improved
+- Unified live `compose-glass:2.4.0` optical rendering across all screens with refined rim depth, softer active dock/tab pills, and crisp status-bar contrast over light vector map tiles.
+- Cleared stale report state immediately when switching regions on the World Noise Map and ensured complete non-truncated ODbL/OpenFreeMap/OSM attribution.
+- Frame-synced Live Meter display interpolation, monotonic DSP timing, honest Standby readout, and Global Sound News category/thumbnail stability.
+
+### Security
+- Added ZIP Range path-traversal and zip-bomb safety guards (`ZipRangeReader`), strict HTTPS-only fetches, and maintained `ACCESS_COARSE_LOCATION`-only location permissions.
+
 ## [1.4.50] - 2026-12-29 - GLASS UI, METER TRANSITION, NEWS & MAP ATTRIBUTION POLISH (Build 51 Beta)
 
 ### Improved

@@ -80,13 +80,13 @@ android {
         applicationId = "com.ninemoonsmusic.dbmeter"
         minSdk = 24
         targetSdk = 37
-        versionCode = 51
-        versionName = "1.4.50"
+        versionCode = 52
+        versionName = "1.5.0"
 
         val configuredReleaseChannel = (project.findProperty("releaseChannel") as? String)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: "Beta"
+            ?: "Release"
         require(configuredReleaseChannel == "Release" || configuredReleaseChannel == "Beta") {
             "Invalid -PreleaseChannel='$configuredReleaseChannel'. Expected 'Release' or 'Beta'."
         }

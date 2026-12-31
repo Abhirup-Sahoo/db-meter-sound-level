@@ -4,36 +4,37 @@ import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.ninemoonsmusic.dbmeter.BuildConfig
 import com.ninemoonsmusic.dbmeter.data.map.CoarseLocationProvider
-import com.ninemoonsmusic.dbmeter.data.map.ContributionPreferencesRepository
-import com.ninemoonsmusic.dbmeter.data.map.MapClusterer
-import com.ninemoonsmusic.dbmeter.data.map.MapNoiseMarker
-import com.ninemoonsmusic.dbmeter.data.map.SupabaseNoiseMapRepository
+import com.ninemoonsmusic.dbmeter.data.map.NoisePlanetRepository
+import com.ninemoonsmusic.dbmeter.data.map.ThirdPartyNoiseRepository
 import com.ninemoonsmusic.dbmeter.data.map.WorldCitiesIndex
-import com.ninemoonsmusic.dbmeter.data.map.WorldNoiseMapRepository
+import com.ninemoonsmusic.dbmeter.data.map.worldMapDataStore
 import com.ninemoonsmusic.dbmeter.domain.map.CityEntry
 import com.ninemoonsmusic.dbmeter.domain.map.CoarseCell
-import com.ninemoonsmusic.dbmeter.domain.map.ContributionPreferencesState
-import com.ninemoonsmusic.dbmeter.domain.map.ContributionPreferencesStore
-import com.ninemoonsmusic.dbmeter.domain.map.ContributorIdentityPolicy
 import com.ninemoonsmusic.dbmeter.domain.map.GeoBounds
-import com.ninemoonsmusic.dbmeter.domain.map.MapTimeWindow
-import com.ninemoonsmusic.dbmeter.domain.map.NoiseAggregationEngine
-import com.ninemoonsmusic.dbmeter.domain.map.NoiseCell
-import com.ninemoonsmusic.dbmeter.domain.map.NoiseReportSubmission
-import com.ninemoonsmusic.dbmeter.domain.map.ReportSubmitResult
-import com.ninemoonsmusic.dbmeter.domain.map.WorldNoiseResult
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseDatasetKind
+import com.ninemoonsmusic.dbmeter.domain.map.NoiseHistoryFilter
+import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetAggregator
+import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetCountryIndex
+import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetFeature
+import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetLoadResult
+import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetReport
+import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetZipEntry
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import java.io.IOException
 
 data class MapCameraCommand(
     val lat: Double,
@@ -50,43 +51,73 @@ data class LiveMeterSnapshot(
     val isMeasuring: Boolean = false
 )
 
+interface MapLocationPreferenceStore {
+    val locationEnabledFlow: Flow<Boolean>
+    suspend fun setLocationEnabled(enabled: Boolean)
+}
+
+private class DataStoreMapLocationPreferenceStore(
+    private val context: Context
+) : MapLocationPreferenceStore {
+    private val KEY = booleanPreferencesKey("map_location_enabled")
+    override val locationEnabledFlow: Flow<Boolean> = context.worldMapDataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[KEY] ?: false }
+
+    override suspend fun setLocationEnabled(enabled: Boolean) {
+        context.worldMapDataStore.edit { it[KEY] = enabled }
+    }
+}
+
 data class WorldMapUiState(
-    val selectedWindow: MapTimeWindow = MapTimeWindow.TWENTY_FOUR_HOURS,
-    val cells: List<NoiseCell> = emptyList(),
-    val markers: List<MapNoiseMarker> = emptyList(),
-    val selectedMarker: MapNoiseMarker? = null,
-    val currentZoom: Double = 2.0,
-    val isLoading: Boolean = false,
-    val isRefreshing: Boolean = false,
+    val selectedCountry: String = ThirdPartyNoiseRepository.DEFAULT_COUNTRY,
+    val availableCountries: List<String> = NoisePlanetRepository.SUPPORTED_COUNTRIES,
+    val countryIndex: NoisePlanetCountryIndex? = null,
+    val selectedRegionEntry: NoisePlanetZipEntry? = null,
+    val datasetKind: NoiseDatasetKind = NoiseDatasetKind.AREA_HEXAGON,
+    val historyFilter: NoiseHistoryFilter = NoiseHistoryFilter.ALL,
+    val allRegionFeatures: List<NoisePlanetFeature> = emptyList(),
+    val visibleFeatures: List<NoisePlanetFeature> = emptyList(),
+    val selectedFeature: NoisePlanetFeature? = null,
+    val activeReport: NoisePlanetReport? = null,
+    val currentZoom: Double = 4.6,
+    val isLoadingIndex: Boolean = false,
+    val isLoadingRegion: Boolean = false,
     val isOffline: Boolean = false,
-    val isBackendConfigured: Boolean = BuildConfig.IS_SUPABASE_CONFIGURED,
     val isFromCache: Boolean = false,
+    val isOfflineFallback: Boolean = false,
     val tileLoadFailed: Boolean = false,
+    val datasetDateLabel: String = "",
+    val statusMessage: String? = null,
     val errorMessage: String? = null,
-    val lastUpdatedMs: Long = 0L,
     val searchQuery: String = "",
     val searchResults: List<CityEntry> = emptyList(),
+    val matchedRegionEntries: List<NoisePlanetZipEntry> = emptyList(),
     val isSearchExpanded: Boolean = false,
     val showLegend: Boolean = false,
-    val showConsentDialog: Boolean = false,
-    val contribution: ContributionPreferencesState = ContributionPreferencesState(),
-    val isSubmitting: Boolean = false,
-    val statusBannerMessage: String? = null,
+    val showReportPanel: Boolean = false,
+    val showRegionPicker: Boolean = false,
+    val locationEnabled: Boolean = false,
     val hasLocationPermission: Boolean = false,
     val isLocating: Boolean = false,
     val lastCoarseCell: CoarseCell? = null,
     val cameraCommand: MapCameraCommand? = null
-)
+) {
+    val isLoading: Boolean get() = isLoadingIndex || isLoadingRegion
+}
 
 /**
- * Coordinates the World Noise Map screen state, viewport-debounced Supabase cell queries,
- * offline bundled city search, spatial clustering, opt-in anonymous contribution consent,
- * and privacy-preserving coarse location lookups.
+ * Drives the read-only World Noise Map backed by free third-party Noise-Planet / NoiseCapture
+ * GeoJSON archives (ODbL 1.0 / DbCL 1.0) and MapLibre + OpenFreeMap vector tiles.
+ *
+ * - Never uploads user noise readings or coordinates.
+ * - Location toggle defaults to OFF; enabling it uses coarse location strictly locally to center the map.
+ * - Never labels historical NoiseCapture datasets as live measurements.
  */
 class WorldMapViewModel internal constructor(
     application: Application,
-    private val repository: WorldNoiseMapRepository,
-    private val preferencesStore: ContributionPreferencesStore,
+    private val noiseRepository: ThirdPartyNoiseRepository,
+    private val locationPrefs: MapLocationPreferenceStore,
     private val networkChecker: () -> Boolean,
     private val cityLoader: suspend () -> List<CityEntry>,
     private val coarseLocationFetcher: suspend () -> CoarseCell?,
@@ -95,8 +126,8 @@ class WorldMapViewModel internal constructor(
 
     constructor(application: Application) : this(
         application = application,
-        repository = SupabaseNoiseMapRepository(application),
-        preferencesStore = ContributionPreferencesRepository(application),
+        noiseRepository = NoisePlanetRepository(application),
+        locationPrefs = DataStoreMapLocationPreferenceStore(application),
         networkChecker = { isNetworkAvailable(application) },
         cityLoader = { WorldCitiesIndex.loadFromAssets(application) },
         coarseLocationFetcher = { CoarseLocationProvider.getCoarseCell(application) },
@@ -105,23 +136,28 @@ class WorldMapViewModel internal constructor(
 
     private val _uiState = MutableStateFlow(
         WorldMapUiState(
-            isBackendConfigured = repository.isConfigured,
-            hasLocationPermission = locationPermissionChecker()
+            hasLocationPermission = locationPermissionChecker(),
+            isOffline = !networkChecker()
         )
     )
     val uiState: StateFlow<WorldMapUiState> = _uiState.asStateFlow()
 
     private var allCities: List<CityEntry> = emptyList()
-    private var currentBounds: GeoBounds = WORLD_BOUNDS
-    private var fetchJob: Job? = null
-    private var viewportDebounceJob: Job? = null
+    private var currentBounds: GeoBounds = INDIA_BOUNDS
+    private var indexJob: Job? = null
+    private var regionJob: Job? = null
+    private var locateJob: Job? = null
     private var cameraNonce: Long = 0L
     private var initialized = false
 
     init {
         viewModelScope.launch {
-            preferencesStore.stateFlow.collect { state ->
-                _uiState.update { it.copy(contribution = state) }
+            locationPrefs.locationEnabledFlow.collect { enabled ->
+                _uiState.update { it.copy(locationEnabled = enabled) }
+                if (!enabled) {
+                    locateJob?.cancel()
+                    _uiState.update { it.copy(isLocating = false, lastCoarseCell = null) }
+                }
             }
         }
     }
@@ -132,66 +168,292 @@ class WorldMapViewModel internal constructor(
         refreshPermissionFlag()
         viewModelScope.launch {
             allCities = cityLoader()
-            val q = _uiState.value.searchQuery
-            if (q.isNotBlank()) {
-                _uiState.update { it.copy(searchResults = WorldCitiesIndex.search(allCities, q)) }
-            }
         }
-        val cached = repository.readCachedCells(_uiState.value.selectedWindow)
-        if (cached.isNotEmpty()) {
+        val cachedIdx = noiseRepository.readCachedCountryIndex(_uiState.value.selectedCountry)
+        if (cachedIdx != null && cachedIdx.entries.isNotEmpty()) {
             _uiState.update {
                 it.copy(
-                    cells = cached,
-                    markers = MapClusterer.cluster(cached, it.currentZoom),
+                    countryIndex = cachedIdx,
+                    datasetDateLabel = cachedIdx.datasetDateLabel,
+                    matchedRegionEntries = NoisePlanetRepository.matchEntries(
+                        cachedIdx.entries,
+                        "",
+                        preferredKind = it.datasetKind,
+                        maxResults = 40
+                    ),
                     isFromCache = true
                 )
             }
         }
-        loadCells(forceRefresh = false)
+        loadCountryIndex(forceRefresh = false)
     }
 
     fun refreshPermissionFlag() {
         _uiState.update { it.copy(hasLocationPermission = locationPermissionChecker()) }
     }
 
-    fun selectTimeWindow(window: MapTimeWindow) {
-        if (_uiState.value.selectedWindow == window) return
-        val cached = repository.readCachedCells(window)
+    fun selectCountry(country: String) {
+        if (country == _uiState.value.selectedCountry && _uiState.value.countryIndex != null) return
+        regionJob?.cancel()
         _uiState.update {
             it.copy(
-                selectedWindow = window,
-                cells = cached,
-                markers = MapClusterer.cluster(cached, it.currentZoom),
-                selectedMarker = null,
-                isFromCache = cached.isNotEmpty(),
-                errorMessage = null
+                selectedCountry = country,
+                countryIndex = null,
+                selectedRegionEntry = null,
+                allRegionFeatures = emptyList(),
+                visibleFeatures = emptyList(),
+                selectedFeature = null,
+                activeReport = null,
+                matchedRegionEntries = emptyList(),
+                errorMessage = null,
+                statusMessage = null
             )
         }
-        loadCells(forceRefresh = false)
+        loadCountryIndex(forceRefresh = false)
     }
 
-    fun onViewportChanged(bounds: GeoBounds, zoom: Double) {
-        val zoomChanged = kotlin.math.abs(zoom - _uiState.value.currentZoom) >= 0.25
-        currentBounds = bounds
-        if (zoomChanged) {
+    fun selectDatasetKind(kind: NoiseDatasetKind) {
+        if (_uiState.value.datasetKind == kind) return
+        val state = _uiState.value
+        val index = state.countryIndex
+        _uiState.update {
+            it.copy(
+                datasetKind = kind,
+                selectedFeature = null,
+                matchedRegionEntries = index?.let { idx ->
+                    NoisePlanetRepository.matchEntries(idx.entries, state.searchQuery, kind, maxResults = 40)
+                }.orEmpty()
+            )
+        }
+        // If current district also exists in the newly selected dataset kind, load it immediately
+        val current = state.selectedRegionEntry
+        if (index != null && current != null) {
+            val counterpart = index.entries.firstOrNull {
+                it.kind == kind &&
+                    it.stateName.equals(current.stateName, ignoreCase = true) &&
+                    it.districtName.equals(current.districtName, ignoreCase = true)
+            }
+            if (counterpart != null) {
+                selectRegionEntry(counterpart)
+            }
+        }
+    }
+
+    fun selectHistoryFilter(filter: NoiseHistoryFilter) {
+        if (_uiState.value.historyFilter == filter) return
+        _uiState.update { state ->
+            val filtered = applyFilters(state.allRegionFeatures, filter, currentBounds)
+            val report = state.selectedRegionEntry?.let { entry ->
+                NoisePlanetAggregator.buildReport(
+                    title = entry.regionDisplayName,
+                    country = entry.country,
+                    regionName = entry.regionDisplayName,
+                    features = filtered,
+                    datasetUpdateDate = state.datasetDateLabel.ifBlank { entry.entryDate },
+                    isFromCache = state.isFromCache
+                )
+            }
+            state.copy(
+                historyFilter = filter,
+                visibleFeatures = filtered,
+                selectedFeature = null,
+                activeReport = report
+            )
+        }
+    }
+
+    fun selectRegionByName(query: String) {
+        val index = _uiState.value.countryIndex ?: return
+        val match = NoisePlanetRepository.matchEntries(
+            entries = index.entries,
+            query = query,
+            preferredKind = _uiState.value.datasetKind,
+            maxResults = 1
+        ).firstOrNull()
+        if (match != null) {
+            selectRegionEntry(match)
+        } else {
             _uiState.update {
                 it.copy(
-                    currentZoom = zoom,
-                    markers = MapClusterer.cluster(it.cells, zoom)
+                    statusMessage = "No third-party noise measurements available for this area.",
+                    showReportPanel = false
                 )
             }
         }
-        if (!repository.isConfigured) return
-        viewportDebounceJob?.cancel()
-        viewportDebounceJob = viewModelScope.launch {
-            delay(VIEWPORT_DEBOUNCE_MS)
-            loadCells(forceRefresh = false)
+    }
+
+    fun selectRegionEntry(entry: NoisePlanetZipEntry, forceRefresh: Boolean = false) {
+        val index = _uiState.value.countryIndex ?: return
+        _uiState.update {
+            it.copy(
+                selectedRegionEntry = entry,
+                selectedFeature = null,
+                showRegionPicker = false,
+                isSearchExpanded = false,
+                errorMessage = null,
+                statusMessage = null
+            )
+        }
+        loadRegion(index, entry, forceRefresh = forceRefresh, flyToBounds = true)
+    }
+
+    fun onViewportChanged(bounds: GeoBounds, zoom: Double) {
+        currentBounds = bounds
+        _uiState.update { state ->
+            val filtered = applyFilters(state.allRegionFeatures, state.historyFilter, bounds)
+            state.copy(
+                currentZoom = zoom,
+                visibleFeatures = filtered
+            )
         }
     }
 
+    fun onFeatureSelected(feature: NoisePlanetFeature?) {
+        val state = _uiState.value
+        if (feature == null) {
+            _uiState.update { it.copy(selectedFeature = null) }
+            return
+        }
+        val report = NoisePlanetAggregator.buildReport(
+            title = feature.regionName,
+            country = feature.country,
+            regionName = feature.regionName,
+            features = listOf(feature),
+            datasetUpdateDate = state.datasetDateLabel.ifBlank { "Unknown date" },
+            isFromCache = state.isFromCache
+        )
+        _uiState.update {
+            it.copy(
+                selectedFeature = feature,
+                activeReport = report,
+                showReportPanel = true
+            )
+        }
+    }
+
+    fun dismissFeatureSelection() {
+        _uiState.update { it.copy(selectedFeature = null, showReportPanel = false) }
+    }
+
+    fun toggleReportPanel() {
+        _uiState.update { state ->
+            val next = !state.showReportPanel
+            val report = if (next && state.activeReport == null && state.selectedRegionEntry != null) {
+                NoisePlanetAggregator.buildReport(
+                    title = state.selectedRegionEntry.regionDisplayName,
+                    country = state.selectedRegionEntry.country,
+                    regionName = state.selectedRegionEntry.regionDisplayName,
+                    features = state.visibleFeatures.ifEmpty { state.allRegionFeatures },
+                    datasetUpdateDate = state.datasetDateLabel.ifBlank { state.selectedRegionEntry.entryDate },
+                    isFromCache = state.isFromCache
+                )
+            } else {
+                state.activeReport
+            }
+            state.copy(showReportPanel = next, activeReport = report)
+        }
+    }
+
+    fun toggleRegionPicker(show: Boolean) {
+        _uiState.update { it.copy(showRegionPicker = show) }
+    }
+
+    fun toggleSearchExpanded(expanded: Boolean) {
+        _uiState.update {
+            it.copy(
+                isSearchExpanded = expanded,
+                searchQuery = if (expanded) it.searchQuery else "",
+                searchResults = if (expanded) it.searchResults else emptyList(),
+                matchedRegionEntries = if (expanded) {
+                    it.countryIndex?.let { idx ->
+                        NoisePlanetRepository.matchEntries(idx.entries, "", it.datasetKind, maxResults = 40)
+                    }.orEmpty()
+                } else {
+                    it.countryIndex?.let { idx ->
+                        NoisePlanetRepository.matchEntries(idx.entries, "", it.datasetKind, maxResults = 40)
+                    }.orEmpty()
+                }
+            )
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        val state = _uiState.value
+        val cities = WorldCitiesIndex.search(allCities, query)
+        val regions = state.countryIndex?.let { idx ->
+            NoisePlanetRepository.matchEntries(idx.entries, query, state.datasetKind, maxResults = 25)
+        }.orEmpty()
+        _uiState.update {
+            it.copy(
+                searchQuery = query,
+                searchResults = cities,
+                matchedRegionEntries = regions
+            )
+        }
+    }
+
+    fun selectCity(city: CityEntry) {
+        _uiState.update {
+            it.copy(
+                isSearchExpanded = false,
+                searchQuery = "",
+                searchResults = emptyList(),
+                selectedFeature = null
+            )
+        }
+        emitCameraCommand(city.lat, city.lon, 11.5)
+        // Automatically load matching third-party region dataset if available in the active country index
+        val index = _uiState.value.countryIndex
+        if (index != null) {
+            val match = NoisePlanetRepository.matchEntries(
+                entries = index.entries,
+                query = city.name,
+                preferredKind = _uiState.value.datasetKind,
+                maxResults = 1
+            ).firstOrNull()
+            if (match != null) {
+                selectRegionEntry(match)
+            } else {
+                _uiState.update {
+                    it.copy(
+                        selectedRegionEntry = null,
+                        allRegionFeatures = emptyList(),
+                        visibleFeatures = emptyList(),
+                        activeReport = null,
+                        statusMessage = "No third-party noise measurements available for this area."
+                    )
+                }
+            }
+        }
+    }
+
+    fun resetCameraToCountry() {
+        val coords = when (_uiState.value.selectedCountry) {
+            "India" -> Triple(22.5, 79.0, 4.4)
+            "France" -> Triple(46.6, 2.2, 5.2)
+            "Germany" -> Triple(51.1, 10.4, 5.4)
+            "United Kingdom" -> Triple(54.0, -2.5, 5.3)
+            "United States" -> Triple(39.5, -98.3, 3.6)
+            "Japan" -> Triple(36.2, 138.2, 5.2)
+            else -> Triple(20.0, 0.0, 1.8)
+        }
+        emitCameraCommand(coords.first, coords.second, coords.third)
+    }
+
+    fun toggleLegend() {
+        _uiState.update { it.copy(showLegend = !it.showLegend) }
+    }
+
     fun refresh() {
-        _uiState.update { it.copy(tileLoadFailed = false, errorMessage = null, statusBannerMessage = null) }
-        loadCells(forceRefresh = true)
+        _uiState.update { it.copy(tileLoadFailed = false, errorMessage = null, statusMessage = null) }
+        val state = _uiState.value
+        val index = state.countryIndex
+        val entry = state.selectedRegionEntry
+        if (index != null && entry != null) {
+            loadRegion(index, entry, forceRefresh = true, flyToBounds = false)
+        } else {
+            loadCountryIndex(forceRefresh = true)
+        }
     }
 
     fun onTileLoadFailed() {
@@ -204,281 +466,243 @@ class WorldMapViewModel internal constructor(
         }
     }
 
-    fun onMarkerSelected(marker: MapNoiseMarker?) {
-        _uiState.update { it.copy(selectedMarker = marker) }
-        if (marker != null && marker.isCluster) {
-            emitCameraCommand(marker.lat, marker.lon, (_uiState.value.currentZoom + 2.0).coerceAtMost(12.0))
-        }
+    fun clearStatusMessage() {
+        _uiState.update { it.copy(statusMessage = null) }
     }
 
-    fun dismissSelectedMarker() {
-        _uiState.update { it.copy(selectedMarker = null) }
-    }
-
-    fun toggleSearchExpanded(expanded: Boolean) {
-        _uiState.update {
-            it.copy(
-                isSearchExpanded = expanded,
-                searchQuery = if (expanded) it.searchQuery else "",
-                searchResults = if (expanded) it.searchResults else emptyList()
-            )
-        }
-    }
-
-    fun updateSearchQuery(query: String) {
-        val results = WorldCitiesIndex.search(allCities, query)
-        _uiState.update { it.copy(searchQuery = query, searchResults = results) }
-    }
-
-    fun selectCity(city: CityEntry) {
-        _uiState.update {
-            it.copy(
-                isSearchExpanded = false,
-                searchQuery = "",
-                searchResults = emptyList(),
-                selectedMarker = null
-            )
-        }
-        emitCameraCommand(city.lat, city.lon, 10.5)
-    }
-
-    fun resetCameraToWorld() {
-        emitCameraCommand(20.0, 0.0, 1.8)
-    }
-
-    fun toggleLegend() {
-        _uiState.update { it.copy(showLegend = !it.showLegend) }
-    }
-
-    fun openConsentDialog() {
-        _uiState.update { it.copy(showConsentDialog = true) }
-    }
-
-    fun dismissConsentDialog() {
+    /**
+     * Explicit Location ON/OFF toggle:
+     * - OFF stops any pending lookup immediately and discards the cached coarse cell.
+     * - ON uses coarse location ONLY locally to center the map (never uploaded anywhere).
+     */
+    fun setLocationEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            preferencesStore.markConsentPrompted()
+            locationPrefs.setLocationEnabled(enabled)
         }
-        _uiState.update { it.copy(showConsentDialog = false) }
-    }
-
-    fun setContributionEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferencesStore.setContributionEnabled(enabled)
+        if (!enabled) {
+            locateJob?.cancel()
             _uiState.update {
                 it.copy(
-                    showConsentDialog = false,
-                    statusBannerMessage = if (enabled) {
-                        "Anonymous contribution enabled (opt-in coarse grid only)."
-                    } else {
-                        "Anonymous contribution disabled."
-                    }
+                    locationEnabled = false,
+                    isLocating = false,
+                    lastCoarseCell = null,
+                    statusMessage = "Location turned OFF. Manual map navigation remains available."
                 )
             }
+            return
         }
-    }
-
-    fun clearStatusBanner() {
-        _uiState.update { it.copy(statusBannerMessage = null) }
+        _uiState.update { it.copy(locationEnabled = true, statusMessage = null) }
+        locateUserCoarsely()
     }
 
     fun locateUserCoarsely() {
         refreshPermissionFlag()
+        if (!_uiState.value.locationEnabled) return
         if (!_uiState.value.hasLocationPermission) {
             _uiState.update {
-                it.copy(statusBannerMessage = "Approximate location permission is needed to center on your area.")
+                it.copy(statusMessage = "Grant approximate location permission to center on your area.")
             }
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLocating = true, statusBannerMessage = null) }
+        locateJob?.cancel()
+        locateJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLocating = true, statusMessage = null) }
             val cell = coarseLocationFetcher()
+            if (!_uiState.value.locationEnabled) {
+                _uiState.update { it.copy(isLocating = false, lastCoarseCell = null) }
+                return@launch
+            }
             if (cell != null) {
-                _uiState.update {
-                    it.copy(isLocating = false, lastCoarseCell = cell)
-                }
-                emitCameraCommand(cell.cellLat, cell.cellLon, 10.5)
+                _uiState.update { it.copy(isLocating = false, lastCoarseCell = cell) }
+                emitCameraCommand(cell.cellLat, cell.cellLon, 11.5)
             } else {
                 _uiState.update {
                     it.copy(
                         isLocating = false,
-                        statusBannerMessage = "Approximate location is currently unavailable. Try searching for a city."
+                        statusMessage = "Approximate location unavailable. Search or select a region manually."
                     )
                 }
             }
         }
     }
 
-    fun submitCurrentReadingAnonymously(snapshot: LiveMeterSnapshot) {
-        viewModelScope.launch {
-            val state = _uiState.value
-            if (!state.contribution.contributionEnabled) {
-                _uiState.update { it.copy(showConsentDialog = true) }
-                return@launch
-            }
-            if (!repository.isConfigured) {
-                _uiState.update {
-                    it.copy(statusBannerMessage = "Community backend is not configured in this beta build.")
-                }
-                return@launch
-            }
-            if (!snapshot.isMeasuring || !snapshot.estimatedDb.isFinite() ||
-                snapshot.estimatedDb !in NoiseAggregationEngine.MIN_DB..NoiseAggregationEngine.MAX_DB
-            ) {
-                _uiState.update {
-                    it.copy(statusBannerMessage = "Start a live measurement on Meter before contributing a reading.")
-                }
-                return@launch
-            }
-            if (!locationPermissionChecker()) {
-                _uiState.update {
-                    it.copy(statusBannerMessage = "Grant approximate location permission to contribute anonymously.")
-                }
-                return@launch
-            }
-
-            _uiState.update { it.copy(isSubmitting = true, statusBannerMessage = null) }
-            val cell = coarseLocationFetcher()
-            if (cell == null) {
-                _uiState.update {
-                    it.copy(
-                        isSubmitting = false,
-                        statusBannerMessage = "Could not determine approximate area cell."
-                    )
-                }
-                return@launch
-            }
-
-            val salt = preferencesStore.ensureContributorSalt()
-            val contributorHash = ContributorIdentityPolicy.computeContributorHash(salt)
-            val qualityJson = JSONObject().apply {
-                put("calibrated", snapshot.isCalibrated)
-                put("response_speed", snapshot.responseSpeed)
-                put("android_sdk", android.os.Build.VERSION.SDK_INT)
-            }.toString()
-
-            val submission = NoiseReportSubmission(
-                contributorHash = contributorHash,
-                coarseLat = cell.cellLat,
-                coarseLon = cell.cellLon,
-                estimatedDb = snapshot.estimatedDb,
-                weightingMode = if (snapshot.weightingMode == "Z") "Z" else "A",
-                clientMeasuredAtIso = NoiseAggregationEngine.formatIso8601Utc(System.currentTimeMillis()),
-                appVersion = BuildConfig.VERSION_NAME,
-                qualityMetaJson = qualityJson
-            )
-
-            val result = repository.submitReport(submission)
-            val message = when (result) {
-                ReportSubmitResult.Accepted ->
-                    "Anonymous reading shared for cell ${cell.cellId}. Shown publicly once ≥3 contributors report."
-                ReportSubmitResult.RateLimited ->
-                    "Rate limit reached. Please wait before submitting another reading."
-                ReportSubmitResult.Unconfigured ->
-                    "Community backend is not configured in this beta build."
-                is ReportSubmitResult.Rejected ->
-                    result.reason
-                is ReportSubmitResult.NetworkError ->
-                    result.message
-            }
-            _uiState.update {
-                it.copy(isSubmitting = false, lastCoarseCell = cell, statusBannerMessage = message)
-            }
-            if (result is ReportSubmitResult.Accepted) {
-                loadCells(forceRefresh = true)
-            }
-        }
-    }
-
-    private fun loadCells(forceRefresh: Boolean) {
-        fetchJob?.cancel()
-        fetchJob = viewModelScope.launch {
-            val window = _uiState.value.selectedWindow
-            val bounds = currentBounds
+    private fun loadCountryIndex(forceRefresh: Boolean) {
+        indexJob?.cancel()
+        indexJob = viewModelScope.launch {
+            val country = _uiState.value.selectedCountry
             val offline = !networkChecker()
+            _uiState.update { it.copy(isOffline = offline, isLoadingIndex = it.countryIndex == null, errorMessage = null) }
 
-            if (!repository.isConfigured) {
-                _uiState.update {
-                    it.copy(
-                        isBackendConfigured = false,
-                        isOffline = offline,
-                        isLoading = false,
-                        isRefreshing = false,
-                        cells = emptyList(),
-                        markers = emptyList(),
-                        errorMessage = null
+            when (val result = noiseRepository.loadCountryIndex(country, forceRefresh)) {
+                is NoisePlanetLoadResult.Success -> {
+                    val idx = result.data
+                    val matches = NoisePlanetRepository.matchEntries(
+                        idx.entries,
+                        _uiState.value.searchQuery,
+                        _uiState.value.datasetKind,
+                        maxResults = 40
                     )
-                }
-                return@launch
-            }
-
-            if (offline) {
-                val cached = repository.readCachedCells(window)
-                _uiState.update {
-                    it.copy(
-                        isOffline = true,
-                        isLoading = false,
-                        isRefreshing = false,
-                        cells = cached,
-                        markers = MapClusterer.cluster(cached, it.currentZoom),
-                        isFromCache = cached.isNotEmpty(),
-                        errorMessage = if (cached.isEmpty()) "Offline — connect to the internet to load community readings." else null
-                    )
-                }
-                return@launch
-            }
-
-            _uiState.update {
-                it.copy(
-                    isOffline = false,
-                    isLoading = it.cells.isEmpty(),
-                    isRefreshing = it.cells.isNotEmpty(),
-                    errorMessage = null
-                )
-            }
-
-            when (val result = repository.fetchNoiseCells(window, bounds, forceRefresh)) {
-                is WorldNoiseResult.Success -> {
                     _uiState.update {
                         it.copy(
-                            isBackendConfigured = true,
-                            isLoading = false,
-                            isRefreshing = false,
+                            countryIndex = idx,
+                            datasetDateLabel = result.datasetDate,
+                            matchedRegionEntries = matches,
+                            isLoadingIndex = false,
                             isFromCache = result.fromCache,
-                            cells = result.cells,
-                            markers = MapClusterer.cluster(result.cells, it.currentZoom),
-                            lastUpdatedMs = result.fetchedAtMs,
+                            isOfflineFallback = result.isOfflineFallback,
+                            isOffline = offline || result.isOfflineFallback,
                             errorMessage = null
                         )
                     }
+                    // Auto-select a lightweight starter region for India if none selected yet
+                    if (_uiState.value.selectedRegionEntry == null && country == ThirdPartyNoiseRepository.DEFAULT_COUNTRY) {
+                        val starter = NoisePlanetRepository.matchEntries(
+                            idx.entries,
+                            "Kolkata",
+                            NoiseDatasetKind.AREA_HEXAGON,
+                            maxResults = 1
+                        ).firstOrNull() ?: idx.areaEntries.minByOrNull { it.compressedSize }
+                        if (starter != null) {
+                            loadRegion(idx, starter, forceRefresh = false, flyToBounds = false)
+                        }
+                    }
                 }
-                WorldNoiseResult.Unconfigured -> {
+                is NoisePlanetLoadResult.Empty -> {
                     _uiState.update {
                         it.copy(
-                            isBackendConfigured = false,
-                            isLoading = false,
-                            isRefreshing = false,
-                            cells = emptyList(),
-                            markers = emptyList(),
-                            errorMessage = null
+                            isLoadingIndex = false,
+                            errorMessage = result.message,
+                            datasetDateLabel = result.datasetDate.orEmpty()
                         )
                     }
                 }
-                is WorldNoiseResult.Error -> {
+                is NoisePlanetLoadResult.Offline -> {
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
-                            isRefreshing = false,
-                            cells = if (result.cachedCells.isNotEmpty()) result.cachedCells else it.cells,
-                            markers = MapClusterer.cluster(
-                                if (result.cachedCells.isNotEmpty()) result.cachedCells else it.cells,
-                                it.currentZoom
-                            ),
-                            isFromCache = result.cachedCells.isNotEmpty(),
+                            isLoadingIndex = false,
+                            isOffline = true,
+                            errorMessage = result.message
+                        )
+                    }
+                }
+                is NoisePlanetLoadResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingIndex = false,
                             errorMessage = result.message
                         )
                     }
                 }
             }
+        }
+    }
+
+    private fun loadRegion(
+        index: NoisePlanetCountryIndex,
+        entry: NoisePlanetZipEntry,
+        forceRefresh: Boolean,
+        flyToBounds: Boolean
+    ) {
+        regionJob?.cancel()
+        regionJob = viewModelScope.launch {
+            val offline = !networkChecker()
+            _uiState.update {
+                it.copy(
+                    selectedRegionEntry = entry,
+                    selectedFeature = null,
+                    activeReport = null,
+                    allRegionFeatures = emptyList(),
+                    visibleFeatures = emptyList(),
+                    isLoadingRegion = true,
+                    isOffline = offline,
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
+            when (val result = noiseRepository.loadRegionFeatures(index, entry, bounds = null, forceRefresh = forceRefresh)) {
+                is NoisePlanetLoadResult.Success -> {
+                    val features = result.data
+                    val filtered = applyFilters(features, _uiState.value.historyFilter, bounds = null)
+                    val report = NoisePlanetAggregator.buildReport(
+                        title = entry.regionDisplayName,
+                        country = entry.country,
+                        regionName = entry.regionDisplayName,
+                        features = filtered,
+                        datasetUpdateDate = result.datasetDate,
+                        isFromCache = result.fromCache
+                    )
+                    _uiState.update {
+                        it.copy(
+                            allRegionFeatures = features,
+                            visibleFeatures = filtered,
+                            activeReport = report,
+                            isLoadingRegion = false,
+                            isFromCache = result.fromCache,
+                            isOfflineFallback = result.isOfflineFallback,
+                            isOffline = offline || result.isOfflineFallback,
+                            datasetDateLabel = result.datasetDate,
+                            errorMessage = null,
+                            statusMessage = if (filtered.isEmpty()) {
+                                "No third-party noise measurements available for this area."
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                    if (flyToBounds && features.isNotEmpty()) {
+                        val avgLat = features.map { it.centerLat }.average()
+                        val avgLon = features.map { it.centerLon }.average()
+                        emitCameraCommand(avgLat, avgLon, if (entry.kind == NoiseDatasetKind.AREA_HEXAGON) 13.0 else 11.0)
+                    }
+                }
+                is NoisePlanetLoadResult.Empty -> {
+                    _uiState.update {
+                        it.copy(
+                            allRegionFeatures = emptyList(),
+                            visibleFeatures = emptyList(),
+                            activeReport = null,
+                            isLoadingRegion = false,
+                            statusMessage = "No third-party noise measurements available for this area."
+                        )
+                    }
+                }
+                is NoisePlanetLoadResult.Offline -> {
+                    _uiState.update {
+                        it.copy(
+                            allRegionFeatures = emptyList(),
+                            visibleFeatures = emptyList(),
+                            activeReport = null,
+                            isLoadingRegion = false,
+                            isOffline = true,
+                            errorMessage = result.message
+                        )
+                    }
+                }
+                is NoisePlanetLoadResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            allRegionFeatures = emptyList(),
+                            visibleFeatures = emptyList(),
+                            activeReport = null,
+                            isLoadingRegion = false,
+                            errorMessage = result.message
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun applyFilters(
+        all: List<NoisePlanetFeature>,
+        filter: NoiseHistoryFilter,
+        bounds: GeoBounds?
+    ): List<NoisePlanetFeature> {
+        val minYear = filter.minYearInclusive
+        return all.filter { feat ->
+            val yearOk = minYear == null || (feat.latestYear != null && feat.latestYear!! >= minYear)
+            val boundsOk = bounds == null || bounds.contains(feat.centerLat, feat.centerLon)
+            yearOk && boundsOk
         }
     }
 
@@ -490,16 +714,23 @@ class WorldMapViewModel internal constructor(
     }
 
     companion object {
-        val WORLD_BOUNDS = GeoBounds(minLat = -85.0, minLon = -180.0, maxLat = 85.0, maxLon = 180.0)
-        private const val VIEWPORT_DEBOUNCE_MS = 350L
+        val INDIA_BOUNDS = GeoBounds(minLat = 6.0, minLon = 67.0, maxLat = 37.5, maxLon = 98.0)
+
+        val INDIA_QUICK_REGIONS = listOf(
+            "Kolkata",
+            "Mumbai City",
+            "Bangalore",
+            "Delhi",
+            "Chennai",
+            "Hyderabad",
+            "Pune"
+        )
 
         fun isNetworkAvailable(context: Context): Boolean {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return false
             val network = cm.activeNetwork ?: return false
             val caps = cm.getNetworkCapabilities(network) ?: return false
-            // Do not strictly require NET_CAPABILITY_VALIDATED: restricted Wi-Fi and emulators
-            // often keep VALIDATED false even when HTTPS requests succeed.
             return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         }
     }
