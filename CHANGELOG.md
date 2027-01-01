@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.2] - 2027-01-01 - FULL WORLDWIDE 7-CONTINENT NOISE HEATMAP & STABILITY FIXES (Build 54)
+
+### Added
+- **Full Worldwide 7-Continent Overview:** World Noise Map now opens directly on a global portrait overview (`North America`, `South America`, `Europe`, `Asia`, `Africa`, `Oceania`, and `Antarctica`), sampling 3,083 genuine Noise-Planet GeoJSON features (~245 KB compressed via HTTP Range).
+- **Live 226-Country Directory & Search:** Added searchable Country Picker fetching and caching the full Noise-Planet dump index (`data.noise-planet.org/dump/`) with path-traversal filtering, offline fallback to 39 curated archives, a **World (7 continents)** chip, and global quick-jump region chips.
+
+### Fixed
+- **MapLibre Heatmap Color Expression:** Replaced integer color arguments with `Expression.rgba(...)` in `heatmapColor`, eliminating `E Mbgl` JNI errors on Android 17.
+- **World Overview Report Accuracy:** Fixed RFC 1123 archive date comparison (preventing `2023` from sorting newer than `2025`), prevented antimeridian bounds clipping at world zoom, tuned low-zoom heatmap intensity/radius across `z0..z17`, shortened header/report labels to avoid truncation, and hid right-edge floating controls while Country Picker or Search is open.
+- **Meter Timing Accuracy:** Preserved sub-second session duration across Pause/Resume (`accumulatedDurationMs`) and reset graph/history sampling timers cleanly in `resetStatistics()`.
+
 ## [1.5.1] - 2026-12-31 - GLOBAL NOISE HEATMAP, NEWS REFRESH AUDIT & MATERIAL 3 EXPRESSIVE WEB (Build 53)
 
 ### Added

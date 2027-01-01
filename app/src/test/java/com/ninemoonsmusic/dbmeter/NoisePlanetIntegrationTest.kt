@@ -299,6 +299,7 @@ class NoisePlanetIntegrationTest {
         assertNotNull(com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.findByName("Brazil"))
         assertNotNull(com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.findByName("Australia"))
         assertNotNull(com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.findByName("South Africa"))
+        assertNotNull(com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.findByName("Antarctica"))
         assertEquals(
             com.ninemoonsmusic.dbmeter.domain.map.NoiseScalePalette.BANDS.first().hex,
             com.ninemoonsmusic.dbmeter.domain.map.NoiseScalePalette.hexForDb(35.0)
@@ -310,6 +311,49 @@ class NoisePlanetIntegrationTest {
         val report = NoisePlanetAggregator.buildReport("Test", "India", "Test", emptyList(), "2025-07-14", false)
         assertNull(report.ldenDb)
         assertNull(report.lnightDb)
+    }
+
+    @Test
+    fun worldOverviewSeeds_coverAllSevenContinents() {
+        val expectedContinents = setOf(
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseContinent.NORTH_AMERICA,
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseContinent.SOUTH_AMERICA,
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseContinent.EUROPE,
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseContinent.ASIA,
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseContinent.AFRICA,
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseContinent.OCEANIA,
+            com.ninemoonsmusic.dbmeter.domain.map.NoiseContinent.ANTARCTICA
+        )
+        val seeds = com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.WORLD_OVERVIEW_SEEDS
+        assertEquals(expectedContinents, seeds.map { it.continent }.toSet())
+        assertEquals(7, seeds.size)
+        seeds.forEach { seed ->
+            assertTrue("Seed country must be in catalog: ${seed.country}", com.ninemoonsmusic.dbmeter.domain.map.NoiseCountryCatalog.findByName(seed.country) != null)
+            assertTrue("Seed preferred entry must end with .areas.geojson", seed.preferredEntryName.endsWith(".areas.geojson"))
+        }
+    }
+
+    @Test
+    fun parseDirectoryHtml_extractsSafeDecodedCountriesAndRejectsTraversal() {
+        val html = """
+            <html><body>
+            <a href="../evil.zip">evil</a>
+            <a href="sub/dir.zip">nested</a>
+            <a href="dir\backslash.zip">win</a>
+            <a href="readme.txt">readme</a>
+            <a href="dump.zip">dump</a>
+            <a href="India.zip">India.zip</a>
+            <a href="United%20States.zip">United States.zip</a>
+            <a href="C%C3%B4te%20d%27Ivoire.zip">Cote d'Ivoire.zip</a>
+            <a href="Antarctica.zip">Antarctica.zip</a>
+            <a href="India.zip">India duplicate</a>
+            </body></html>
+        """.trimIndent()
+        val parsed = NoisePlanetRepository.parseDirectoryHtml(html)
+        assertEquals(
+            listOf("Antarctica", "Côte d'Ivoire", "India", "United States"),
+            parsed
+        )
     }
 
     private fun buildInMemoryZip(files: Map<String, String>): ByteArray {

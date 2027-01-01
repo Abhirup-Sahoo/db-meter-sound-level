@@ -28,6 +28,10 @@ import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetLoadResult
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetReport
 import com.ninemoonsmusic.dbmeter.domain.map.NoisePlanetZipEntry
 import com.ninemoonsmusic.dbmeter.domain.map.NoiseVisualizationMode
+import com.ninemoonsmusic.dbmeter.domain.map.WorldOverviewSeed
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,9 +77,12 @@ private class DataStoreMapLocationPreferenceStore(
 }
 
 data class WorldMapUiState(
-    val selectedCountry: String = ThirdPartyNoiseRepository.DEFAULT_COUNTRY,
-    val selectedContinent: NoiseContinent = NoiseContinent.ASIA,
+    val selectedCountry: String = ThirdPartyNoiseRepository.WORLD_KEY,
+    val selectedContinent: NoiseContinent = NoiseContinent.WORLD,
+    val isWorldOverview: Boolean = true,
     val availableCountries: List<String> = NoisePlanetRepository.SUPPORTED_COUNTRIES,
+    val countryFilterQuery: String = "",
+    val overviewContinentsLoaded: Int = 0,
     val countryIndex: NoisePlanetCountryIndex? = null,
     val selectedRegionEntry: NoisePlanetZipEntry? = null,
     val datasetKind: NoiseDatasetKind = NoiseDatasetKind.AREA_HEXAGON,
@@ -85,7 +92,7 @@ data class WorldMapUiState(
     val visibleFeatures: List<NoisePlanetFeature> = emptyList(),
     val selectedFeature: NoisePlanetFeature? = null,
     val activeReport: NoisePlanetReport? = null,
-    val currentZoom: Double = 4.6,
+    val currentZoom: Double = 0.45,
     val isLoadingIndex: Boolean = false,
     val isLoadingRegion: Boolean = false,
     val isOffline: Boolean = false,
@@ -149,9 +156,10 @@ class WorldMapViewModel internal constructor(
     val uiState: StateFlow<WorldMapUiState> = _uiState.asStateFlow()
 
     private var allCities: List<CityEntry> = emptyList()
-    private var currentBounds: GeoBounds = INDIA_BOUNDS
+    private var currentBounds: GeoBounds = WORLD_BOUNDS
     private var indexJob: Job? = null
     private var regionJob: Job? = null
+    private var overviewJob: Job? = null
     private var locateJob: Job? = null
     private var cameraNonce: Long = 0L
     private var initialized = false
@@ -175,23 +183,139 @@ class WorldMapViewModel internal constructor(
         viewModelScope.launch {
             allCities = cityLoader()
         }
-        val cachedIdx = noiseRepository.readCachedCountryIndex(_uiState.value.selectedCountry)
-        if (cachedIdx != null && cachedIdx.entries.isNotEmpty()) {
+        viewModelScope.launch {
+            val allCountries = noiseRepository.loadAvailableCountries(forceRefresh = false)
+            if (allCountries.isNotEmpty()) {
+                _uiState.update { it.copy(availableCountries = allCountries) }
+            }
+        }
+        loadWorldOverview(forceRefresh = false)
+    }
+
+    fun loadWorldOverview(forceRefresh: Boolean = false) {
+        regionJob?.cancel()
+        indexJob?.cancel()
+        overviewJob?.cancel()
+        overviewJob = viewModelScope.launch {
+            val offline = !networkChecker()
+            currentBounds = WORLD_BOUNDS
             _uiState.update {
                 it.copy(
-                    countryIndex = cachedIdx,
-                    datasetDateLabel = cachedIdx.datasetDateLabel,
-                    matchedRegionEntries = NoisePlanetRepository.matchEntries(
-                        cachedIdx.entries,
-                        "",
-                        preferredKind = it.datasetKind,
-                        maxResults = 40
-                    ),
-                    isFromCache = true
+                    isWorldOverview = true,
+                    selectedCountry = ThirdPartyNoiseRepository.WORLD_KEY,
+                    selectedContinent = NoiseContinent.WORLD,
+                    selectedRegionEntry = null,
+                    countryIndex = null,
+                    selectedFeature = null,
+                    showCountryPicker = false,
+                    isLoadingRegion = true,
+                    isOffline = offline,
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
+            emitCameraCommand(
+                NoiseContinent.WORLD.centerLat,
+                NoiseContinent.WORLD.centerLon,
+                NoiseContinent.WORLD.defaultZoom
+            )
+
+            val loadedContinents = mutableSetOf<NoiseContinent>()
+            val combined = mutableListOf<NoisePlanetFeature>()
+            var anyFromCache = false
+            var anyOfflineFallback = false
+            var latestDate = ""
+            var latestDateMs = Long.MIN_VALUE
+
+            val seedResults = coroutineScope {
+                NoiseCountryCatalog.WORLD_OVERVIEW_SEEDS.map { seed ->
+                    async { loadSeedFeatures(seed, forceRefresh) }
+                }.awaitAll()
+            }
+
+            for ((seed, features, dateLabel, fromCache, isFallback) in seedResults) {
+                if (features.isNotEmpty()) {
+                    loadedContinents += seed.continent
+                    combined += features
+                    if (fromCache) anyFromCache = true
+                    if (isFallback) anyOfflineFallback = true
+                    val parsedMs = parseHttpDateMs(dateLabel)
+                    if (dateLabel.isNotBlank() && parsedMs >= latestDateMs) {
+                        latestDateMs = parsedMs
+                        latestDate = dateLabel
+                    }
+                }
+            }
+
+            val filtered = applyFilters(combined, _uiState.value.historyFilter, bounds = null)
+            val report = NoisePlanetAggregator.buildReport(
+                title = "Global Overview",
+                country = "Worldwide",
+                regionName = "${loadedContinents.size} of 7 continents sampled",
+                features = filtered,
+                datasetUpdateDate = latestDate.ifBlank { "Archive dates vary by country" },
+                isFromCache = anyFromCache
+            ).copy(
+                coverageLabel = "7-continent real Noise-Planet sample (zoom or pick any of ${_uiState.value.availableCountries.size} country archives for detail)"
+            )
+
+            _uiState.update {
+                it.copy(
+                    allRegionFeatures = combined,
+                    visibleFeatures = filtered,
+                    overviewContinentsLoaded = loadedContinents.size,
+                    activeReport = report,
+                    datasetDateLabel = latestDate,
+                    isLoadingRegion = false,
+                    isFromCache = anyFromCache,
+                    isOfflineFallback = anyOfflineFallback,
+                    isOffline = offline || anyOfflineFallback,
+                    statusMessage = if (combined.isEmpty()) {
+                        "No cached worldwide noise data available while offline. Reconnect and refresh."
+                    } else {
+                        null
+                    }
                 )
             }
         }
-        loadCountryIndex(forceRefresh = false)
+    }
+
+    private data class SeedLoadTuple(
+        val seed: WorldOverviewSeed,
+        val features: List<NoisePlanetFeature>,
+        val dateLabel: String,
+        val fromCache: Boolean,
+        val isOfflineFallback: Boolean
+    )
+
+    private suspend fun loadSeedFeatures(seed: WorldOverviewSeed, forceRefresh: Boolean): SeedLoadTuple {
+        val idxResult = noiseRepository.loadCountryIndex(seed.country, forceRefresh)
+        val idx = (idxResult as? NoisePlanetLoadResult.Success)?.data
+            ?: noiseRepository.readCachedCountryIndex(seed.country)
+            ?: return SeedLoadTuple(seed, emptyList(), "", false, true)
+        val entry = idx.entries.firstOrNull { it.fileName == seed.preferredEntryName }
+            ?: idx.areaEntries.filter { it.compressedSize in 2_000..150_000 }.minByOrNull { it.compressedSize }
+            ?: idx.areaEntries.firstOrNull()
+            ?: return SeedLoadTuple(seed, emptyList(), idx.datasetDateLabel, false, false)
+
+        return when (val r = noiseRepository.loadRegionFeatures(idx, entry, bounds = null, forceRefresh = forceRefresh)) {
+            is NoisePlanetLoadResult.Success -> SeedLoadTuple(seed, r.data, r.datasetDate, r.fromCache, r.isOfflineFallback)
+            else -> SeedLoadTuple(seed, emptyList(), idx.datasetDateLabel, false, false)
+        }
+    }
+
+    fun updateCountryFilterQuery(query: String) {
+        _uiState.update { it.copy(countryFilterQuery = query) }
+    }
+
+    fun focusOverviewSeed(seed: WorldOverviewSeed) {
+        _uiState.update {
+            it.copy(
+                selectedContinent = seed.continent,
+                showCountryPicker = false
+            )
+        }
+        emitCameraCommand(seed.focusLat, seed.focusLon, seed.focusZoom)
     }
 
     fun refreshPermissionFlag() {
@@ -199,15 +323,21 @@ class WorldMapViewModel internal constructor(
     }
 
     fun selectCountry(country: String) {
+        if (country.equals(ThirdPartyNoiseRepository.WORLD_KEY, ignoreCase = true)) {
+            loadWorldOverview(forceRefresh = false)
+            return
+        }
         val info = NoiseCountryCatalog.findByName(country)
-        if (country == _uiState.value.selectedCountry && _uiState.value.countryIndex != null) {
+        if (country == _uiState.value.selectedCountry && !_uiState.value.isWorldOverview && _uiState.value.countryIndex != null) {
             _uiState.update { it.copy(showCountryPicker = false) }
             if (info != null) emitCameraCommand(info.centerLat, info.centerLon, info.defaultZoom)
             return
         }
+        overviewJob?.cancel()
         regionJob?.cancel()
         _uiState.update {
             it.copy(
+                isWorldOverview = false,
                 selectedCountry = country,
                 selectedContinent = info?.continent ?: it.selectedContinent,
                 countryIndex = null,
@@ -285,16 +415,32 @@ class WorldMapViewModel internal constructor(
     fun selectHistoryFilter(filter: NoiseHistoryFilter) {
         if (_uiState.value.historyFilter == filter) return
         _uiState.update { state ->
-            val filtered = applyFilters(state.allRegionFeatures, filter, currentBounds)
-            val report = state.selectedRegionEntry?.let { entry ->
-                NoisePlanetAggregator.buildReport(
-                    title = entry.regionDisplayName,
-                    country = entry.country,
-                    regionName = entry.regionDisplayName,
+            val filtered = applyFilters(
+                all = state.allRegionFeatures,
+                filter = filter,
+                bounds = if (state.isWorldOverview) null else currentBounds
+            )
+            val report = when {
+                state.isWorldOverview -> NoisePlanetAggregator.buildReport(
+                    title = "Global Overview",
+                    country = "Worldwide",
+                    regionName = "${state.overviewContinentsLoaded} of 7 continents sampled",
                     features = filtered,
-                    datasetUpdateDate = state.datasetDateLabel.ifBlank { entry.entryDate },
+                    datasetUpdateDate = state.datasetDateLabel.ifBlank { "Archive dates vary by country" },
                     isFromCache = state.isFromCache
+                ).copy(
+                    coverageLabel = "7-continent real Noise-Planet sample (zoom or pick any of ${state.availableCountries.size} country archives for detail)"
                 )
+                else -> state.selectedRegionEntry?.let { entry ->
+                    NoisePlanetAggregator.buildReport(
+                        title = entry.regionDisplayName,
+                        country = entry.country,
+                        regionName = entry.regionDisplayName,
+                        features = filtered,
+                        datasetUpdateDate = state.datasetDateLabel.ifBlank { entry.entryDate },
+                        isFromCache = state.isFromCache
+                    )
+                }
             }
             state.copy(
                 historyFilter = filter,
@@ -343,7 +489,11 @@ class WorldMapViewModel internal constructor(
     fun onViewportChanged(bounds: GeoBounds, zoom: Double) {
         currentBounds = bounds
         _uiState.update { state ->
-            val filtered = applyFilters(state.allRegionFeatures, state.historyFilter, bounds)
+            val filtered = applyFilters(
+                all = state.allRegionFeatures,
+                filter = state.historyFilter,
+                bounds = if (state.isWorldOverview) null else bounds
+            )
             state.copy(
                 currentZoom = zoom,
                 visibleFeatures = filtered
@@ -471,11 +621,23 @@ class WorldMapViewModel internal constructor(
     }
 
     fun resetCameraToCountry() {
+        if (_uiState.value.isWorldOverview) {
+            emitCameraCommand(
+                NoiseContinent.WORLD.centerLat,
+                NoiseContinent.WORLD.centerLon,
+                NoiseContinent.WORLD.defaultZoom
+            )
+            return
+        }
         val info = NoiseCountryCatalog.findByName(_uiState.value.selectedCountry)
         if (info != null) {
             emitCameraCommand(info.centerLat, info.centerLon, info.defaultZoom)
         } else {
-            emitCameraCommand(20.0, 0.0, 1.8)
+            emitCameraCommand(
+                NoiseContinent.WORLD.centerLat,
+                NoiseContinent.WORLD.centerLon,
+                NoiseContinent.WORLD.defaultZoom
+            )
         }
     }
 
@@ -488,10 +650,10 @@ class WorldMapViewModel internal constructor(
         val state = _uiState.value
         val index = state.countryIndex
         val entry = state.selectedRegionEntry
-        if (index != null && entry != null) {
-            loadRegion(index, entry, forceRefresh = true, flyToBounds = false)
-        } else {
-            loadCountryIndex(forceRefresh = true)
+        when {
+            state.isWorldOverview -> loadWorldOverview(forceRefresh = true)
+            index != null && entry != null -> loadRegion(index, entry, forceRefresh = true, flyToBounds = false)
+            else -> loadCountryIndex(forceRefresh = true)
         }
     }
 
@@ -759,6 +921,7 @@ class WorldMapViewModel internal constructor(
     }
 
     companion object {
+        val WORLD_BOUNDS = GeoBounds(minLat = -85.0, minLon = -180.0, maxLat = 85.0, maxLon = 180.0)
         val INDIA_BOUNDS = GeoBounds(minLat = 6.0, minLon = 67.0, maxLat = 37.5, maxLon = 98.0)
 
         val INDIA_QUICK_REGIONS = listOf(
@@ -770,6 +933,14 @@ class WorldMapViewModel internal constructor(
             "Hyderabad",
             "Pune"
         )
+
+        private fun parseHttpDateMs(raw: String): Long {
+            if (raw.isBlank()) return Long.MIN_VALUE
+            return runCatching {
+                java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", java.util.Locale.US)
+                    .parse(raw.trim())?.time ?: Long.MIN_VALUE
+            }.getOrDefault(Long.MIN_VALUE)
+        }
 
         fun isNetworkAvailable(context: Context): Boolean {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager

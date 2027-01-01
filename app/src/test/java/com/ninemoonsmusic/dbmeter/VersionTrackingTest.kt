@@ -7,11 +7,11 @@ import org.junit.Test
 class VersionTrackingTest {
 
     @Test
-    fun testCurrentChangelog_matchesTargetVersion151Release() {
+    fun testCurrentChangelog_matchesTargetVersion152Build54() {
         val changelog = ChangelogProvider.CURRENT_VERSION_CHANGELOG
 
-        assertEquals("1.5.1", changelog.versionName)
-        assertEquals(53, changelog.versionCode)
+        assertEquals("1.5.2", changelog.versionName)
+        assertEquals(54, changelog.versionCode)
         assertEquals("Release", changelog.releaseChannel)
         assertTrue(changelog.releaseDate.isNotBlank())
 
@@ -26,17 +26,17 @@ class VersionTrackingTest {
     }
 
     @Test
-    fun testVersionUpgradeDetection_previousToV151Build53Simulation() {
+    fun testVersionUpgradeDetection_previousToV152Build54Simulation() {
         val releaseBuild52 = 52
-        val betaBuild51 = 51
         val releaseBuild53 = 53
+        val releaseBuild54 = 54
 
         fun shouldShowWhatsNew(currentCode: Int, lastAckCode: Int): Boolean {
             return lastAckCode < currentCode
         }
 
-        assertTrue(shouldShowWhatsNew(releaseBuild53, releaseBuild52))
-        assertTrue(shouldShowWhatsNew(releaseBuild53, betaBuild51))
-        assertFalse(shouldShowWhatsNew(releaseBuild53, releaseBuild53))
+        assertTrue(shouldShowWhatsNew(releaseBuild54, releaseBuild53))
+        assertTrue(shouldShowWhatsNew(releaseBuild54, releaseBuild52))
+        assertFalse(shouldShowWhatsNew(releaseBuild54, releaseBuild54))
     }
 }

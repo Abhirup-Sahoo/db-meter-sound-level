@@ -52,14 +52,30 @@ enum class NoiseContinent(
     val centerLon: Double,
     val defaultZoom: Double
 ) {
-    WORLD("World", 18.0, 12.0, 1.45),
-    ASIA("Asia", 24.0, 88.0, 3.1),
-    EUROPE("Europe", 50.0, 10.0, 3.6),
+    WORLD("World", 12.0, 10.0, 0.45),
     NORTH_AMERICA("N. America", 40.0, -98.0, 2.7),
     SOUTH_AMERICA("S. America", -18.0, -60.0, 2.7),
+    EUROPE("Europe", 50.0, 10.0, 3.6),
+    ASIA("Asia", 24.0, 88.0, 3.1),
     AFRICA("Africa", 4.0, 20.0, 2.7),
-    OCEANIA("Oceania", -28.0, 140.0, 3.1)
+    OCEANIA("Oceania", -28.0, 140.0, 3.1),
+    ANTARCTICA("Antarctica", -74.5, 22.0, 2.4)
 }
+
+/**
+ * Verified compact real-world starter district for each of the 7 continents on
+ * `https://data.noise-planet.org/dump/`. Loaded via HTTP Range requests (~245 KB total)
+ * so World Overview immediately renders genuine measurements worldwide with zero fabrication.
+ */
+data class WorldOverviewSeed(
+    val continent: NoiseContinent,
+    val country: String,
+    val preferredEntryName: String,
+    val shortLabel: String,
+    val focusLat: Double,
+    val focusLon: Double,
+    val focusZoom: Double
+)
 
 /**
  * Verified live country archives available on `https://data.noise-planet.org/dump/`.
@@ -117,7 +133,22 @@ object NoiseCountryCatalog {
         NoiseCountryInfo("Kenya", NoiseContinent.AFRICA, -0.2, 37.9, 5.4),
         // Oceania (verified HTTP 200 on 2026-12-31)
         NoiseCountryInfo("Australia", NoiseContinent.OCEANIA, -25.3, 133.8, 3.7),
-        NoiseCountryInfo("New Zealand", NoiseContinent.OCEANIA, -41.3, 172.8, 5.0)
+        NoiseCountryInfo("New Zealand", NoiseContinent.OCEANIA, -41.3, 172.8, 5.0),
+        // Antarctica (verified HTTP 200 on 2027-01-01 — 2 real NoiseCapture features)
+        NoiseCountryInfo("Antarctica", NoiseContinent.ANTARCTICA, -74.5, 22.0, 2.8)
+    )
+
+    /**
+     * Live-verified starter seeds covering ALL 7 continents (~245 KB total compressed via HTTP Range).
+     */
+    val WORLD_OVERVIEW_SEEDS: List<WorldOverviewSeed> = listOf(
+        WorldOverviewSeed(NoiseContinent.NORTH_AMERICA, "United States", "United States_Florida_Bay.areas.geojson", "USA", 30.35, -85.89, 10.5),
+        WorldOverviewSeed(NoiseContinent.SOUTH_AMERICA, "Brazil", "Brazil_Maranhão_São Luis.areas.geojson", "Brazil", -2.51, -44.31, 11.0),
+        WorldOverviewSeed(NoiseContinent.EUROPE, "France", "France_Basse-Normandie_Orne.areas.geojson", "France", 48.79, -0.57, 10.0),
+        WorldOverviewSeed(NoiseContinent.ASIA, "India", "India_Tamil Nadu_Vellore.areas.geojson", "India", 12.89, 78.90, 10.5),
+        WorldOverviewSeed(NoiseContinent.AFRICA, "South Africa", "South Africa_Western Cape_City of Cape Town.areas.geojson", "S. Africa", -33.92, 18.38, 10.5),
+        WorldOverviewSeed(NoiseContinent.OCEANIA, "Australia", "Australia_Victoria_Stonnington - Malvern.areas.geojson", "Australia", -37.84, 145.03, 12.0),
+        WorldOverviewSeed(NoiseContinent.ANTARCTICA, "Antarctica", "Antarctica_ _ .areas.geojson", "Antarctica", -74.48, 26.13, 6.0)
     )
 
     fun findByName(name: String): NoiseCountryInfo? =

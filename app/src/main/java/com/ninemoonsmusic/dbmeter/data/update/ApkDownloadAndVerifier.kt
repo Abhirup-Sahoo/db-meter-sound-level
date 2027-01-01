@@ -214,7 +214,7 @@ object PackageMetadataReader {
             )
         }
         return InstalledPackageMetadata(
-            packageName = info.packageName ?: pkgName,
+            packageName = info.packageName,
             versionName = verName,
             versionCode = verCode,
             certSha256Digests = certs

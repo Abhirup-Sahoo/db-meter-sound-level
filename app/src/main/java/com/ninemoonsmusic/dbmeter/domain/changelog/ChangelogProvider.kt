@@ -22,28 +22,28 @@ object ChangelogProvider {
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE,
             releaseChannel = UpdateChannel.fromApiName(BuildConfig.RELEASE_CHANNEL).apiName,
-            releaseDate = "December 31, 2026",
+            releaseDate = "January 1, 2027",
             categories = listOf(
                 ChangelogCategory(
                     title = "NEW",
                     items = listOf(
-                        "Data-driven World Noise Map HeatmapLayer weighted strictly by measured Noise-Planet LAeq dB(A) values (Blue → Cyan/Green → Yellow → Orange → Red → Purple), keeping unmeasured areas clear",
-                        "Global Continent & Country Picker covering 38 live-verified Noise-Planet archives (ODbL 1.0 / DbCL 1.0) across Asia, Europe, North America, South America, Africa, and Oceania",
-                        "Heatmap / Hexagons / Points view mode switcher, dynamic 6-band dB(A) legend, Recenter button when Location is ON, and Refresh action inside the Noise Report panel"
+                        "Full 7-continent World Noise Map overview (North America, South America, Europe, Asia, Africa, Oceania, and Antarctica) powered by 3,083 real Noise-Planet GeoJSON features via HTTP Range",
+                        "Searchable global archive picker indexing 226 live Noise-Planet country directories (ODbL 1.0 / DbCL 1.0) with offline fallback and global quick-jump chips",
+                        "Heatmap / Hexagons / Points view modes, dynamic 6-band dB(A) legend, and honest historical date reporting (never labelled Live)"
                     )
                 ),
                 ChangelogCategory(
                     title = "SECURITY",
                     items = listOf(
-                        "ZIP Range path-traversal & zip-bomb guards, CSV formula-injection neutralization, XML secure processing, and SSRF guards for news images",
-                        "Location remains OFF by default and strictly limited to ACCESS_COARSE_LOCATION (no fine or background location, zero user uploads)"
+                        "HTML directory path-traversal rejection, ZIP Range zip-bomb guards, CSV formula-injection neutralization, XML secure processing, and SSRF guards",
+                        "Location remains OFF by default and strictly limited to ACCESS_COARSE_LOCATION (zero user noise or coordinate uploads)"
                     )
                 ),
                 ChangelogCategory(
                     title = "IMPROVED",
                     items = listOf(
-                        "Removed anti-bot-blocked Nature Acoustics HTML feed from active RSS polling so all 9 active Global Sound News HTTPS sources refresh cleanly",
-                        "Added honest relative cache-age labels (e.g., cached 2h ago) to Global Sound News offline/cached banners"
+                        "Fixed MapLibre heatmapColor JNI expression using Expression.rgba(...) and tuned global zoom/intensity across zoom 0–17",
+                        "Fixed RFC 1123 archive date comparison, antimeridian viewport filtering, country-picker button overlap, header/report truncation, and Pause/Resume sub-second meter duration tracking"
                     )
                 )
             )

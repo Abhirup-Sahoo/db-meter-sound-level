@@ -60,7 +60,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     private var lastSavedFingerprint: String? = null
 
     private var sessionStartTimeMs: Long = 0L
-    private var accumulatedDurationSeconds: Long = 0L
+    private var accumulatedDurationMs: Long = 0L
     private var lastResumeTimeMs: Long = 0L
 
     private val maxGraphPoints = 120
@@ -150,7 +150,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val currentSessionDurationMs =
-            (accumulatedDurationSeconds * 1000L) + (now - lastResumeTimeMs).coerceAtLeast(0L)
+            accumulatedDurationMs + (now - lastResumeTimeMs).coerceAtLeast(0L)
 
         // ~4 Hz energy-weighted sample capture for Analytics & PDF/CSV exports
         accumulatedAnalyticsIntervalMs += packet.intervalMs
@@ -214,7 +214,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     fun pauseMeasuring() {
         if (_uiState.value.meterState != AudioMeterState.RUNNING) return
         val now = SystemClock.elapsedRealtime()
-        accumulatedDurationSeconds += (now - lastResumeTimeMs).coerceAtLeast(0L) / 1000L
+        accumulatedDurationMs += (now - lastResumeTimeMs).coerceAtLeast(0L)
         audioManager.pause()
         analyticsRepository.publishLatestSummary()
         publishWidgetSnapshot(forceImmediate = true)
@@ -225,7 +225,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         if (meterState != AudioMeterState.RUNNING && meterState != AudioMeterState.PAUSED) return
         if (meterState == AudioMeterState.RUNNING) {
             val now = SystemClock.elapsedRealtime()
-            accumulatedDurationSeconds += (now - lastResumeTimeMs).coerceAtLeast(0L) / 1000L
+            accumulatedDurationMs += (now - lastResumeTimeMs).coerceAtLeast(0L)
         }
         lastResumeTimeMs = 0L
         audioManager.stop()
@@ -240,8 +240,10 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         sumDbSession = 0.0
         countDbSession = 0L
         sessionStartTimeMs = 0L
-        accumulatedDurationSeconds = 0L
+        accumulatedDurationMs = 0L
         lastResumeTimeMs = 0L
+        lastGraphSampleTimeMs = 0L
+        lastHistory1HzSampleTimeMs = 0L
         lastAnalyticsSampleTimeMs = 0L
         accumulatedAnalyticsIntervalMs = 0L
         historyPoints.clear()

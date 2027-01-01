@@ -190,8 +190,8 @@ fun WorldMapScreen(
             .tiltGesturesEnabled(false)
             .camera(
                 CameraPosition.Builder()
-                    .target(LatLng(22.5, 79.0))
-                    .zoom(4.4)
+                    .target(LatLng(NoiseContinent.WORLD.centerLat, NoiseContinent.WORLD.centerLon))
+                    .zoom(NoiseContinent.WORLD.defaultZoom)
                     .build()
             )
         MapView(context, options).apply {
@@ -416,9 +416,12 @@ fun WorldMapScreen(
                             )
                         }
                         val sub = when {
+                            uiState.isWorldOverview && uiState.isLoadingRegion -> "Loading 7-continent overview…"
                             uiState.isLoadingIndex -> "Loading ${uiState.selectedCountry} index…"
                             uiState.isLoadingRegion -> "Loading ${uiState.selectedRegionEntry?.regionDisplayName ?: "region"}…"
+                            uiState.isOffline && uiState.isWorldOverview -> "Offline • ${uiState.overviewContinentsLoaded}/7 cached"
                             uiState.isOffline -> "Offline • Cached Noise-Planet data"
+                            uiState.isWorldOverview -> "${uiState.overviewContinentsLoaded}/7 • ${uiState.availableCountries.size} countries"
                             uiState.selectedRegionEntry != null -> "${uiState.selectedRegionEntry!!.regionDisplayName} • ${uiState.visibleFeatures.size} measured"
                             uiState.countryIndex != null -> "${uiState.selectedCountry} • ${uiState.countryIndex!!.areaEntries.size} districts indexed"
                             else -> "Noise-Planet historical data"
@@ -429,13 +432,6 @@ fun WorldMapScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    AppGlassIconButton(onClick = { viewModel.toggleCountryPicker() }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Public,
-                            contentDescription = "Choose continent or country",
-                            tint = if (uiState.showCountryPicker) ElectricCyan else MaterialTheme.colorScheme.onSurface
                         )
                     }
                     AppGlassIconButton(onClick = { viewModel.toggleSearchExpanded(!uiState.isSearchExpanded) }) {
@@ -501,7 +497,7 @@ fun WorldMapScreen(
                 }
             }
 
-            // Compact Global Continent & Country Picker (38 live-verified Noise-Planet archives)
+            // Compact Global Continent & Country Picker (all live Noise-Planet archives)
             AnimatedVisibility(visible = uiState.showCountryPicker) {
                 AppGlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -518,7 +514,7 @@ fun WorldMapScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "GLOBAL NOISE-PLANET ARCHIVES (38 COUNTRIES)",
+                                text = "GLOBAL NOISE-PLANET ARCHIVES (${uiState.availableCountries.size} COUNTRIES)",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = ElectricCyan
                             )
@@ -529,6 +525,37 @@ fun WorldMapScreen(
                                 modifier = Modifier.size(18.dp).clickable { viewModel.toggleCountryPicker(false) }
                             )
                         }
+                        OutlinedTextField(
+                            value = uiState.countryFilterQuery,
+                            onValueChange = { viewModel.updateCountryFilterQuery(it) },
+                            placeholder = { Text("Filter ${uiState.availableCountries.size} countries…") },
+                            singleLine = true,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = ElectricCyan,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            trailingIcon = {
+                                if (uiState.countryFilterQuery.isNotEmpty()) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Clear country filter",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp).clickable { viewModel.updateCountryFilterQuery("") }
+                                    )
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = ElectricCyan,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -542,24 +569,46 @@ fun WorldMapScreen(
                                 )
                             }
                         }
-                        val countries = remember(uiState.selectedContinent) {
-                            NoiseCountryCatalog.countriesIn(uiState.selectedContinent)
+                        val filteredCountries = remember(
+                            uiState.selectedContinent,
+                            uiState.countryFilterQuery,
+                            uiState.availableCountries
+                        ) {
+                            val q = uiState.countryFilterQuery.trim()
+                            val base = if (q.isNotEmpty() || uiState.selectedContinent == NoiseContinent.WORLD) {
+                                uiState.availableCountries
+                            } else {
+                                NoiseCountryCatalog.countriesIn(uiState.selectedContinent).map { it.name }
+                            }
+                            if (q.isEmpty()) base else base.filter { it.contains(q, ignoreCase = true) }
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            countries.forEach { info ->
+                            FilterChipPill(
+                                label = "World (7 continents)",
+                                active = uiState.isWorldOverview,
+                                activeColor = ElectricCyan,
+                                onClick = { viewModel.loadWorldOverview(false) }
+                            )
+                            filteredCountries.take(60).forEach { countryName ->
                                 FilterChipPill(
-                                    label = info.name,
-                                    active = uiState.selectedCountry.equals(info.name, ignoreCase = true),
+                                    label = countryName,
+                                    active = !uiState.isWorldOverview &&
+                                        uiState.selectedCountry.equals(countryName, ignoreCase = true),
                                     activeColor = SonicTeal,
-                                    onClick = { viewModel.selectCountry(info.name) }
+                                    onClick = { viewModel.selectCountry(countryName) }
                                 )
                             }
                         }
+                        val hintText = if (filteredCountries.size > 60) {
+                            "Showing first 60 of ${filteredCountries.size} matches. Type to narrow. Source: ODbL 1.0, historical data only."
+                        } else {
+                            "Source covers ${uiState.availableCountries.size} country archives (ODbL 1.0). Historical uncertified data — zero user uploads."
+                        }
                         Text(
-                            text = "Source covers 227 country archives (ODbL 1.0). Historical uncertified data — zero user uploads.",
+                            text = hintText,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -721,8 +770,32 @@ fun WorldMapScreen(
                 }
             }
 
-            // Quick Indian city dataset chips (only shown when India is active)
-            if (uiState.selectedCountry == "India") {
+            // Global 7-continent quick focus chips in World Overview; Indian city chips inside India
+            if (uiState.isWorldOverview) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChipPill(
+                        label = "World",
+                        active = uiState.selectedContinent == NoiseContinent.WORLD,
+                        activeColor = ElectricCyan,
+                        onClick = {
+                            viewModel.selectContinent(NoiseContinent.WORLD)
+                        }
+                    )
+                    NoiseCountryCatalog.WORLD_OVERVIEW_SEEDS.forEach { seed ->
+                        FilterChipPill(
+                            label = seed.shortLabel,
+                            active = uiState.selectedContinent == seed.continent,
+                            activeColor = SonicTeal,
+                            onClick = { viewModel.focusOverviewSeed(seed) }
+                        )
+                    }
+                }
+            } else if (uiState.selectedCountry == "India") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -745,13 +818,24 @@ fun WorldMapScreen(
             }
         }
 
-        // 3. Right-edge Floating Map Controls
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        // 3. Right-edge Floating Map Controls (hidden while search or country picker overlay is open)
+        if (!uiState.showCountryPicker && !uiState.isSearchExpanded) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+            AppGlassIconButton(
+                onClick = { viewModel.toggleCountryPicker() },
+                modifier = Modifier.size(46.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Public,
+                    contentDescription = "Choose continent or country",
+                    tint = if (uiState.showCountryPicker) ElectricCyan else MaterialTheme.colorScheme.onSurface
+                )
+            }
             if (uiState.locationEnabled) {
                 AppGlassIconButton(
                     onClick = { viewModel.recenterOnLocation() },
@@ -780,7 +864,7 @@ fun WorldMapScreen(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Explore,
-                    contentDescription = "Reset country view",
+                    contentDescription = "Reset world or country view",
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -793,6 +877,7 @@ fun WorldMapScreen(
                     contentDescription = "Toggle dB(A) noise intensity legend",
                     tint = if (uiState.showLegend) ElectricCyan else MaterialTheme.colorScheme.onSurface
                 )
+            }
             }
         }
 
@@ -921,7 +1006,7 @@ fun WorldMapScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Pan to a measured district or pick a city chip above. No synthetic values are shown.",
+                                text = "Pan to a measured region or open the globe picker to explore ${uiState.availableCountries.size} country archives. No synthetic values are shown.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1271,18 +1356,22 @@ private fun installNoisePlanetLayers(style: Style) {
             PropertyFactory.heatmapIntensity(
                 Expression.interpolate(
                     Expression.linear(), Expression.zoom(),
-                    Expression.stop(3, 0.55),
-                    Expression.stop(9, 0.85),
-                    Expression.stop(13, 1.15),
+                    Expression.stop(0, 0.04),
+                    Expression.stop(2, 0.07),
+                    Expression.stop(5, 0.16),
+                    Expression.stop(9, 0.50),
+                    Expression.stop(13, 0.95),
                     Expression.stop(16, 1.0)
                 )
             ),
             PropertyFactory.heatmapRadius(
                 Expression.interpolate(
                     Expression.linear(), Expression.zoom(),
-                    Expression.stop(3, 10),
-                    Expression.stop(8, 22),
-                    Expression.stop(11, 32),
+                    Expression.stop(0, 12),
+                    Expression.stop(2, 16),
+                    Expression.stop(5, 22),
+                    Expression.stop(8, 26),
+                    Expression.stop(11, 34),
                     Expression.stop(14, 42),
                     Expression.stop(17, 26)
                 )
@@ -1290,21 +1379,22 @@ private fun installNoisePlanetLayers(style: Style) {
             PropertyFactory.heatmapColor(
                 Expression.interpolate(
                     Expression.linear(), Expression.heatmapDensity(),
-                    Expression.stop(0.0,  AndroidColor.TRANSPARENT),
-                    Expression.stop(0.16, AndroidColor.parseColor("#2563EB")), // Blue
-                    Expression.stop(0.32, AndroidColor.parseColor("#14B8A6")), // Cyan/Green
-                    Expression.stop(0.48, AndroidColor.parseColor("#22C55E")), // Green
-                    Expression.stop(0.65, AndroidColor.parseColor("#EAB308")), // Yellow
-                    Expression.stop(0.82, AndroidColor.parseColor("#F97316")), // Orange
-                    Expression.stop(0.93, AndroidColor.parseColor("#DC2626")), // Red
-                    Expression.stop(1.0,  AndroidColor.parseColor("#9333EA"))  // Purple
+                    Expression.stop(0.0,  Expression.rgba(0, 0, 0, 0.0)),       // Transparent
+                    Expression.stop(0.16, Expression.rgba(37, 99, 235, 1.0)),   // Blue (#2563EB)
+                    Expression.stop(0.32, Expression.rgba(20, 184, 166, 1.0)),  // Cyan/Green (#14B8A6)
+                    Expression.stop(0.48, Expression.rgba(34, 197, 94, 1.0)),   // Green (#22C55E)
+                    Expression.stop(0.65, Expression.rgba(234, 179, 8, 1.0)),   // Yellow (#EAB308)
+                    Expression.stop(0.82, Expression.rgba(249, 115, 22, 1.0)),  // Orange (#F97316)
+                    Expression.stop(0.93, Expression.rgba(220, 38, 38, 1.0)),   // Red (#DC2626)
+                    Expression.stop(1.0,  Expression.rgba(147, 51, 234, 1.0))   // Purple (#9333EA)
                 )
             ),
             PropertyFactory.heatmapOpacity(
                 Expression.interpolate(
                     Expression.linear(), Expression.zoom(),
-                    Expression.stop(4, 0.72),
-                    Expression.stop(12.5, 0.68),
+                    Expression.stop(1, 0.85),
+                    Expression.stop(4, 0.80),
+                    Expression.stop(12.5, 0.70),
                     Expression.stop(14.5, 0.20)
                 )
             )

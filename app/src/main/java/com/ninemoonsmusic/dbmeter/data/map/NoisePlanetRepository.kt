@@ -36,10 +36,15 @@ interface ThirdPartyNoiseRepository {
         forceRefresh: Boolean = false
     ): NoisePlanetLoadResult<List<NoisePlanetFeature>>
 
+    suspend fun loadAvailableCountries(
+        forceRefresh: Boolean = false
+    ): List<String> = NoiseCountryCatalog.ALL.map { it.name }
+
     fun readCachedCountryIndex(country: String = DEFAULT_COUNTRY): NoisePlanetCountryIndex?
 
     companion object {
         const val DEFAULT_COUNTRY = "India"
+        const val WORLD_KEY = "World"
     }
 }
 
@@ -67,6 +72,53 @@ class NoisePlanetRepository(
 
     private val indexMutex = Mutex()
     private val regionMutex = Mutex()
+
+    override suspend fun loadAvailableCountries(
+        forceRefresh: Boolean
+    ): List<String> = withContext(Dispatchers.IO) {
+        val dirFile = File(cacheDir, "directory_countries.json")
+        val nowMs = System.currentTimeMillis()
+        val cached = runCatching {
+            if (!dirFile.exists() || dirFile.length() == 0L) null
+            else {
+                val obj = JSONObject(dirFile.readText(Charsets.UTF_8))
+                val updated = obj.optLong("updatedAtMs", 0L)
+                val arr = obj.optJSONArray("countries") ?: JSONArray()
+                val names = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
+                if (names.isEmpty()) null else Triple(names, updated, (nowMs - updated) < INDEX_TTL_MS)
+            }
+        }.getOrNull()
+
+        if (!forceRefresh && cached != null && cached.third) {
+            return@withContext cached.first
+        }
+
+        val fetched = runCatching {
+            val req = Request.Builder()
+                .url(baseDumpUrl.trimEnd('/') + "/")
+                .get()
+                .header("User-Agent", userAgent)
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                val html = resp.body?.string().orEmpty()
+                parseDirectoryHtml(html)
+            }
+        }.getOrNull()
+
+        if (!fetched.isNullOrEmpty()) {
+            runCatching {
+                cacheDir.mkdirs()
+                val root = JSONObject().apply {
+                    put("updatedAtMs", nowMs)
+                    put("countries", JSONArray(fetched))
+                }
+                dirFile.writeText(root.toString(), Charsets.UTF_8)
+            }
+            return@withContext fetched
+        }
+        cached?.first ?: NoiseCountryCatalog.ALL.map { it.name }
+    }
 
     override fun readCachedCountryIndex(country: String): NoisePlanetCountryIndex? {
         val file = indexFileFor(country)
@@ -495,6 +547,29 @@ class NoisePlanetRepository(
         const val TAIL_READ_BYTES = 65_536L
 
         val SUPPORTED_COUNTRIES: List<String> = NoiseCountryCatalog.ALL.map { it.name }
+
+        private val DIRECTORY_LINK_REGEX = Regex("""href="([^"]+\.zip)"""", RegexOption.IGNORE_CASE)
+
+        /**
+         * Extracts clean, decoded country archive names from the Noise-Planet dump HTML directory.
+         * Rejects traversal sequences, absolute paths, and nested subpaths.
+         */
+        fun parseDirectoryHtml(html: String): List<String> {
+            val names = linkedSetOf<String>()
+            for (m in DIRECTORY_LINK_REGEX.findAll(html)) {
+                val rawHref = m.groupValues[1]
+                if (rawHref.contains('/') || rawHref.contains('\\') || rawHref.contains("..")) continue
+                val decoded = runCatching {
+                    java.net.URLDecoder.decode(rawHref, "UTF-8")
+                }.getOrNull()?.trim().orEmpty()
+                if (!decoded.endsWith(".zip", ignoreCase = true)) continue
+                val name = decoded.removeSuffix(".zip").removeSuffix(".ZIP").trim()
+                if (name.isBlank() || name.contains('/') || name.contains("..")) continue
+                if (name.equals("dump", ignoreCase = true)) continue
+                names += name
+            }
+            return names.sorted()
+        }
 
         val INDIA_CITY_ALIASES = mapOf(
             "bengaluru" to "bangalore",
